@@ -1,0 +1,23 @@
+# Phase 1 probe: FUNC+UP toggles trig 1 on the active track (track 1).
+# The factory pattern has a trig on step 1, so the first toggle removes it.
+wait 1000
+snap main
+press FUNC
+tap UP
+release FUNC
+wait 300
+snap toggled-off
+tap PLAY
+wait 2500
+snap playing-off
+tap STOP
+wait 1000
+press FUNC
+tap UP
+release FUNC
+wait 300
+snap toggled-on
+tap PLAY
+wait 2500
+snap playing-on
+tap STOP
