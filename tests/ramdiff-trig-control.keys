@@ -1,0 +1,5 @@
+wait 500
+tap TRIG
+wait 200
+wait 400
+wait 600

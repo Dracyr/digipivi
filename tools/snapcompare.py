@@ -13,6 +13,16 @@ sys.path.insert(0, emu_root)
 from emu import bootstrap as bs, device as devmod, fwcompare as fc
 
 
+def session(folder):
+    """-> a fresh Session on FOLDER's settled snapshot, with fwcheck's run settings."""
+    from emu.session import Session
+    syx = glob.glob(os.path.join(folder, '*.syx'))[0]
+    paths = bs.FirmwarePaths(folder, os.path.basename(syx), os.path.join(emu_root, 'devices'))
+    os.environ.update(paths.env())
+    dev, _ = devmod.identify(paths.syx)
+    return Session(paths.gui, paths.syx, hle=False, ddr=dev.ddr_bytes or 128 << 20)
+
+
 def one(folder, text):
     syx = glob.glob(os.path.join(folder, '*.syx'))[0]
     paths = bs.FirmwarePaths(folder, os.path.basename(syx), os.path.join(emu_root, 'devices'))
