@@ -16,7 +16,11 @@
   `tests/smoke.keys` (main screen, TRIG page, play two seconds).
   - every snap differs from stock in exactly 9 pixels, the box (125..127, 0..2),
     the marker; nothing else on screen differs;
-  - audio identical to stock over 4.6 s.
+  - audio identical to stock over 4.6 s, **but both are pure silence**
+    (RMS 0), so this says nothing about sound. [V] The emulated card has no
+    `/factory` samples, so the factory kit is silent (digiemu
+    docs/FIRMWARE-CHECK.md, "Sound, by default"). A sounding check needs our
+    own sample on the card and in the project: see phase1-trig-toggle.md.
 
 | snap | stock / custom / diff |
 |---|---|

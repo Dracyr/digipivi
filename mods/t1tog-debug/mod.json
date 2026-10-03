@@ -1,0 +1,15 @@
+{
+ "id": "t1dbg",
+ "version": "0.1",
+ "title": "Trig 1 toggle, debug overlay",
+ "category": "Tests",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "Throwaway Phase 1 probe: FUNC+UP toggles trig 1 on the active track through the firmware's own setTrig, so the LEDs and screens refresh. Not for release.",
+ "device": "digitakt-mk1",
+ "os": "1.54",
+ "sources": ["t1dbg.c"],
+ "subscribe": [{"event": "ev_tick", "fn": "t1dbg_tick", "order": 60}, {"event": "ev_draw", "fn": "t1dbg_draw", "order": 60}, {"event": "ev_key", "fn": "t1dbg_key", "order": 50}],
+ "requires": ["core"],
+ "resources": {"names": ["ui:FUNC+UP"]}
+}
