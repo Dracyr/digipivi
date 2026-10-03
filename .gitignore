@@ -1,0 +1,10 @@
+# Rule 1: never commit Elektron firmware or anything derived from it.
+firmware/
+out/
+*.syx
+*.bin
+*.elemod
+*.snap
+sections/
+snapshots/
+ref/

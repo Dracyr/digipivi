@@ -1,0 +1,10 @@
+# Phase 0 smoke: the main screen, the TRIG page, then play for two seconds.
+wait 1000
+snap main
+tap TRIG
+snap trig
+tap 1
+tap PLAY
+wait 2000
+snap playing
+tap STOP
