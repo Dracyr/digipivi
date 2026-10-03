@@ -43,3 +43,21 @@ an FX/setup page.
 2. FUNC+UP/DOWN/LEFT/RIGHT: nothing visible from the TRIG page, but in grid
    record they likely shift or rotate trigs [O]; worse to take.
 3. A menu entry (core's `ev_settings` row): always works, slower to reach.
+
+## Pressing a page key again [V]
+
+`tests/page-repeat-probe.keys` on stock 1.54: each page key pressed one, two
+and three times, comparing screens.
+
+| key | 2nd press | 3rd press |
+|---|---|---|
+| SRC | second sub-page | back to the first |
+| FLTR | second sub-page | back to the first |
+| LFO | second sub-page | back to the first |
+| TRIG | nothing | nothing |
+| AMP | nothing | nothing |
+
+So TRIG and AMP are the two single-page keys: each has a free "second page"
+slot that matches how SRC/FLTR/LFO already behave. TRIG→TRIG for Euclid,
+AMP→AMP held in reserve (macros, the looper). Only TRIG's repeat has had the
+RAM-diff check above.
