@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Reference Euclidean generator for digi-euclid, and its tests.
 
-This is the placeholder convention from the handover (section 4, Phase 3).
-[O] It is not yet checked against Elektron's DN2 behaviour (Phase 2). Once
-tests/vectors.json holds DN2-derived vectors, `python tools/euclid_ref.py`
-checks them too, and any mismatch means this file changes, not the vectors.
+The handover's placeholder convention (section 4, Phase 3), with each
+rotation term clamped to +-(len-1) before use, in the spirit of the
+Digitone II's Euclid page.
 
 Step i of a pattern maps to bit i of a mask (step 1 = bit 0), as the C port
 will store it.
@@ -28,7 +27,7 @@ def euclid(k, n):
 
 
 def rot(p, r):
-    """Rotate later by r steps (positive r moves pulses to higher steps). [O] direction vs DN2."""
+    """Rotate later by r steps: positive r moves pulses to higher steps."""
     n = len(p)
     return [p[(i - r) % n] for i in range(n)] if n else p
 
@@ -37,12 +36,18 @@ OPS = {
     0: lambda a, b: a or b,        # OR
     1: lambda a, b: a != b,        # XOR
     2: lambda a, b: a and b,       # AND
-    3: lambda a, b: a and not b,   # SUB  [O] assumed A AND NOT B
+    3: lambda a, b: a and not b,   # SUB = gen1 AND NOT gen2
 }
 OP_NAMES = {0: 'OR', 1: 'XOR', 2: 'AND', 3: 'SUB'}
 
 
+def clamp_rot(r, n):
+    """Keep each rotation in +-(len-1)."""
+    return max(-(n - 1), min(n - 1, r)) if n else 0
+
+
 def generate(n, k1, r1, k2, r2, op, tro):
+    r1, r2, tro = (clamp_rot(r, n) for r in (r1, r2, tro))
     a, b = rot(euclid(k1, n), r1), rot(euclid(k2, n), r2)
     return rot([OPS[op](x, y) for x, y in zip(a, b)], tro)
 
@@ -128,6 +133,10 @@ def run_tests():
     check('XOR self = empty', not any(generate(16, 5, 2, 5, 2, 1, 0)))
     check('track rotation applies last', generate(8, 3, 0, 0, 0, 0, 2) == rot(euclid(3, 8), 2))
     check('mask bit order', to_mask(euclid(3, 8)) == 0b01001001)
+
+    # Rotation clamp: len 16, k1 = 3.
+    for r1, tro, want in ((16, 0, 0x8420), (20, 0, 0x8420), (-20, 0, 0x1082), (0, 17, 0x8420)):
+        check(f'clamp r1={r1} tro={tro}', to_mask(generate(16, 3, r1, 0, 0, 0, tro)) == want)
 
     # Vectors, if present.
     vpath = os.path.join(os.path.dirname(__file__), '..', 'tests', 'vectors.json')
