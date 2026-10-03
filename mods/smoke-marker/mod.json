@@ -1,0 +1,19 @@
+{
+ "id": "smoke",
+ "version": "0.1",
+ "title": "Smoke marker",
+ "category": "Tests",
+ "license": "GPL-2.0-or-later",
+ "description": "digi-euclid Phase 0 smoke test: inverts a 3x3 square in the top-right corner of every screen, so it shows on white title bars too. Derived from elekloader examples/hello-marker.",
+ "device": "digitakt-mk1",
+ "os": "1.53",
+ "sources": ["smoke.c"],
+ "cflags": ["-DFILLRECT_AT=0x400c19a6"],
+ "ports": {
+  "1.54": {"cflags": ["-DFILLRECT_AT=0x400c1bce"]}
+ },
+ "subscribe": [
+  {"event": "ev_draw", "fn": "smoke_draw", "order": 60}
+ ],
+ "requires": ["core"]
+}
