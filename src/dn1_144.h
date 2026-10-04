@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Digitone mk1 MAIN OS 1.44: sequencer / pattern / UI / modulation addresses for mods.
+ * Evidence and tags: docs/findings/dn1-144-sequencer.md
+ *   [V] verified two ways, [D] read once in disassembly (or ported by byte signature
+ *   from 1.43 where it was run; see src/dn1_143.h for the values run in digiemu).
+ * Only valid for main OS sha256 fce648a9...68e4. All calls are cdecl
+ * (args on the stack, d0-d1/a0-a1 scratch, result in d0).
+ * Same macro names as src/dt1_154.h where the concept is the same.
+ * Code addresses that did not move 1.43->1.44 were read in the 1.44 image itself
+ * and run in 1.43; RAM moved +0x1000 (1.44 = 1.43 + 0x1000).
+ */
+#ifndef DN1_144_H
+#define DN1_144_H
+
+/* ---- object graph ---------------------------------------------------- */
+#define DN_PROJECT_PP          0x419f0de0u /* [D] Project** (1.43 0x419efde0 [V])        */
+#define DN_GET_PROJECT         0x40149fbau /* [D] Project* getProject(void), allocs 0x37590 */
+#define DN_PROJ_SETTINGS_OFF   0x30        /* [V] ProjectSettings object in Project       */
+#define DN_PROJ_KITACTIVE_OFF  0x250       /* [V] KitActive object in Project             */
+#define DN_PROJ_PATTERN0_OFF   0x1184      /* [V] Pattern objects: +0x1184 + 0x38c*n      */
+#define DN_PATTERN_OBJ_SIZE    0x38c       /* [V] 128 Pattern objects                     */
+#define DN_PAT_TRACK0_OFF      0x70        /* [V] Track objects: +0x70 + 0x58*t           */
+#define DN_TRACK_OBJ_SIZE      0x58        /* [V] 8 tracks: 0-3 synth, 4-7 MIDI           */
+#define DN_NUM_TRACKS          8
+#define DN_PAT_SETTINGS_OFF    0x2c        /* [V] PatternSettings object in Pattern       */
+#define DN_PAT_PLOCKS_OFF      0x330       /* [V] PatternParamLocks object in Pattern     */
+#define DN_OBJ_DATA_OFF        0x10        /* [V] any model object: data ptr at +0x10     */
+#define DN_TRACK_OBJ_INDEX_OFF 0x38        /* [V] Track: s32 track index                  */
+#define DN_TRACK_OBJ_PLOCKS_OFF 0x2c       /* [V] Track: PatternParamLocks*               */
+#define DN_TRACK_OBJ_PATTERN_OFF 0x3c      /* [V] Track: owning Pattern*                  */
+
+#define DN_PROJ_ACTIVE_TRACK   0x40025c8cu /* [V] Track* (Project*): active track, current pattern */
+#define DN_PROJ_CUR_PATTERN    0x40025c56u /* [D] Pattern* (Project*)                     */
+#define DN_PATTERN_TRACK       0x4002325eu /* [D] Track* (Pattern*, int t)                */
+
+/* ---- active track ---------------------------------------------------- */
+#define DN_PROJSET_DATA        0x41368cd8u /* [D] ProjectSettings data (1.43 0x41367cd8 [V]) */
+#define DN_ACTIVE_TRACK        0x41368ce0u /* [D] s32 active track 0..7, read only (1.43 0x41367ce0 [V]) */
+#define DN_GET_ACTIVE_TRACK    0x4002c6bau /* [D] int (ProjectSettings*)                  */
+#define DN_SELECT_TRACK        0x4002ffaeu /* [V] void (ProjectSettings*, int t); notifies; the T-key path calls this, then 0x4002ff18 */
+#define DN_SELECT_TRACK2       0x4002ff18u /* [V] twin setter, same body                  */
+
+/* ---- working pattern buffer (pattern_t) ------------------------------ */
+#define DN_PATDATA_PP          0x4138f214u /* [V] pattern_t* active pattern (1.43 0x4138e214) */
+#define DN_TRACK_STRIDE        976         /* [V] sizeof(track_t) 0x3d0, 8 at pattern_t+0 */
+#define DN_PATDATA_PLOCKS_OFF  0x1e80      /* [V] p-lock data, 10319 bytes per track      */
+#define DN_PLOCK_TRACK_STRIDE  10319       /* [D] lock(t,s,p) = s16 @ +t*10319+s*160+p*2, -1 none, p<79 */
+#define DN_PATDATA_SETTINGS_OFF 0x160f8    /* [V] PatternSettings data                    */
+#define DN_PATDATA_CURPAT_OFF  0x16119     /* [V] s32 (unaligned) current pattern 0..127  */
+
+/* track_t offsets (from track base = *DN_PATDATA_PP + t*976) */
+#define DN_TR_STEPS            0x000 /* [V] u16[64] step flag words                   */
+#define DN_TR_VEL_LOCK         0x080 /* [D] s8[64], -1 = default                      */
+#define DN_TR_LEN_LOCK         0x0c0 /* [D] s8[64], -1 = default                      */
+#define DN_TR_MICROTIME        0x100 /* [D] s8[64], +-23                              */
+#define DN_TR_COND             0x140 /* [D] s8[64] trig condition, -1 = none (then prob 0x3c8) */
+#define DN_TR_NOTE_LOCK        0x1c0 /* [D] s8[64][8], per step 8 bytes (notes/chord) */
+#define DN_TR_DEF_VEL          0x3c0 /* [D] u8                                        */
+#define DN_TR_DEF_TRIGBITS     0x3c3 /* [D] u16 (unaligned), bits 9/10 = FLT.T/LFO.T defaults */
+#define DN_TR_LENGTH           0x3c5 /* [V] s16 (unaligned) per-track length          */
+#define DN_TR_SCALE            0x3c7 /* [D] s8 per-track scale index                  */
+#define DN_TR_PROB             0x3c8 /* [V] s8 default trig probability (100)         */
+
+/* step flag word bits */
+#define DN_STEP_TRIG           0x0001 /* [V] note trig                                */
+#define DN_STEP_LOCKTRIG       0x0002 /* [V] lock (trigless) trig; the sequencer fires on (word & 3) */
+
+/* PatternSettings data offsets (same as Digitakt) */
+#define DN_PS_TEMPO_X120       0x12  /* [D] u16 BPM*120                               */
+#define DN_PS_LENGTH           0x14  /* [D] s16 master length                         */
+#define DN_PS_SCALE_MODE       0x19  /* [D] s8, 1 = per-track                         */
+#define DN_PS_MASTER_SCALE     0x1a  /* [D] s8                                        */
+
+/* ---- trig editing (use these: they notify the UI) -------------------- */
+#define DN_SET_TRIG            0x400369a2u /* [V] void (Track*, int step, bool on) = setStepFlags(1,on) */
+#define DN_SET_LOCK_TRIG       0x400369e0u /* [V] void (Track*, int step, bool on) = setStepFlags(2,on) */
+#define DN_CLEAR_TRIG          0x40036a1eu /* [V] void (Track*, int step, bool keepLocks) */
+#define DN_SET_STEP_FLAGS      0x4003673au /* [V] void (Track*, int step, u16 mask, bool set) */
+#define DN_STEP_RESET          0x4003666cu /* [D] step defaults on a new trig            */
+#define DN_TRACK_LENGTH        0x40035618u /* [D] int (Track*)                            */
+#define DN_TRACK_STEP_FLAG     0x40034a4au /* [D] bool (Track*, step, mask)               */
+#define DN_TRACK_COPY          0x4003718cu /* [D] bool (Track*)                           */
+#define DN_TRACK_PASTE         0x400385a6u /* [D] bool (Track*, 1)                        */
+#define DN_TRACK_CLEAR         0x4003879au /* [D] bool (Track*, 1)                        */
+#define DN_TRACK_UNDO          0x40037cc2u /* [D] bool (Track*, kind) 1 clear, 2 paste    */
+
+/* ---- pattern save / reload (FUNC+YES / FUNC+NO) ---------------------- */
+#define DN_PATTERN_SAVE        0x40027a00u /* [D] (Project*, toTemp=1, ptn, 1, 1), via a job */
+#define DN_PATTERN_RELOAD      0x40027e4au /* [D] (Project*, fromTemp=1, ptn, 1, 1)       */
+
+/* ---- UI --------------------------------------------------------------- */
+#define DN_VIEW_INVALIDATE     0x400e539eu /* [V] void (View*) (1.43 0x400e512a)          */
+#define DN_VIEW_LEDS_DIRTY     0x400e53d6u /* [V] void (View*) (1.43 0x400e5162)          */
+#define DN_VIEW_POPUP          0x400e54a2u /* [D] (View*, std::string*, 0)                */
+#define DN_KEYDISP             0x40016fc0u /* [D] top-level key dispatcher (core ev_key)  */
+#define DN_MAINSCREEN_KEY      0x4003f3c8u /* [D] MainScreenView::consumeKeyEvent         */
+#define DN_GRID_KEY            0x4004704eu /* [D] PatternGridView::consumeKeyEvent        */
+#define DN_KEY_ID_OFF          12          /* [D] KeyEvent: s32 key id                    */
+#define DN_KEY_FLAGS_OFF       16          /* [D] bit0 pressed, bit1 FUNC, bit3 repeat    */
+#define DN_KEY_FUNC            1           /* [V] firmware ids = digiemu panel codes      */
+#define DN_KEY_YES             13          /* [V] */
+#define DN_KEY_NO              14          /* [V] */
+#define DN_KEY_TRIG            20          /* [V] page keys TRIG..LFO = 20..25            */
+#define DN_KEY_SYN1            21
+#define DN_KEY_SYN2            22
+#define DN_KEY_FLTR            23
+#define DN_KEY_AMP             24
+#define DN_KEY_LFO             25
+#define DN_KEY_TRIG1           26          /* [V] trig n = 25+n                           */
+#define DN_KEY_T1              42          /* [V] T1..T4 = 42..45                         */
+
+/* ---- sequencer -------------------------------------------------------- */
+#define DN_TRANSPORT_STATE     0x4138f208u /* [V] u32: 1 playing (digiemu transport_state) */
+#define DN_MASTER_STEP         0x4138f20cu /* [V] u8                                      */
+#define DN_TICK_IN_STEP        0x4138f20du /* [V] u8                                      */
+#define DN_TRACK_PLAYHEADS     0x4138f1f0u /* [V] u8[8] per-track step (1.43 0x4138e1f0)  */
+#define DN_TRACK_TICKS         0x4138f1f8u /* [D] u8[8] per-track tick in step            */
+#define DN_TRANSPORT_START     0x4009393au /* [D] digiemu transport_start                 */
+#define DN_SEQ_MAIN_ISR        0x40095538u /* [D] main sequencer tick (rte)               */
+#define DN_AUDIO_STEP_FIRE     0x4009451eu /* [V] (t, pattern_t*, ?, step, ...) synth tracks 0-3, interrupt level */
+#define DN_AUDIO_STEP_PASSED   0x40094594u /* [V] first insn past the (word & 3) test; d4 = t, d3 = step */
+#define DN_MIDI_STEP_FIRE      0x400948c0u /* [V] tracks 4-7                              */
+
+/* ---- controller modulation (per Sound, in the pattern's kit) ---------- */
+#define DN_KIT_SOUND0_OFF      0x60        /* [V] Sound objects in KitActive: +0x60 + 0x328*t, t 0..3 */
+#define DN_SOUND_OBJ_SIZE      0x328
+#define DN_SOUND_MW_OFF        0xb0        /* [V] SoundModConf "MOD WHEEL" in Sound       */
+#define DN_SOUND_PB_OFF        0x148       /* [V] "PITCH BEND"                            */
+#define DN_SOUND_BC_OFF        0x1e0       /* [D] "BREATH CONTROLLER"                     */
+#define DN_SOUND_AT_OFF        0x278       /* [D] "AFTERTOUCH"                            */
+/* sound_struct (Sound data) offsets, 4 slots x {s16 depth 8.8 (-128..127), s16 dest} */
+#define DN_SND_VELMOD          0xbb        /* [D] velocity mod (other class)              */
+#define DN_SND_PB_SLOTS        0xcf        /* [V] */
+#define DN_SND_MW_SLOTS        0xdf        /* [V] */
+#define DN_SND_BC_SLOTS        0xef        /* [V] */
+#define DN_SND_AT_SLOTS        0xff        /* [V] */
+#define DN_MODCONF_SET_DEPTH   0x400ab6c2u /* [V] void (SoundModConf*, slot 0..3, s32 depth 8.8); notifies */
+#define DN_MODCONF_SET_DEST    0x400ab800u /* [V] void (SoundModConf*, slot, descriptor index); notifies */
+#define DN_MODCONF_GET_DEST    0x400ab66eu /* [D] */
+#define DN_MODCONF_GET_DEPTH   0x400ab760u /* [D] */
+#define DN_PARAM_DESC_TABLE    0x4018d454u /* [D] 182 x 60-byte descriptors; +0x24 mod flags */
+#define DN_MODDEST_LIST        0x40021cecu /* [D] vector<int> (ParameterSet*, u32 flagmask) */
+#define DN_MODFLAG_CTRL        0x200       /* [V] controllers' list; LFO2 0x600, LFO1 0xe00 [V] */
+
+/* live controller values: SMStates (UI side) and the engine's SRAM arrays */
+#define DN_GET_SMSTATES        0x4014a4a4u /* [D] SMStates* (1.43 0x4014a230)             */
+#define DN_SMSTATES_SET_PB     0x40030b28u /* [D] (SMStates*, track, value) bipolar       */
+#define DN_SMSTATES_GET_PB     0x40030b82u /* [D] (SMStates*, track)                      */
+#define DN_SMSTATES_SET_MW     0x40030b92u /* [D] (SMStates*, track, value)               */
+#define DN_SMSTATES_GET_MW     0x40030bbau /* [D] */
+#define DN_SMSTATES_SET_BC     0x40030bc6u /* [D] */
+#define DN_SMSTATES_SET_AT     0x40030af4u /* [D] */
+/* engine SRAM, s16 per synth track (+2*t), value = MIDI value * 256; same in 1.43 */
+#define DN_LIVE_MW             0x80004690u /* [V] read-back the stock setup page shows   */
+#define DN_LIVE_BC             0x80004680u /* [V] breath                                 */
+#define DN_LIVE_AT             0x80004670u /* [V] aftertouch                             */
+#define DN_LIVE_MW_SET         0x80004640u /* [V] array the SMStates setter writes       */
+#define DN_LIVE_BC_SET         0x80004638u /* [V] */
+#define DN_LIVE_AT_SET         0x80004630u /* [V] */
+#define DN_LIVE_PB_SET         0x80004648u /* [D] bipolar                                */
+
+#endif /* DN1_144_H */
