@@ -5,7 +5,7 @@
 
 FOLDER is a settled fwcheck work folder (stock or a build). Hooks the step fire 0x400944fe
 (docs/findings/live-euclid.md): 0x40094574 (past the trig test: d4 = track, d3 = step) and
-0x400947ea (the event is built: notes in a2+18, count d6, velocity at sp+48, length index
+0x400947ea (the event is built: notes in a2+0x18, count d6, velocity at sp+48, length index
 a4). SOLO=T (env) makes the emulator skip every other synth track's fire at 0x40094570, so
 the audio is track T alone; the same on stock and on a build, so A/B stays fair.
 Writes OUT_DIR/fires.json, OUT_DIR/audio.wav (stereo), and prints per snap segment the
@@ -52,7 +52,7 @@ def main():
 
     def event(uc_, a, sz, d):
         sp, a2, n = R(UC_M68K_REG_A7), R(UC_M68K_REG_A2), R(UC_M68K_REG_D6)
-        notes = list(rd(a2 + 18, max(0, min(n, 8))))
+        notes = list(rd(a2 + 0x18, max(0, min(n, 8))))  # event +0x18 (objdump prints indexed displacements in hex)
         vel = struct.unpack('>i', rd(sp + 48, 4))[0]
         ln = struct.unpack('>i', struct.pack('>I', R(UC_M68K_REG_A4)))[0]
         events.append((round(s.ms, 1), R(UC_M68K_REG_D4), R(UC_M68K_REG_D3), notes, vel, ln))

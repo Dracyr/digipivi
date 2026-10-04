@@ -8,21 +8,22 @@
  * step, so it never sees a torn word; a mask change lands between steps.
  */
 typedef unsigned int u32;
+#include "gen.h"
 
 u32 leproto_mask[8][2];
 unsigned char leproto_on;
 static int leproto_ready;
 
-/* DN2's rule: step i on when (i * k) mod n < k; repeated over 64 steps. */
+/* The track's pattern from src/gen.c (DN2's rule: step i on when (i*k) mod n < k),
+ * repeated over the 64 steps a track can have. Called from ev_tick only. */
 static void leproto_set(int t, int k, int n)
 {
-	u32 w[2] = {0, 0};
+	gen_mask m = gen_euclid(k, n), r = 0;
 	int i;
-	for (i = 0; i < 64; i++)
-		if (((i % n) * k) % n < k)
-			w[i >> 5] |= 1u << (i & 31);
-	leproto_mask[t][0] = w[0];
-	leproto_mask[t][1] = w[1];
+	for (i = 0; i < 64; i += n)
+		r |= m << i;
+	leproto_mask[t][0] = (u32)r;
+	leproto_mask[t][1] = (u32)(r >> 32);
 }
 
 void leproto_tick(void *ctrl)

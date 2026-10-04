@@ -1,6 +1,6 @@
 {
  "id": "leproto",
- "version": "0.1",
+ "version": "0.2",
  "title": "Live Euclid gate (prototype)",
  "category": "Tests",
  "author": "digi-euclid",
@@ -8,7 +8,7 @@
  "description": "Throwaway prototype: a gate in the sequencer's step fire makes track 1 play E(5,16) whatever its stored trigs say; other tracks untouched. Not for release.",
  "device": "digitone-mk1",
  "os": "1.43",
- "sources": ["leproto.c", "leproto.s"],
+ "sources": ["leproto.c", "leproto.s", "gen.c"],
  "sites": [
   {"addr": "0x40094560", "stock": "30330a00c280", "op": "jsr", "target": "leproto_gate"},
   {"addr": "0x400945d2", "stock": "d48334332a00", "op": "jsr", "target": "leproto_word"},
