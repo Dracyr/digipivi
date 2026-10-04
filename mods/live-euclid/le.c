@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* live-euclid: the glue between src/live.c and the Digitone mk1 firmware.
- *   ev_tick: each track's length from the firmware -> live_tick; a track whose
- *            masks changed while stopped is re-armed, so the step the
- *            sequencer prepares at STOP uses the new pattern.
+ *   ev_tick: each track's length, read as data from the active pattern buffer
+ *            (no object methods: ev_tick runs during boot, before the project
+ *            objects are built, and a virtual call then jumped to 0) ->
+ *            live_tick; a track whose masks changed while stopped is re-armed,
+ *            so the step the sequencer prepares at STOP uses the new pattern.
  *   ev_key:  temporary controls until the sequencer page exists:
  *            FUNC+RIGHT / FUNC+LEFT = pulses +1 / -1 on the active track
  *            (and switch it on).
@@ -16,12 +18,13 @@
 #define KEY_RIGHT 18
 
 typedef void *(*proj_fn)(void *);
-typedef void *(*pat_track_fn)(void *, int);
-typedef int (*track_len_fn)(void *);
 typedef void (*rearm_fn)(int);
+
+#define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 
 static int le_lens[LIVE_TRACKS];
 static int le_ready;
+static int le_seen_pattern;             /* the pattern buffer has been valid once */
 static signed char le_buf[LIVE_TRACKS][8];
 unsigned le_forced;                     /* forced fires, for tests */
 
@@ -41,25 +44,36 @@ static void le_init(void)
     le_ready = 1;
 }
 
+static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
+{
+    return (p[0] << 8) | p[1];
+}
+
 void le_tick(void *ctrl)
 {
-    void *project, *pat;
+    const unsigned char *pat, *ps;
     unsigned changed;
-    int t;
+    int t, per_track, master;
     (void)ctrl;
     if (!le_ready)
         le_init();
-    project = *(void **)PROJECT_PP_AT;
-    if (!project)
+    pat = *(const unsigned char **)PATDATA_PP_AT;
+    if (!IN_DDR(pat))
         return;
-    pat = ((proj_fn)DN_PROJ_CUR_PATTERN)(project);
-    if (!pat)
-        return;
+    ps = pat + DN_PATDATA_SETTINGS_OFF;
+    per_track = ps[DN_PS_SCALE_MODE] == 1;
+    master = u16_at(ps + DN_PS_LENGTH);
     for (t = 0; t < LIVE_TRACKS; t++) {
-        void *trk = ((pat_track_fn)DN_PATTERN_TRACK)(pat, t);
-        le_lens[t] = trk ? ((track_len_fn)DN_TRACK_LENGTH)(trk) : 16;
+        int len = per_track ? u16_at(pat + DN_TRACK_STRIDE * t + DN_TR_LENGTH) : master;
+        if (len < 1 || len > 64)
+            return;                     /* not a pattern yet: try again next tick */
+        le_lens[t] = len;
     }
     changed = live_tick(le_lens);
+    if (!le_seen_pattern) {             /* the first build: no firmware calls yet */
+        le_seen_pattern = 1;
+        return;
+    }
     if (changed && *(volatile unsigned *)TRANSPORT_AT != 1)
         for (t = 0; t < 4; t++)          /* the gate is in the synth-track fire */
             if (changed & (1u << t))
@@ -78,7 +92,7 @@ int le_key(void *brain, void *ev)
     if (!(flags & 1) || (flags & 8) || !le_ready)
         return 1;
     project = *(void **)PROJECT_PP_AT;
-    trk = project ? ((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
+    trk = IN_DDR(project) && le_seen_pattern ? ((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
     if (!trk)
         return 1;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);

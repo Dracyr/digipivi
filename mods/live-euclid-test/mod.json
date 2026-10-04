@@ -16,6 +16,7 @@
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
+  "-DPATDATA_PP_AT=0x4138e214",
   "-DTRANSPORT_AT=0x4138e208",
   "-DREARM_AT=0x40094bc2",
   "-DLE_TEST"
@@ -44,6 +45,7 @@
   "1.44": {
    "cflags": [
     "-DPROJECT_PP_AT=0x419f0de0",
+    "-DPATDATA_PP_AT=0x4138f214",
     "-DTRANSPORT_AT=0x4138f208",
     "-DREARM_AT=0x40094be2",
     "-DLE_TEST"
