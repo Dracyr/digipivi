@@ -114,3 +114,17 @@ world to keep in mind.
   2. LFO output values in RAM (main CPU or engine SRAM) [O].
   3. MIDI CC input dispatch, for CCs to Euclid parameters [O].
   4. Spare persistent bytes in track_t or the kit for base settings [O].
+
+## Priorities (PV, 2026-10-04)
+
+1. **Live Euclid** with interpolation and the shift register (rhythm and
+   pitch). Top priority.
+2. **Macro page for aftertouch / breath** per track (a mod screen over the
+   stock SoundModConf setters), in parallel.
+3. First-class Euclid parameters (locks, LFO, CC): nice to have, not
+   required. DN2 itself does not offer it. CPU is
+   limited.
+
+Both 1 and 2 need the same UI plumbing: a mod page drawn in `ev_draw`,
+taking the encoders (`ev_enc`) and keys (`ev_key`) while it is open, opened by
+a page-key repeat. Build that once and share it.
