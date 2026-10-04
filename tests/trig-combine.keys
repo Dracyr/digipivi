@@ -1,0 +1,80 @@
+# leuclid 0.7 TRIG combine (live-euclid-test: track 1 = E(5,16), LEN 16, over
+# the factory pattern's 64-step track 1, whose stored note trigs are steps
+# 1 7 17 29 33 39 49 57 61). Read with tools/trigcheck.py (every evaluated
+# step vs the model) and tools/runkeys.py (page PNGs).
+# Page: hold T1 > MOD MENU > YES, SYN1 = GLOBAL, H = TRIG (REPL/OR/AND/XOR);
+# NO closes it (the page takes the trig keys while open).
+# 1. REPL (default). 2. OR, a full loop. 3. OR + live recording: RECORD,
+# trig 3 (adds a stored trig on step 3 while playing), RECORD off, a loop.
+# 4. AND, a loop. 5. XOR, a loop. 6. back to REPL.
+wait 1000
+tap PLAY
+wait 2600
+snap repl
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 200
+snap page-repl
+turn H +1
+wait 300
+snap page-or
+tap NO
+wait 11200
+snap or
+tap RECORD
+wait 200
+tap 3
+wait 200
+tap RECORD
+wait 11200
+snap or-rec
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 200
+turn H +1
+wait 300
+snap page-and
+tap NO
+wait 11200
+snap and
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 200
+turn H +1
+wait 300
+snap page-xor
+tap NO
+wait 11200
+snap xor
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 200
+turn H -3
+wait 300
+snap page-repl2
+tap NO
+wait 5000
+snap repl2
+tap STOP
+wait 500
+snap stopped

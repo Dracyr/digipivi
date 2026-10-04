@@ -20,7 +20,7 @@
 
 /* track parameters */
 enum live_param {
-    LP_ON,       /* 0/1: the track plays the generated pattern instead of its trigs */
+    LP_ON,       /* 0/1: the track plays the generated pattern (with its trigs: LP_TRIG) */
     LP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track */
     LP_MODE,     /* PARTS_LOCKED / PARTS_BOOLEAN */
     LP_LISTEN,   /* boolean mode: the part heard, 0..3 */
@@ -43,7 +43,21 @@ enum live_param {
     LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     LP_P_WINDOW, /* intervals: enum pitch_window */
     LP_P_ANCHOR, /* intervals: back to the centre every N loops, 0 never */
+    LP_TRIG,     /* enum live_trig: how the generated pattern meets the stored note trigs */
     LP_COUNT
+};
+
+/* LP_TRIG: the gate's last stage, after parts, logic, LISTEN and the locks.
+ * stored = the step word's note-trig bit (bit 0) as the gate reads it, so a
+ * trig recorded while playing counts from its next read; gen = the
+ * generated pattern's bit. The register ticks once per track step whatever
+ * the mode. */
+enum live_trig {
+    LIVE_TRIG_REPL,     /* gen (0.6 and before: the stored trigs are replaced) */
+    LIVE_TRIG_OR,       /* stored | gen */
+    LIVE_TRIG_AND,      /* stored & gen */
+    LIVE_TRIG_XOR,      /* stored ^ gen */
+    LIVE_TRIG_COUNT
 };
 
 /* part parameters (live_set_part) */
@@ -69,13 +83,18 @@ enum live_part_param {
  * step's values has a hit there). 0 everywhere = no change. */
 #define LIVE_KN 3
 #define LIVE_NOLOCK (-128)
-/* A target is a field in lepd.c's numbering: a live_param, or LP_COUNT +
- * part * LPP_COUNT + a live_part_param. Only the part model's fields can be
+/* A target is a field in lepd.c's numbering: a live_param below LP_TRIG
+ * (its own number), or LIVE_FIELD_PARTS + part * LPP_COUNT + a
+ * live_part_param; LP_TRIG (0.7) is field LIVE_FIELD_TRIG, after the parts,
+ * so 0.6's numbers (and saves) stay valid. Only the part model's fields can be
  * targets (they shape the mask): LP_DENS, LP_CLU, LP_ROT, LP_LISTEN, and
  * each part's LPP_DENS, LPP_LEN, LPP_CLU, LPP_ROT. Defaults (PV): DENS,
  * CLU, LISTEN. Part densities scale with the main density and part
  * clusterings add to the main one, so a DENS or CLU offset moves every part. */
-#define LIVE_FIELD_PART(part, param) (LP_COUNT + (part) * LPP_COUNT + (param))
+#define LIVE_FIELD_PARTS 23                 /* = LP_TRIG: the live_params of 0.6 */
+#define LIVE_FIELD_PART(part, param) (LIVE_FIELD_PARTS + (part) * LPP_COUNT + (param))
+#define LIVE_FIELD_TRIG LIVE_FIELD_PART(PARTS_N, 0)    /* 55 */
+#define LIVE_FIELDS (LIVE_FIELD_TRIG + 1)
 
 struct live_track {
     int p[LP_COUNT];
@@ -131,9 +150,13 @@ int live_note(int t, int step);
  * and that buffer's two words, which only live_tick (UI task) rewrites, and
  * only the other buffer while this one plays. */
 gen_mask live_current_mask(int t);
+/* Either thread. The gate's last stage (LP_TRIG) for track t: gen and
+ * stored are 0/1. The LEDs use it too, so they show what the gate plays. */
+int live_combine(int t, int gen, int stored);
 /* Interrupt level. Is track t gated? If so 1/0: does the step fire; else -1
  * (leave the stored trig alone). first = the first of the two reads of a step
- * (only it may flip the loop parity). */
-int live_gate(int t, int step, int first);
+ * (only it may flip the loop parity); stored = the step word as read now
+ * (bit 0: a stored note trig; the rest is ignored). */
+int live_gate(int t, int step, int first, unsigned stored);
 
 #endif /* LIVE_H */

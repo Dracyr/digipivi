@@ -1,0 +1,85 @@
+# leuclid 0.7 TRIG combine: the trig-key LEDs (tools/ledsnap.py, DNOS=1.44) on
+# the test build (track 1 = E(5,16): steps 1 5 8 11 14 of page 1; stored note
+# trigs on page 1: steps 1 and 7), stopped, grid recording, in each mode.
+# Expected ('#' red = fires, '+' half red = a stored trig that stays silent):
+#   REPL #...#.+# ..#..#..   OR #...#.## ..#..#..
+#   AND  #.....+. ........   XOR +...#.## ..#..#..
+# The page is set with RECORD off (hold T1 > YES > SYN1 > H), NO closes it.
+wait 1000
+tap RECORD
+wait 500
+snap rec-repl
+tap RECORD
+wait 200
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 500
+turn H +1
+wait 300
+snap page-or
+tap NO
+wait 300
+tap RECORD
+wait 500
+snap rec-or
+tap RECORD
+wait 200
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 500
+turn H +1
+wait 300
+snap page-and
+tap NO
+wait 300
+tap RECORD
+wait 500
+snap rec-and
+tap RECORD
+wait 200
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 500
+turn H +1
+wait 300
+snap page-xor
+tap NO
+wait 300
+tap RECORD
+wait 500
+snap rec-xor
+tap RECORD
+wait 200
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 500
+turn H -3
+wait 300
+snap page-repl2
+tap NO
+wait 300
+tap RECORD
+wait 500
+snap rec-repl2
+tap RECORD
+wait 200

@@ -1,0 +1,24 @@
+# leuclid 0.7 TRIG OR with pitch (live-euclid-pitchtest: track 1 plays part 2
+# from a random register, PTCH on). Set TRIG OR while stopped, then play ~2
+# loops of the 64-step track: tools/trigcheck.py --preset 3 checks every step
+# and note (stored trigs: their own note; generated-only: the register's).
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 500
+turn H +1
+wait 300
+snap page-or
+tap NO
+wait 300
+tap PLAY
+wait 24000
+snap playing
+tap STOP
+wait 500
+snap stopped

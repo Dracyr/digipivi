@@ -11,16 +11,18 @@
         .section .run, "ax"
 
 | d0 = a step word, d1 = 1 on the first read of a step, 0 on the second.
-| Out: d0 with bit 0 set or cleared when the track is gated. Keeps all but d0.
+| Out: d0 with bit 0 set or cleared when the track is gated (live_gate
+| combines the generated bit with the word's own bit 0: LP_TRIG). Keeps all but d0.
 apply:
         lea     -16(%sp), %sp
         movem.l %d1/%a0-%a1, (%sp)
         move.l  %d0, 12(%sp)            | the word
+        move.l  %d0, -(%sp)             | stored: the word as read now (TRIG combine)
         move.l  %d1, -(%sp)             | first
         move.l  %d3, -(%sp)             | step
         move.l  %d4, -(%sp)             | track
         jsr     live_gate
-        lea     12(%sp), %sp
+        lea     16(%sp), %sp
         move.l  12(%sp), %d1            | the word
         tst.l   %d0
         bmi.s   9f                      | -1: not gated, leave it

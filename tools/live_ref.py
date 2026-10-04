@@ -10,6 +10,12 @@ with pitch on each step's note comes from it (tools/pitch_ref.py: anchor at
 the loop start, tick, contour, note). A parameter change takes effect from
 the next step on, with the register and contour as of the current loop's start.
 
+TRIG (LP_TRIG, docs/findings/trig-combine.md): the gate's last stage. Step s
+fires iff combine(TRIG, generated bit, stored note trig bit), REPL = generated
+only (0.6), OR, AND, XOR; the stored bit is read at the gate, so trigs
+recorded while playing count at once. The register and the notes do not
+depend on it.
+
 Offsets (docs/findings/plocks.md): KN offsets per track, each moving one
 target field (DENS, CLU, LISTEN by default; any part-model field) by whole
 steps of its unit; LISTEN is an override instead (v > 0: hear part v). The kit's offset moves the whole track; a lock on step s
@@ -26,7 +32,9 @@ import parts_ref as P  # noqa: E402
 import pitch_ref as Q  # noqa: E402
 
 (ON, LEN, MODE, LISTEN, DENS, CLU, ROT, SR_LEN, SR_PROB, SR_SEED, PITCH, P_MODE, P_SCALE, P_ROOT, P_BASE,
- P_MODAL, P_FIFTHS, P_RANGE, P_IBITS, P_DELTA, P_RHO, P_WINDOW, P_ANCHOR) = range(23)
+ P_MODAL, P_FIFTHS, P_RANGE, P_IBITS, P_DELTA, P_RHO, P_WINDOW, P_ANCHOR, TRIG) = range(24)
+REPL, OR, AND, XOR = range(4)          # TRIG's values (enum live_trig)
+TRIG_NAMES = ('REPL', 'OR', 'AND', 'XOR')
 EN, PDENS, PLEN, PCLU, PROT, LOGIC, INV, SRC = range(8)
 KN = 3
 NOLOCK = -128
@@ -34,6 +42,14 @@ NOLOCK = -128
 
 def part_field(part, param):
     return 23 + part * 8 + param
+
+
+TRIG_FIELD = part_field(4, 0)          # 55: LP_TRIG in the save/target numbering
+
+
+def combine(mode, gen, stored):
+    """The gate's last stage: does a step fire, given the generated and stored bits (0/1)."""
+    return {REPL: gen, OR: gen | stored, AND: gen & stored, XOR: gen ^ stored}[mode]
 
 
 def target_unit(field):
@@ -52,7 +68,7 @@ def clamp(v, lo, hi):
 
 class Track:
     def __init__(self, t):
-        self.p = [0] * 23
+        self.p = [0] * 24
         self.p[MODE] = P.BOOLEAN
         self.p[DENS] = 64
         self.p[CLU] = 128

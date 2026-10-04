@@ -129,7 +129,11 @@ world to keep in mind.
 - EUCLID section as the parts' section: per-part DENS (A-D) and CLU (E-H)
   offsets for all four parts (today only parts 1-2's density, no part CLU):
   plocks.md section 7.
-- Trig combine (OR with the stored trigs): scoped by the parent session.
+- Trig combine: **done in leuclid 0.7** (PV: REPL/OR/AND/XOR per track,
+  GLOBAL H "TRIG"; docs/findings/trig-combine.md). Possible follow-ups:
+  SUB (stored minus generated) and NAND-style modes; TRIG as a lock target
+  (it is not a part-model field, so today it is not); a per-part combine
+  (a stored-trig layer inside boolean mode instead of after it).
 
 ## Priorities (PV, 2026-10-04)
 

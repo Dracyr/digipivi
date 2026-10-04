@@ -12,8 +12,9 @@
  *   take DENS/CLU/ROT offsets from the kit and its p-locks (plock.c).
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
- *            the generated pattern of the loop playing, stored note trigs it
- *            leaves silent dimmed (docs/findings/live-leds.md).
+ *            what fires in the loop playing (the generated pattern combined
+ *            with the stored trigs, LP_TRIG), stored note trigs that stay
+ *            silent dimmed (docs/findings/live-leds.md, trig-combine.md).
  * Addresses: src/dn1_144.h (code below 0x40050000 is the same in 1.43); RAM
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
@@ -130,7 +131,8 @@ void le_tick(void *ctrl)
 /* Interrupt level. A gated track firing a note trig on a step with no stored
  * note trig plays the engine's note for the step (pitch on: the shift
  * register's melody) or else the track's default note (track_t + 0x3c0); a
- * stored note trig keeps its own notes and locks. Returns our 8-note list, or 0. */
+ * stored note trig keeps its own notes and locks, whatever LP_TRIG (it fires
+ * there only when the combine lets it). Returns our 8-note list, or 0. */
 void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
 {
     int i;
@@ -152,8 +154,10 @@ void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
  * returns 1. The update runs every UI frame and the first LED set in a frame
  * wins (the playhead is set before the keys), so a mask change shows on the
  * next frame and nothing needs a redraw.
- * Gated synth track: 1 where the generated pattern of the current loop has a
- * trig; a stored note trig the pattern leaves silent is set half-red here;
+ * Gated synth track: 1 where the step fires in the current loop: the
+ * generated pattern combined with the stored note trig as the gate does
+ * (LP_TRIG; REPL: the generated pattern alone, OR: stored trigs show as
+ * fired too); a stored note trig that does not fire is set half-red here;
  * a stored lock trig stays the stock yellow unless the pattern fires there
  * (it then plays as a note trig: red). Other tracks: the stock answer. */
 int le_led_trig(void *trk, int step)
@@ -166,7 +170,7 @@ int le_led_trig(void *trk, int step)
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
     if ((unsigned)t >= 4 || (unsigned)step >= 64 || !live_tracks[t].p[LP_ON])
         return stored;
-    on = (int)((live_current_mask(t) >> step) & 1);
+    on = live_combine(t, (int)((live_current_mask(t) >> step) & 1), stored != 0);
     steps = *(const unsigned short **)((char *)trk + DN_OBJ_DATA_OFF);   /* track_t */
     if (IN_DDR(steps) && ((on && (steps[step] & DN_STEP_LOCKTRIG)) || (!on && stored))) {
         mgr = (void *)((getter_fn)LEDMGR_AT)();

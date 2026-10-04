@@ -50,7 +50,9 @@ static const char *const sec_name[6] = {
  * layout over parts 1-2 of the track's pv.wtf instance:
  *   PL1/PL2 = part 1/2 density offset (LPP_DENS, against the main density),
  *   RO1/RO2 = part rotation, OP = part 2's logic, TRO = main rotation,
- *   LEN = LP_LEN, ON = LP_ON.  GLOBAL = the track's main values.
+ *   LEN = LP_LEN, ON = LP_ON.  GLOBAL = the track's main values, and
+ *   TRIG (H, beside ON) = LP_TRIG, shown as REPL/OR/AND/XOR: how the
+ *   generated pattern combines with the track's stored note trigs.
  * SHIFT REG: SRC1-4 = which parts read the register (LPP_SRC, boolean mode),
  *   LEN / PROB (x8: 0 invert, 128 random, 256 lock) / SEED = the register,
  *   LSTN = the part heard.
@@ -68,7 +70,7 @@ static const struct slot bound[4][8] = {
     {{"MODE", S_MAIN, 0, LP_MODE, 1}, {"LSTN", S_MAIN, 0, LP_LISTEN, 1},
      {"DENS", S_MAIN, 0, LP_DENS, 8}, {"CLU", S_MAIN, 0, LP_CLU, 8},
      {"ROT", S_MAIN, 0, LP_ROT, 1},   {"LEN", S_MAIN, 0, LP_LEN, 1},
-     {"ON", S_MAIN, 0, LP_ON, 1},     {"-", S_LOCAL, 0, 0, 1}},
+     {"ON", S_MAIN, 0, LP_ON, 1},     {"TRIG", S_MAIN, 0, LP_TRIG, 1}},
     {{"SRC1", S_PART, 0, LPP_SRC, 1}, {"SRC2", S_PART, 1, LPP_SRC, 1},
      {"SRC3", S_PART, 2, LPP_SRC, 1}, {"SRC4", S_PART, 3, LPP_SRC, 1},
      {"LEN", S_MAIN, 0, LP_SR_LEN, 1}, {"PROB", S_MAIN, 0, LP_SR_PROB, 8},
@@ -78,9 +80,10 @@ static const struct slot bound[4][8] = {
      {"BASE", S_MAIN, 0, LP_P_BASE, 1}, {"RNGE", S_MAIN, 0, LP_P_RANGE, 1},
      {"DLTA", S_MAIN, 0, LP_P_DELTA, 1}, {"RHO", S_MAIN, 0, LP_P_RHO, 1}},
 };
+static const char *const trig_name[4] = { "REPL", "OR", "AND", "XOR" };   /* LP_TRIG */
 static const char *const slot_name[6][8] = {
     {"PL1", "RO1", "PL2", "RO2", "OP", "TRO", "LEN", "ON"},
-    {"MODE", "LSTN", "DENS", "CLU", "ROT", "LEN", "ON", "-"},
+    {"MODE", "LSTN", "DENS", "CLU", "ROT", "LEN", "ON", "TRIG"},
     {"SRC1", "SRC2", "SRC3", "SRC4", "LEN", "PROB", "SEED", "LSTN"},
     {"PTCH", "MODE", "SCAL", "ROOT", "BASE", "RNGE", "DLTA", "RHO"},
     {"-", "-", "-", "-", "-", "-", "-", "-"},
@@ -236,7 +239,10 @@ void seqp_draw(void *bmp, void *ctrl)
         x = 16 + 32 * (i & 3);
         yl = (i < 4) ? 44 : 24;
         TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXX", "%s", slot_name[section][i]);
-        TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%d", slot_get(i));
+        if (slot_of(i) && slot_of(i)->param == LP_TRIG && slot_of(i)->kind == S_MAIN)
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%s", trig_name[slot_get(i) & 3]);
+        else
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%d", slot_get(i));
     }
     for (i = 0; i < 6; i++)                            /* section tabs */
         FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);

@@ -8,14 +8,14 @@ silicon Mac (M1 or later) and the stock Digitone OS file.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-live-euclid.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + Live Euclid 0.6, already built | sent with this guide |
-| `leuclid-0.6-os1.44.elemod` | the mod, for OS 1.44 (needs core-dn1 2.2) | sent with this guide (or built: section 6) |
+| `dn144-live-euclid.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + Live Euclid 0.7, already built | sent with this guide |
+| `leuclid-0.7-os1.44.elemod` | the mod, for OS 1.44 (needs core-dn1 2.2) | sent with this guide (or built: section 6) |
 | `core-dn1-2.2-os1.44.elemod` | core-dn1 2.2 for OS 1.44, built from elekloader's source (`out/core-2.2-os1.44.elemod`, renamed) | sent with this guide |
-| `leuclid-0.5.1-os1.44.elemod` | fallback: Live Euclid without saving, p-locks or Mod Menu, for the core-dn1 2.0a elekloader 0.4.0 has built in; its page opens from FUNC+TRIG (SOUND menu) > SEQUENCER | sent on request (`live-euclid-c20`; sha256 `a8c6edd8381b12993385db10882e5b161f82834812e4549f9a50cacf8a675052`) |
+| `leuclid-0.5.1-os1.44.elemod` | fallback: Live Euclid without saving, p-locks or Mod Menu, for the core-dn1 2.0a elekloader 0.4.0 has built in; its page opens from FUNC+TRIG (SOUND menu) > SEQUENCER | sent on request (`live-euclid-c20`; sha256 `a8c6edd8381b12993385db10882e5b161f82834812e4549f9a50cacf8a675052`). A rebuild from this tree gives 0.5.2: the same plus TRIG (not saved) |
 
-**Why the core matters.** Live Euclid 0.6 is built for **core-dn1 2.2**
+**Why the core matters.** Live Euclid 0.7 is built for **core-dn1 2.2**
 (parameter slots, mod pages, project data, the Mod Menu). elekloader 0.4.0
-(the current release, Mac app and web) has **core-dn1 2.0a** built in; 0.6
+(the current release, Mac app and web) has **core-dn1 2.0a** built in; 0.7
 does not link on it (the build check says so: it contributes to tables 2.0a
 does not have). Until an elekloader release carries 2.2, use one of:
 
@@ -24,11 +24,11 @@ does not have). Until an elekloader release carries 2.2, use one of:
 2. **elekloader with core 2.2 installed from file** (section 3).
 
 Check the files against the sha256 given with them before using them
-(`shasum -a 256 <file>` on the Mac). For the build handed over on 2026-10-04:
+(`shasum -a 256 <file>` on the Mac). For the 0.7 build:
 
 ```
-790e98a13e20979013ac4271253fec755cd3d56fb83f28b5f6415be5cc589ed7  leuclid-0.6-os1.44.elemod
-029e74c4fcb64c9cc917e1b72af8a6e4a630681f0bc9065424002d601a3c1f8a  dn144-live-euclid.syx
+2c98d7ad4a5450dbb653148a6b4a86b74fad835be32403005a8070100e641e64  leuclid-0.7-os1.44.elemod
+003e4962f7a8bb2bcd8e38ee803ece66e1bd7ffae03ab1daaaaa243442cedd09  dn144-live-euclid.syx
 5f3ac58c8fce082b525d1050769a8fc48adba49d29772b35c5dce16b33d0d6b3  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
 ```
 
@@ -60,7 +60,7 @@ in this project was tested with the same emulator from source on Linux.
 3. **+ Install from file…** -> `core-dn1-2.2-os1.44.elemod`. It is listed as
    a second **core**. **Untick the built-in core 2.0a and tick core 2.2**: a
    build links exactly one core.
-4. **+ Install from file…** -> `leuclid-0.6-os1.44.elemod`, tick it.
+4. **+ Install from file…** -> `leuclid-0.7-os1.44.elemod`, tick it.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
 What is known about step 3 [D, not tried in the app]: elekloader 0.4.0's
@@ -110,12 +110,25 @@ the mouse wheel or a drag.
    belongs to the pattern. **Hold a trig key and turn A/B/C** for a p-lock:
    only that step's gate follows the locked value (the step fires if the
    pattern with that value has a hit there).
-10. **Saving**: SETTINGS > PROJECT > SAVE: the page's settings are saved with
-   the project (the kit values and locks are saved with the pattern/kit, as
-   any stock parameter).
+10. **TRIG** (new in 0.7): on **GLOBAL** (SYN1), knob **H**, beside ON:
+   how the generated pattern meets the track's own (stored) note trigs.
+   **REPL** (default, as 0.6): only the generated pattern plays. **OR**: the
+   stored trigs play too, plus the generated hits. **AND**: only stored
+   trigs the generator also hits. **XOR**: a step plays when exactly one of
+   them has a trig. Try it on the factory pattern's track 1 (it has trigs
+   on steps 1, 7, 17, ...): ON 1, then TRIG OR / AND / XOR while playing.
+   With RECORD (grid) on, add or clear a trig on a trig key while playing:
+   in OR it plays from its next pass (close the page with NO first; the
+   page takes the trig keys while open). The trig keys show what fires: red
+   = plays, half red = a stored trig that stays silent in this mode.
+11. **Saving**: SETTINGS > PROJECT > SAVE: the page's settings (TRIG too)
+   are saved with the project (the kit values and locks are saved with the
+   pattern/kit, as any stock parameter). A project saved with 0.6 loads with
+   TRIG = REPL.
 
-Stored trigs stay as they were: where the generated pattern fires on a step
-that has a stored trig, that trig's note and p-locks play.
+Stored trigs keep their own note and p-locks whenever they play (any TRIG
+mode); a step that plays only because the generator hits takes the shift
+register's note when PTCH is on, else the track's default note.
 
 ## 5. Check the build (optional)
 
@@ -132,8 +145,8 @@ files:
 
 ```bash
 scripts/fetch-refs.sh                         # elekloader, digiemu, stock OS files
-TARGET=dn1 scripts/build-mod.sh live-euclid   # core 2.2: out/leuclid-0.6-os1.44.elemod, out/dn144-live-euclid.syx
-TARGET=dn1 scripts/build-mod.sh live-euclid-c20   # core 2.0a fallback: out/leuclid-0.5.1-os1.44.elemod, out/dn144c20-live-euclid-c20.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid   # core 2.2: out/leuclid-0.7-os1.44.elemod, out/dn144-live-euclid.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid-c20   # core 2.0a fallback: out/leuclid-0.5.2-os1.44.elemod, out/dn144c20-live-euclid-c20.syx
 make test                                     # host tests (no firmware needed)
 ```
 
@@ -142,8 +155,8 @@ ColdFire gcc); building in a Linux VM or container is the easy way.
 
 ## Known limits
 
-- Saved with the project only on core 2.2 builds (0.6); the 0.5.1 fallback
-  forgets them at power-off.
+- Saved with the project only on core 2.2 builds (0.6, 0.7); the 0.5.x
+  fallback forgets them at power-off.
 - Three lockable values only (DENS, CLU, PART): the Digitone has just
   three free Sound parameter slots (docs/findings/plocks.md).
 - Synth tracks 1-4 only; MIDI tracks are untouched.

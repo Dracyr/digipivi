@@ -25,11 +25,12 @@ mk1), built as an elekloader format-2 mod on top of `core`.
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-Live Euclid: `mods/live-euclid` is leuclid 0.6 for core-dn1 2.2 (project
+Live Euclid: `mods/live-euclid` is leuclid 0.7 for core-dn1 2.2 (project
 data, Mod Menu, p-lockable DENS/CLU/PART on AMP 3/3:
-docs/findings/plocks.md). `python3 scripts/mk-test-mods.py` generates the
-test variants (2.2) and `mods/live-euclid-c20` (leuclid 0.5.1, core 2.0a,
-the SOUND-menu opener). `scripts/build-mod.sh` builds Digitone mods on core
+docs/findings/plocks.md; per-track TRIG combine REPL/OR/AND/XOR with the
+stored trigs: docs/findings/trig-combine.md). `python3 scripts/mk-test-mods.py` generates the
+test variants (2.2) and `mods/live-euclid-c20` (leuclid 0.5.2 = 0.5.1 plus
+TRIG, unsaved; core 2.0a, the SOUND-menu opener). `scripts/build-mod.sh` builds Digitone mods on core
 2.2 by default; `CORE=2.0a` (automatic for `*-c20`) for the fallback.
 
 ## Setup
@@ -49,8 +50,8 @@ scripts/fetch-refs.sh
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch)
-TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.6 on core 2.2 -> out/dn144-live-euclid.syx
-TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.5.1 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.7 on core 2.2 -> out/dn144-live-euclid.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.5.2 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
 ```
 
 Emulator: one digiemu run at a time (wait with

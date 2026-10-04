@@ -7,6 +7,9 @@ unsigned live_gen;
 
 #define LIVE_NONE 0xffffffffu       /* gate: no step seen yet */
 
+/* the field numbering (live.h) keeps 0.6's numbers: LP_TRIG sits where the parts begin */
+typedef char live_field_check[LP_TRIG == LIVE_FIELD_PARTS ? 1 : -1];
+
 /* Field by field: a struct assignment would compile to memcpy, and a mod has no C library. */
 static void sr_copy(struct gen_sr *d, const struct gen_sr *s)
 {
@@ -128,6 +131,7 @@ int live_set(int t, int param, int v)
     case LP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); tr->pq.rho = (signed char)v; break;
     case LP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); tr->pq.window = (signed char)v; break;
     case LP_P_ANCHOR: v = clampi(v, 0, 12); tr->pq.anchor = (signed char)v; break;
+    case LP_TRIG:     v = clampi(v, LIVE_TRIG_REPL, LIVE_TRIG_COUNT - 1); break;
     default:         return 0;
     }
     tr->p[param] = v;
@@ -212,8 +216,8 @@ int live_target_unit(int field)
         return 2;                       /* 2/256 per step: -127..127 covers the range */
     if (field == LP_ROT || field == LP_LISTEN)
         return 1;
-    if (field >= LP_COUNT && field < LIVE_FIELD_PART(PARTS_N, 0)) {
-        switch ((field - LP_COUNT) % LPP_COUNT) {
+    if (field >= LIVE_FIELD_PARTS && field < LIVE_FIELD_PART(PARTS_N, 0)) {
+        switch ((field - LIVE_FIELD_PARTS) % LPP_COUNT) {
         case LPP_DENS: case LPP_CLU: return 2;
         case LPP_LEN:  return 10;       /* 10/1280 per step */
         case LPP_ROT:  return 1;
@@ -312,10 +316,10 @@ static void cfg_add(struct parts_cfg *c, int field, int off)
             c->listen = (signed char)clampi(off - 1, 0, PARTS_N - 1);
         return;
     }
-    if (field < LP_COUNT || field >= LIVE_FIELD_PART(PARTS_N, 0))
+    if (field < LIVE_FIELD_PARTS || field >= LIVE_FIELD_PART(PARTS_N, 0))
         return;
-    p = &c->p[(field - LP_COUNT) / LPP_COUNT];
-    switch ((field - LP_COUNT) % LPP_COUNT) {
+    p = &c->p[(field - LIVE_FIELD_PARTS) / LPP_COUNT];
+    switch ((field - LIVE_FIELD_PARTS) % LPP_COUNT) {
     case LPP_DENS: p->density = (short)clampi(p->density + d, -GEN_ONE, GEN_ONE); break;
     case LPP_LEN:  p->length = (short)clampi(p->length + d, -PARTS_WONE, PARTS_WONE); break;
     case LPP_CLU:  p->clustering = (short)clampi(p->clustering + d, -GEN_ONE, GEN_ONE); break;
@@ -475,10 +479,21 @@ gen_mask live_current_mask(int t)
     return ((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0];
 }
 
-int live_gate(int t, int step, int first)
+int live_combine(int t, int gen, int stored)
+{
+    switch (live_tracks[t].p[LP_TRIG]) {
+    case LIVE_TRIG_OR:  return gen | stored;
+    case LIVE_TRIG_AND: return gen & stored;
+    case LIVE_TRIG_XOR: return gen ^ stored;
+    default:            return gen;
+    }
+}
+
+int live_gate(int t, int step, int first, unsigned stored)
 {
     struct live_track *tr;
     unsigned par;
+    int gen;
     if ((unsigned)t >= LIVE_TRACKS || (unsigned)step >= GEN_MAX_STEPS)
         return -1;
     tr = &live_tracks[t];
@@ -493,5 +508,6 @@ int live_gate(int t, int step, int first)
             tr->parity = par ^= 1;
         tr->last = (unsigned)step;
     }
-    return (int)((tr->mask[par & 1][step >> 5] >> (step & 31)) & 1);
+    gen = (int)((tr->mask[par & 1][step >> 5] >> (step & 31)) & 1);
+    return live_combine(t, gen, (int)(stored & 1));
 }

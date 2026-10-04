@@ -11,7 +11,11 @@
  * typical project fits in 128 bytes.
  *   +0 version (1), +1 count n, then n entries of 3 bytes:
  *      key = synth track (0-3) << 6 | field, value s16 big-endian;
- *      field 0..LP_COUNT-1 = live_set's, then LP_COUNT + part*8 + LPP_*.
+ *      field (live.h's numbering) 0..22 = live_set's LP_ON..LP_P_ANCHOR,
+ *      23 + part*8 + LPP_* = the parts, 55 = LP_TRIG (0.7).
+ *   0.7 adds field 55 and nothing else, so the version stays 1: a 0.6 save
+ *   loads in 0.7 (TRIG stays REPL, 0.6's behaviour), and 0.6 skips the
+ *   entry in a 0.7 save (its fields end at 54).
  *   Entries past the block's room are left out (le_pd_full counts them).
  * le_pd_tick (UI task, ev_tick) packs the engine into le_pd_data whenever
  * a setting changed (live_gen), so a save (core serializes our RAM as it is) always holds
@@ -23,7 +27,7 @@
 #define LE_PD_SIZE 128
 #endif
 #define PD_TRACKS 4
-#define PD_FIELDS (LP_COUNT + PARTS_N * LPP_COUNT)
+#define PD_FIELDS LIVE_FIELDS
 #define PD_MAX ((LE_PD_SIZE - 2) / 3)
 
 void le_init(void);                     /* le.c: defaults (and test presets) */
@@ -35,18 +39,22 @@ unsigned le_pd_full, le_pd_loads, le_pd_found;   /* evidence */
 
 static int field_get(int t, int f)
 {
-    if (f < LP_COUNT)
+    if (f < LIVE_FIELD_PARTS)
         return live_get(t, f);
-    f -= LP_COUNT;
+    if (f == LIVE_FIELD_TRIG)
+        return live_get(t, LP_TRIG);
+    f -= LIVE_FIELD_PARTS;
     return live_get_part(t, f / LPP_COUNT, f % LPP_COUNT);
 }
 
 static void field_set(int t, int f, int v)
 {
-    if (f < LP_COUNT)
+    if (f < LIVE_FIELD_PARTS)
         live_set(t, f, v);
+    else if (f == LIVE_FIELD_TRIG)
+        live_set(t, LP_TRIG, v);
     else {
-        f -= LP_COUNT;
+        f -= LIVE_FIELD_PARTS;
         live_set_part(t, f / LPP_COUNT, f % LPP_COUNT, v);
     }
 }

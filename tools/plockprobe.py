@@ -22,7 +22,7 @@ from emu.session import run_script
 
 SLOTS = (26, 65, 0)
 # struct live_track on the ColdFire (src/live.h; m68k gcc offsets)
-LT_SIZE, LT_MASK, LT_PARITY, LT_KOFF, LT_LOCK, LT_TARGET = 0x280, 0x196, 0x1a6, 0x1b6, 0x1bc, 0x27c
+LT_SIZE, LT_MASK, LT_PARITY, LT_KOFF, LT_LOCK, LT_TARGET = 0x284, 0x19a, 0x1aa, 0x1ba, 0x1c0, 0x280   # 0.7: p[] has LP_TRIG
 
 
 def symbols(folder):
