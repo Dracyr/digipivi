@@ -4,9 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p ref firmware
-for r in irpina/elekloader orwell68/digiemumac irpina/digihealth Bezronczek/digikit; do
+for r in irpina/elekloader irpina/digihealth Bezronczek/digikit; do
   [[ -d ref/${r#*/} ]] || git clone -q --depth 1 "https://github.com/$r" "ref/${r#*/}"
 done
+# digiemu: irpina/digiemu (0.3.0+: Digitone OS 1.44, MIDI). It is cloned as ref/digiemumac,
+# the name the tools use (it replaced the orwell68/digiemumac fork, which stops at 0.2).
+[[ -d ref/digiemumac ]] || git clone -q --depth 1 https://github.com/irpina/digiemu ref/digiemumac
 fetch() {  # zip-name syx-name sha256 [upload month]
   [[ -f firmware/$2 ]] || {
     curl -sSfL -A 'Mozilla/5.0' "https://www.elektron.se/wp-content/uploads/${4:-2026/10}/$1.zip" -o firmware/$1.zip

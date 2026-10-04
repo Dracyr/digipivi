@@ -20,10 +20,10 @@
 #define KEY_LEFT 17
 #define KEY_RIGHT 18
 
-typedef void *(*proj_fn)(void *);
+typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
 typedef int (*stepflag_fn)(void *, int);
-typedef void *(*getter_fn)(void);
+typedef unsigned (*getter_fn)(void);   /* the firmware returns pointers in d0 */
 typedef int (*ledid_fn)(int);
 typedef void (*ledset_fn)(void *, int, int, int);
 
@@ -121,7 +121,7 @@ int le_key(void *brain, void *ev)
     if (!(flags & 1) || (flags & 8) || !le_ready)
         return 1;
     project = *(void **)PROJECT_PP_AT;
-    trk = IN_DDR(project) && le_seen_pattern ? ((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
+    trk = IN_DDR(project) && le_seen_pattern ? (void *)((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
     if (!trk)
         return 1;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
@@ -174,7 +174,7 @@ int le_led_trig(void *trk, int step)
     on = (int)((live_current_mask(t) >> step) & 1);
     steps = *(const unsigned short **)((char *)trk + DN_OBJ_DATA_OFF);   /* track_t */
     if (IN_DDR(steps) && ((on && (steps[step] & DN_STEP_LOCKTRIG)) || (!on && stored))) {
-        mgr = ((getter_fn)LEDMGR_AT)();
+        mgr = (void *)((getter_fn)LEDMGR_AT)();
         if (IN_DDR(mgr))
             ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(step & 15), DN_LED_MODE_ON,
                                     on ? DN_LED_RED : DN_LED_RED_HALF);

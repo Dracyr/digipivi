@@ -8,7 +8,7 @@ each holds one .syx and snapshots/<name>/gui.snap (the settled first boot).
 """
 import glob, json, math, os, struct, sys, wave
 here = os.path.dirname(os.path.abspath(__file__))
-emu_root = os.path.join(here, '..', 'ref', 'digiemumac')
+emu_root = os.environ.get('DIGIEMU') or os.path.join(here, '..', 'ref', 'digiemumac')
 sys.path.insert(0, emu_root)
 from emu import bootstrap as bs, device as devmod, fwcompare as fc
 

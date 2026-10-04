@@ -32,7 +32,7 @@ Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 apt install binutils-m68k-linux-gnu gcc-m68k-linux-gnu
 # references (not vendored), and the stock OS from elektron.se, into ./ref and ./firmware
 scripts/fetch-refs.sh
-# digiemu's patched Unicorn (a few minutes)
+# digiemu (irpina/digiemu >= 0.3.0, cloned as ref/digiemumac): its patched Unicorn, a few minutes
 (cd ref/digiemumac && uv sync && bash tools/install-patched-unicorn.sh)
 ```
 
