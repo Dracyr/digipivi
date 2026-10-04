@@ -6,12 +6,12 @@
  "license": "GPL-2.0-or-later",
  "description": "digi-euclid Phase 0 smoke test: inverts a 3x3 square in the top-right corner of every screen, so it shows on white title bars too. Derived from elekloader examples/hello-marker.",
  "device": "digitone-mk1",
- "os": "1.44",
+ "os": "1.43",
  "sources": [
   "smoke.c"
  ],
  "cflags": [
-  "-DFILLRECT_AT=0x400dd506"
+  "-DFILLRECT_AT=0x400dd292"
  ],
  "subscribe": [
   {
@@ -22,5 +22,12 @@
  ],
  "requires": [
   "core"
- ]
+ ],
+ "ports": {
+  "1.44": {
+   "cflags": [
+    "-DFILLRECT_AT=0x400dd506"
+   ]
+  }
+ }
 }
