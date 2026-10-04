@@ -1,0 +1,9 @@
+# Live Euclid prototype: play the factory pattern 5 s (two 16-step loops and some).
+wait 1000
+snap main
+tap PLAY
+wait 5000
+snap playing
+tap STOP
+wait 500
+snap stopped

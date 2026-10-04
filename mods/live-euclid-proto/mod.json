@@ -1,0 +1,28 @@
+{
+ "id": "leproto",
+ "version": "0.1",
+ "title": "Live Euclid gate (prototype)",
+ "category": "Tests",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "Throwaway prototype: a gate in the sequencer's step fire makes track 1 play E(5,16) whatever its stored trigs say; other tracks untouched. Not for release.",
+ "device": "digitone-mk1",
+ "os": "1.43",
+ "sources": ["leproto.c", "leproto.s"],
+ "sites": [
+  {"addr": "0x40094560", "stock": "30330a00c280", "op": "jsr", "target": "leproto_gate"},
+  {"addr": "0x400945d2", "stock": "d48334332a00", "op": "jsr", "target": "leproto_word"},
+  {"addr": "0x400945fe", "stock": "43f308004280", "op": "jsr", "target": "leproto_notes"}
+ ],
+ "ports": {
+  "1.44": {
+   "sites": [
+    {"addr": "0x40094580", "stock": "30330a00c280", "op": "jsr", "target": "leproto_gate"},
+    {"addr": "0x400945f2", "stock": "d48334332a00", "op": "jsr", "target": "leproto_word"},
+    {"addr": "0x4009461e", "stock": "43f308004280", "op": "jsr", "target": "leproto_notes"}
+   ]
+  }
+ },
+ "subscribe": [{"event": "ev_tick", "fn": "leproto_tick", "order": 50}],
+ "requires": ["core"]
+}
