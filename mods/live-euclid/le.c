@@ -34,11 +34,22 @@ static void le_init(void)
     live_init();
     for (t = 0; t < LIVE_TRACKS; t++)
         le_lens[t] = 16;
-#ifdef LE_TEST
+#if LE_TEST == 1
     /* the emulator test: track 1 plays E(5,16), as the prototype did:
      * boolean mode, part 1 heard, density 80/256 = 5 of 16, clustering Euclid */
     live_set(0, LP_LEN, 16);
     live_set(0, LP_DENS, 80);
+    live_set(0, LP_ON, 1);
+#elif LE_TEST == 2
+    /* the shift-register test: track 1 hears part 2, whose source is a 16-bit
+     * register at random probability, over the whole track; the pattern
+     * changes every loop (tools/live_ref.py predicts each loop from the seed) */
+    live_set(0, LP_MODE, PARTS_BOOLEAN);
+    live_set(0, LP_LISTEN, 1);
+    live_set_part(0, 1, LPP_SRC, 1);
+    live_set(0, LP_SR_LEN, 16);
+    live_set(0, LP_SR_SEED, 12345);
+    live_set(0, LP_SR_PROB, 128);
     live_set(0, LP_ON, 1);
 #endif
     le_ready = 1;

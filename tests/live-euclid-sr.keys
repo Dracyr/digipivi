@@ -1,0 +1,7 @@
+# Shift-register test (live-euclid-srtest): play ~3.5 loops of the 64-step track.
+wait 1000
+tap PLAY
+wait 36000
+snap playing
+tap STOP
+wait 500
