@@ -54,3 +54,15 @@
   stopped. Now a wrap counts as a change only when the new mask differs
   (an evolving shift register). [V] Emulator re-check: step 0 prepared
   once at STOP, as stock; both play segments unchanged.
+
+## 0.3: shift-register rhythm and pitch on the device [V]
+
+`mods/live-euclid-srtest` / `-pitchtest`: track 1 hears part 2, whose
+source is a 16-bit register (seed 12345, probability 128) over the 64-step
+track; the pitch test also plays the register's contour melody (pv.wtf
+defaults). `tools/srcheck.py` compares the emulator with `tools/live_ref.py`:
+
+- rhythm: every loop fired exactly the model's steps, 3 full loops (each a
+  different pattern) plus the one cut by STOP;
+- pitch: 78 of 78 generated trigs played the model's note (stored-trig steps
+  0 6 16 28 32 38 48 56 60 keep their own notes and are left out).
