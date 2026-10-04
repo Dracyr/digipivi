@@ -1,0 +1,98 @@
+# leuclid 0.8 (release build): the SEQUENCER page's new layout. Hold T1 > MOD
+# MENU > YES opens EUCLID. Every section; FLTR steps PART 1>2>3>4>1; a
+# section opens on its last sub-page; MODE BOOL shows the boolean-only
+# values and hides LEN/EN; the track keys switch tracks; ON takes a seed.
+# PNGs: tools/runkeys.py (docs/findings/seqpage08/).
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+snap euclid
+tap SYN1
+wait 300
+snap shiftreg
+tap SYN2
+wait 300
+snap quantizer
+tap FLTR
+wait 300
+snap part1
+tap FLTR
+wait 300
+snap part2
+tap FLTR
+wait 300
+snap part3
+tap FLTR
+wait 300
+snap part4
+tap FLTR
+wait 300
+snap part1-again
+tap FLTR
+wait 300
+tap TRIG
+wait 300
+tap FLTR
+wait 300
+snap part2-last
+wait 500
+turn A +4
+wait 500
+turn D -2
+wait 500
+snap part2-dens
+tap TRIG
+wait 300
+wait 500
+turn F +1
+wait 500
+snap euclid-bool
+tap FLTR
+wait 300
+snap part2-bool
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+snap part1-bool
+tap TRIG
+wait 300
+wait 500
+turn F -1
+wait 500
+tap T2
+wait 400
+snap euclid-t2
+tap T1
+wait 400
+snap euclid-t1
+wait 500
+turn A +1
+wait 500
+snap euclid-on
+tap SYN1
+wait 300
+snap shiftreg-seed
+tap SYN2
+wait 300
+wait 500
+turn B +1
+wait 500
+snap quantizer-scale
+wait 500
+turn B -1
+wait 500
+turn D +1
+wait 500
+turn E -3
+wait 500
+snap quantizer-rnge-fift
+tap NO
+wait 300
+snap closed

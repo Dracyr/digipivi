@@ -9,13 +9,21 @@
  * project, not per pattern, as the engine's settings are today.
  * The block is sparse: only what differs from the engine's defaults, so a
  * typical project fits in 128 bytes.
- *   +0 version (1), +1 count n, then n entries of 3 bytes:
+ *   +0 version, +1 count n, then n entries of 3 bytes:
  *      key = synth track (0-3) << 6 | field, value s16 big-endian;
  *      field (live.h's numbering) 0..22 = live_set's LP_ON..LP_P_ANCHOR,
  *      23 + part*8 + LPP_* = the parts, 55 = LP_TRIG (0.7).
- *   0.7 adds field 55 and nothing else, so the version stays 1: a 0.6 save
- *   loads in 0.7 (TRIG stays REPL, 0.6's behaviour), and 0.6 skips the
- *   entry in a 0.7 save (its fields end at 54).
+ *   Version 1 (0.6, 0.7): sparse against 0.7's defaults (MODE BOOLEAN, SEED
+ *   1 + t, SCALE pentatonic). 0.7 added field 55 only, so a 0.6 save loads in 0.7 and later.
+ *   Version 2 (0.8): sparse against 0.8's defaults (MODE LOCKED, SCALE KBD,
+ *   SEED 0 = none yet; a track switched on has one, so it is saved). A version-1
+ *   block loads in 0.8 from 0.7's defaults, so a save with no MODE entry is
+ *   BOOLEAN, one with no SEED entry runs on 1 + t and one with no SCALE
+ *   entry is pentatonic, as it played in 0.7.
+ *   0.7 and 0.6 ignore a version-2 block (they load only version 1): the
+ *   project then starts from their defaults.
+ *   Not saved and not loaded (0.8): LP_LEN (no longer on the page: the
+ *   track's length is used), LP_P_ROOT and LP_P_BASE (the track's NOTE).
  *   Entries past the block's room are left out (le_pd_full counts them).
  * le_pd_tick (UI task, ev_tick) packs the engine into le_pd_data whenever
  * a setting changed (live_gen), so a save (core serializes our RAM as it is) always holds
@@ -29,6 +37,13 @@
 #define PD_TRACKS 4
 #define PD_FIELDS LIVE_FIELDS
 #define PD_MAX ((LE_PD_SIZE - 2) / 3)
+#define PD_VERSION 2
+
+/* fields the block never carries (0.8): see above */
+static int pd_skip(int f)
+{
+    return f == LP_LEN || f == LP_P_ROOT || f == LP_P_BASE;
+}
 
 void le_init(void);                     /* le.c: defaults (and test presets) */
 
@@ -76,7 +91,7 @@ static int pack(unsigned char *b)
     for (t = 0; t < PD_TRACKS; t++)
         for (f = 0; f < PD_FIELDS; f++) {
             int v = field_get(t, f);
-            if ((short)v == pd_def[t][f])
+            if (pd_skip(f) || (short)v == pd_def[t][f])
                 continue;
             if (n == PD_MAX) {
                 full++;
@@ -87,7 +102,7 @@ static int pack(unsigned char *b)
             b[4 + 3 * n] = (unsigned char)v;
             n++;
         }
-    b[0] = 1;
+    b[0] = PD_VERSION;
     b[1] = (unsigned char)n;
     return full;
 }
@@ -121,17 +136,24 @@ void le_pd_loaded(int found)
     const unsigned char *d = (const unsigned char *)le_pd_data;
     int i, n;
     le_pd_loads++;
-    if (found && d[0] == 1) {
+    if (found && (d[0] == 1 || d[0] == PD_VERSION)) {
+        int t;
         le_init();                      /* ready (and the defaults known) ... */
         live_init();                    /* ... then plain defaults, no test presets */
         le_pd_found++;
+        if (d[0] == 1)                  /* 0.6/0.7: sparse against 0.7's defaults */
+            for (t = 0; t < PD_TRACKS; t++) {
+                live_set(t, LP_MODE, PARTS_BOOLEAN);
+                live_set(t, LP_SR_SEED, 1 + t);
+                live_set(t, LP_P_SCALE, PITCH_PENTATONIC);
+            }
         n = d[1];
         if (n > PD_MAX)
             n = PD_MAX;
         for (i = 0; i < n; i++) {
             int k = d[2 + 3 * i], t = k >> 6, f = k & 63;
             int v = (short)(d[3 + 3 * i] << 8 | d[4 + 3 * i]);
-            if (t < PD_TRACKS && f < PD_FIELDS)
+            if (t < PD_TRACKS && f < PD_FIELDS && !pd_skip(f))
                 field_set(t, f, v);
         }
     } else {

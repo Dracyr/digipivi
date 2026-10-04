@@ -31,6 +31,66 @@ static int clampi(int v, int lo, int hi)
     return v < lo ? lo : v > hi ? hi : v;
 }
 
+static unsigned (*live_entropy)(void);
+
+void live_set_entropy(unsigned (*fn)(void))
+{
+    live_entropy = fn;
+}
+
+/* The register's seed: LP_SR_SEED, or 1 + t while none was taken (0.7's default). */
+static unsigned sr_seed(int t)
+{
+    int s = live_tracks[t].p[LP_SR_SEED];
+    return s ? (unsigned)s : (unsigned)(1 + t);
+}
+
+/* The firmware's keyboard scales (1.44: 35 rows of 8 s32 semitones, -1
+ * padded, at 0x401d44b8; names at 0x40242160), as masks. Same order as
+ * track_t + 0x3ce. */
+const unsigned short live_kbd_mask[LIVE_KBD_SCALES] = {
+    0xab5, 0x6ad, 0x5ab, 0xad5, 0x6b5, 0x5ad, 0x56b, 0x4a9, 0x295, 0xaad, 0x9ad, 0x555,
+    0x4e9, 0xdad, 0x973, 0x463, 0x4a3, 0x18d, 0x18b, 0x5b3, 0xb6d, 0x6db, 0x57b, 0x575,
+    0x55b, 0x6ab, 0xb55, 0x6d5, 0x9b3, 0xcd9, 0x39b, 0x9cd, 0x673, 0xb39, 0x367
+};
+
+/* root, base and the keyboard's mask from NOTE, SCAL and the keyboard setup */
+static void apply_key(struct live_track *tr)
+{
+    int note = tr->note, root = note % 12;
+    unsigned short m = 0;
+    int kbd = tr->p[LP_P_SCALE] == PITCH_MASK;
+    if (kbd && tr->kscale >= 0 && tr->kscale < LIVE_KBD_SCALES) {
+        m = live_kbd_mask[(int)tr->kscale];
+        root = tr->kroot % 12;
+    }
+    if (tr->p[LP_P_ROOT] == root && tr->p[LP_P_BASE] == note - note % 12 && tr->pq.kmask == m)
+        return;
+    tr->p[LP_P_ROOT] = root;
+    tr->p[LP_P_BASE] = note - note % 12;
+    tr->pq.root = (signed char)root;
+    tr->pq.base = (signed char)(note - note % 12);
+    tr->pq.kmask = m;
+    tr->dirty = 1;
+}
+
+void live_set_note(int t, int note)
+{
+    if ((unsigned)t >= LIVE_TRACKS)
+        return;
+    live_tracks[t].note = (unsigned char)clampi(note, 0, 127);
+    apply_key(&live_tracks[t]);
+}
+
+void live_set_kbd(int t, int scale, int root)
+{
+    if ((unsigned)t >= LIVE_TRACKS)
+        return;
+    live_tracks[t].kscale = (signed char)clampi(scale, -1, LIVE_KBD_SCALES - 1);
+    live_tracks[t].kroot = (unsigned char)clampi(root, 0, 127);
+    apply_key(&live_tracks[t]);
+}
+
 void live_init(void)
 {
     int t, i;
@@ -40,22 +100,29 @@ void live_init(void)
         struct parts_cfg *c = &tr->cfg;
         for (i = 0; i < LP_COUNT; i++)
             tr->p[i] = 0;
-        tr->p[LP_MODE] = PARTS_BOOLEAN;
+        tr->p[LP_MODE] = PARTS_LOCKED;          /* 0.8 (PV): four parts one after another */
         tr->p[LP_DENS] = 64;                    /* 4 of 16 */
         tr->p[LP_CLU] = 128;                    /* Euclid */
         tr->p[LP_SR_LEN] = 16;
         tr->p[LP_SR_PROB] = GEN_ONE;            /* locked */
-        tr->p[LP_SR_SEED] = 1 + t;
-        /* pv.wtf's defaults: base 48, root 0, pentatonic, range 24, intervals, 6 bits */
+        tr->p[LP_SR_SEED] = 0;                  /* none yet: the first ON takes one */
+        /* pv.wtf's defaults (pentatonic, range 24, intervals, 6 bits); root and
+         * base from the track's NOTE (live_set_note), 60 until the glue says */
         tr->p[LP_P_MODE] = PITCH_INTERVALS;
-        tr->p[LP_P_SCALE] = PITCH_PENTATONIC;
-        tr->p[LP_P_BASE] = 48;
+        tr->p[LP_P_SCALE] = PITCH_MASK;         /* KBD: the keyboard's scale */
+        tr->note = LIVE_DEFAULT_NOTE;
+        tr->kscale = -1;                        /* chromatic until the glue says */
+        tr->kroot = LIVE_DEFAULT_NOTE;
+        tr->p[LP_P_BASE] = LIVE_DEFAULT_NOTE - LIVE_DEFAULT_NOTE % 12;
+        tr->p[LP_P_ROOT] = LIVE_DEFAULT_NOTE % 12;
         tr->p[LP_P_RANGE] = 24;
         tr->p[LP_P_IBITS] = 6;
         tr->p[LP_P_DELTA] = tr->p[LP_P_RHO] = PITCH_CENTRE;
-        tr->pq.scale = PITCH_PENTATONIC;
-        tr->pq.root = tr->pq.modal = tr->pq.fifths = 0;
-        tr->pq.base = 48;
+        tr->pq.scale = PITCH_MASK;
+        tr->pq.kmask = 0;
+        tr->pq.modal = tr->pq.fifths = 0;
+        tr->pq.root = LIVE_DEFAULT_NOTE % 12;
+        tr->pq.base = LIVE_DEFAULT_NOTE - LIVE_DEFAULT_NOTE % 12;
         tr->pq.range = 24;
         tr->pq.mode = PITCH_INTERVALS;
         tr->pq.ibits = 6;
@@ -74,7 +141,7 @@ void live_init(void)
             p->density = p->length = p->clustering = p->rotation = 0;
             p->force_on = p->force_off = 0;
         }
-        c->mode = PARTS_BOOLEAN;
+        c->mode = PARTS_LOCKED;
         c->listen = 0;
         c->density = 64;
         c->clustering = 128;
@@ -117,10 +184,10 @@ int live_set(int t, int param, int v)
     case LP_ROT:     v = clampi(v, -127, 127); tr->cfg.rotation = (short)v; break;
     case LP_SR_LEN:  v = clampi(v, 1, 32); break;
     case LP_SR_PROB: v = clampi(v, 0, GEN_ONE); break;
-    case LP_SR_SEED: if (!v) v = 1; break;
+    case LP_SR_SEED: v = clampi(v, -32768, 32767); if (!v) v = 1; break;
     case LP_PITCH:    v = clampi(v, 0, 1); break;
     case LP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); tr->pq.mode = (signed char)v; break;
-    case LP_P_SCALE:  v = clampi(v, 0, PITCH_NSCALES - 1); tr->pq.scale = (signed char)v; break;
+    case LP_P_SCALE:  v = clampi(v, 0, PITCH_MASK); tr->pq.scale = (signed char)v; break;
     case LP_P_ROOT:   v = clampi(v, 0, 11); tr->pq.root = (signed char)v; break;
     case LP_P_BASE:   v = clampi(v, 0, 120); tr->pq.base = (signed char)v; break;
     case LP_P_MODAL:  v = clampi(v, 0, 11); tr->pq.modal = (signed char)v; break;
@@ -136,10 +203,17 @@ int live_set(int t, int param, int v)
     }
     tr->p[param] = v;
     live_gen++;
+    if (param == LP_ON && v && !tr->p[LP_SR_SEED] && live_entropy) {
+        /* the first ON of a track with no seed: one from the free-running source */
+        tr->p[LP_SR_SEED] = (int)(live_entropy() % 32767u) + 1;
+        param = LP_SR_SEED;             /* re-seed the register below */
+    }
     if (param == LP_SR_LEN || param == LP_SR_SEED) {
-        gen_sr_init(&tr->sr_cur, tr->p[LP_SR_LEN], (unsigned)tr->p[LP_SR_SEED]);
+        gen_sr_init(&tr->sr_cur, tr->p[LP_SR_LEN], sr_seed(t));
         tr->sr_cur.prob = tr->p[LP_SR_PROB];
     }
+    if (param == LP_P_SCALE)
+        apply_key(tr);                  /* KBD or not: the root's source changes */
     tr->dirty = 1;
     return v;
 }

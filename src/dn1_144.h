@@ -62,6 +62,15 @@
 #define DN_TR_LENGTH           0x3c5 /* [V] s16 (unaligned) per-track length          */
 #define DN_TR_SCALE            0x3c7 /* [D] s8 per-track scale index                  */
 #define DN_TR_PROB             0x3c8 /* [V] s8 default trig probability (100)         */
+/* the KEYBOARD page's setup, per track (pasted/cleared with the track's note config)
+ * [V] poked in digiemu, the page shows it; docs/findings/seqpage08.md */
+#define DN_TR_KB_ROOT          0x3cb /* [V] u8 ROOT, a MIDI note (67 = "G5")          */
+#define DN_TR_KB_TRANSP        0x3cc /* [V] s8 TRANSP                                  */
+#define DN_TR_KB_CHORD         0x3cd /* [V] u8 CHORD, 0 = OFF, 1 = MAJ, ...            */
+#define DN_TR_KB_SCALE         0x3ce /* [V] s8 SCALE, -1 = CHRO, 0..34 = ION..LO37     */
+#define DN_TR_KB_FOLD          0x3cf /* [V] u8 KB FOLD, 0 = OFF                        */
+#define DN_KB_SCALE_TABLE      0x401d44b8u /* [V] 35 x s32[8] semitones, -1 padded (tools/kbdtable.py) */
+#define DN_KB_SCALE_SHORT      0x40242160u /* [V] const char *[36] "CHRO", "ION", ... (kbdtable) */
 
 /* step flag word bits */
 #define DN_STEP_TRIG           0x0001 /* [V] note trig                                */

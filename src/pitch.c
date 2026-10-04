@@ -23,6 +23,26 @@ static int scale_of(const struct pitch_cfg *q)
     return q->scale < 0 || q->scale >= PITCH_NSCALES ? PITCH_CHROMATIC : q->scale;
 }
 
+/* The scale's semitones (ascending, from 0) and their count: a table row, or
+ * kmask's bits for PITCH_MASK (bit 0 is taken as set; 0 = chromatic). */
+static int notes_of(const struct pitch_cfg *q, const unsigned char **t, unsigned char *buf)
+{
+    unsigned m;
+    int i, n = 0;
+    if (q->scale != PITCH_MASK) {
+        *t = scale_notes[scale_of(q)];
+        return scale_len[scale_of(q)];
+    }
+    m = (q->kmask & 0xfffu) | 1u;
+    if (m == 1u)
+        m = 0xfffu;
+    for (i = 0; i < 12; i++)
+        if (m >> i & 1u)
+            buf[n++] = (unsigned char)i;
+    *t = buf;
+    return n;
+}
+
 static int range_of(const struct pitch_cfg *q)
 {
     return q->range < 1 ? 1 : q->range > PITCH_MAX_RANGE ? PITCH_MAX_RANGE : q->range;
@@ -36,15 +56,18 @@ static int mod(int a, int n)
 
 int pitch_degrees(const struct pitch_cfg *q)
 {
-    int d = range_of(q) * scale_len[scale_of(q)] / 12;
+    const unsigned char *t;
+    unsigned char buf[12];
+    int d = range_of(q) * notes_of(q, &t, buf) / 12;
     return d < 1 ? 1 : d;
 }
 
 /* degree (any int >= 0) -> MIDI note: pv.wtf's rotated scale, octave, root, base, fifths */
 static int to_note(const struct pitch_cfg *q, int deg)
 {
-    int s = scale_of(q), n = scale_len[s], sh = mod(q->modal, n), o = deg / n, i = deg - o * n;
-    const unsigned char *t = scale_notes[s];
+    const unsigned char *t;
+    unsigned char buf[12];
+    int n = notes_of(q, &t, buf), sh = mod(q->modal, n), o = deg / n, i = deg - o * n;
     int semi = mod(t[mod(i + sh, n)] - t[sh], 12);
     return q->base + q->root + 12 * o + semi + mod(q->fifths * 7, 12);
 }

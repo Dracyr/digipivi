@@ -16,8 +16,8 @@ Test builds also draw the page's debug counters. Not for release. They
 build on core 2.2, like the main mod.
 
 And the core-dn1 2.0a fallback (the core elekloader v0.4.0 bundles):
-  c20       leuclid 0.5.2 (0.5.1 + TRIG): no project data, Mod Menu, parameter slots or mod
-            page; the SOUND menu's SEQUENCER row (sound.s, item.s and their
+  c20       leuclid 0.8-c20 (0.8's engine and page, unsaved): no project data, Mod Menu,
+            parameter slots or mod page; the SOUND menu's SEQUENCER row (sound.s, item.s and their
             site) opens the page. CORE=2.0a scripts/build-mod.sh live-euclid-c20
             (build-mod.sh picks 2.0a by itself for a *-c20 mod).
 """
@@ -55,14 +55,16 @@ def core20(m):
     m.pop('contribute', None)
     names = [n for n in m['resources']['names'] if not n.startswith(C22_RESOURCES)]
     m['resources']['names'] = ['ui:SOUND SEQUENCER'] + names
-    m['version'] = '0.5.2'   # 0.5.1 + the engine's TRIG combine (0.7; not saved here)
+    m['version'] = '0.8-c20'   # 0.8's engine and page (shared sources), nothing saved
     m['description'] = (
         'Live Euclid for core-dn1 2.0a (the core elekloader 0.4.0 bundles). A live generative sequencer '
         'for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main '
         'density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and '
-        'a shift register) with an optional shift-register melody, instead of its stored trigs. Edit it on '
-        'the SEQUENCER page: FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; the page keys pick '
-        'the section, NO closes. Settings are not saved across power-off; no p-locks (core 2.2 build: leuclid 0.7).')
+        'a shift register) with an optional shift-register melody in the track\'s key (its NOTE), combined '
+        'with its stored trigs as its TRIG setting says (REPL, OR, AND, XOR). Edit it on the SEQUENCER page '
+        '(0.8 layout: TRIG = EUCLID, SYN1 = SHIFT REG, SYN2 = QUANTIZER, FLTR = PART 1-4): FUNC+TRIG (SOUND '
+        'menu) > SEQUENCER, or TRIG pressed twice; NO closes. Settings are not saved across power-off; no '
+        'p-locks (core 2.2 build: leuclid 0.8).')
     return m
 
 

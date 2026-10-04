@@ -1,0 +1,115 @@
+# leuclid 0.8 (release build): a track's seed is taken at its first ON and
+# saved with the project. Track 1: ON (EUCLID A), PTCH on (QUANTIZER A) so
+# the register's melody shows the seed; play a loop; save the project as
+# slot 002 (SETTINGS > PROJECT > SAVE PROJECT AS, as core22-projdata.keys);
+# load 001 (the factory project: our block absent, defaults: OFF, seed 0);
+# load 002; play: the same seed, fires and notes (tools/livecheck.py).
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+wait 500
+turn A +1
+wait 500
+tap SYN1
+wait 300
+snap page-seed
+tap SYN2
+wait 300
+wait 500
+turn A +1
+wait 500
+snap page-ptch
+tap NO
+wait 300
+tap PLAY
+wait 9000
+snap play-before
+tap STOP
+wait 600
+tap GLOBAL
+wait 500
+tap YES
+wait 500
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+snap save-name
+tap YES
+wait 1500
+snap saved
+tap UP 80 120
+wait 200
+tap YES
+wait 800
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+wait 200
+snap load-list-001
+tap YES
+wait 1500
+snap loaded-001
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 400
+snap page-after-001
+tap NO
+wait 300
+tap GLOBAL
+wait 500
+tap YES
+wait 500
+tap YES
+wait 800
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+tap DOWN 80 120
+wait 200
+snap load-list-002
+tap YES
+wait 1500
+snap loaded-002
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 400
+snap page-after-002
+tap NO
+wait 300
+tap PLAY
+wait 9000
+snap play-after
+tap STOP
+wait 500
+snap stopped

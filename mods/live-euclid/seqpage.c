@@ -4,10 +4,10 @@
  * only call seqpage_open(). While open:
  *   ev_draw clears the composed frame and draws the whole page;
  *   ev_key takes every key but PLAY/STOP/RECORD and T1-T4: TRIG..LFO pick
- *     the section, NO closes (and its release is taken too); a track key
+ *     the section (FLTR again: the next PART), NO closes (and its release is taken too); a track key
  *     goes to the firmware, which selects the track: the page follows it
  *     (seqp_tick redraws on a change of the active track);
- *   ev_enc takes every encoder: value[section][enc-1] += delta.
+ *   ev_enc takes every encoder: the slot's engine value += steps * mult.
  * The stock view underneath (the SOUND menu) stays where it was.
  * Nothing is drawn and no redraw is forced before the first key event.
  * Addresses per OS come from mod.json cflags (FILLRECT_AT, TEXTF_AT,
@@ -43,54 +43,92 @@ typedef void (*textbox_t)(void *bmp, const void *font, int x, int y, int align, 
 #define FONT5    ((const void *)FONT5_AT)
 
 static const char *const sec_name[6] = {
-    "EUCLID", "GLOBAL", "SHIFT REG", "PITCH", "MUTATE", "VIEW"
+    "EUCLID", "SHIFT REG", "QUANTIZER", "PART", "MUTATE", "VIEW"
 };
-/* EUCLID and GLOBAL are bound to the live engine (src/live.h) when the
- * leuclid mod is present (weak imports; 0 when it is not). EUCLID is the DN2
- * layout over parts 1-2 of the track's pv.wtf instance:
- *   PL1/PL2 = part 1/2 density offset (LPP_DENS, against the main density),
- *   RO1/RO2 = part rotation, OP = part 2's logic, TRO = main rotation,
- *   LEN = LP_LEN, ON = LP_ON.  GLOBAL = the track's main values, and
- *   TRIG (H, beside ON) = LP_TRIG, shown as REPL/OR/AND/XOR: how the
- *   generated pattern combines with the track's stored note trigs.
- * SHIFT REG: SRC1-4 = which parts read the register (LPP_SRC, boolean mode),
- *   LEN / PROB (x8: 0 invert, 128 random, 256 lock) / SEED = the register,
- *   LSTN = the part heard.
- * PITCH: PTCH (generated trigs play the register's melody), MODE (absolute /
- *   intervals), SCAL, ROOT, BASE, RNGE, DLTA (walk <-> hop), RHO (fall <-> rise).
- *   Modal, fifths, interval bits, window and anchor: a second page later.
- * Other sections: placeholders (the page's own 0..127). */
-enum { S_LOCAL, S_MAIN, S_PART };
-struct slot { const char *name; unsigned char kind, part, param, mult; };
+/* The page (leuclid 0.8, PV's layout; docs/findings/seqpage08.md), bound to
+ * the live engine (src/live.h) of the active synth track. Every setting
+ * appears once:
+ *   EUCLID (TRIG):    ON DENS CLU ROT / TRIG MODE LSTN -
+ *   SHIFT REG (SYN1): P.MODE LEN PROB DLTA / RHO WIN ANCH SEED
+ *   QUANTIZER (SYN2): PTCH SCAL MODE RNGE / FIFT KEY KBD -
+ *                     (SCAL: our 8 scales or KBD, the default: the track's
+ *                     keyboard scale; KEY, KBD: read only, the key the
+ *                     melody is in and the keyboard's scale)
+ *   PART n (FLTR):    DENS LEN CLU ROT / INV LOGIC SRC EN (part n's own
+ *                     values; FLTR again steps the part 1 > 2 > 3 > 4 > 1)
+ * A value that does not apply in the track's MODE shows "-" and ignores
+ * its knob: a part's LEN and EN (locked only), LOGIC (boolean, parts 2-4),
+ * SRC and LSTN (boolean only). Part offsets show signed. RNGE is in octaves
+ * (1-5 = 12-60 semitones). The octave is the track's NOTE (TRIG page), the
+ * root the keyboard's ROOT (SCAL KBD with a keyboard scale) or the NOTE's;
+ * FIFT a circle-of-fifths transpose on top; LEN (LP_LEN) is gone: the
+ * track's length is used. Interval bits stay at 6.
+ * MUTATE and VIEW: placeholders (the page's own 0..127). */
+enum { S_LOCAL, S_MAIN, S_PART, S_RANGE, S_NONE, S_INFO };
+enum { F_NUM, F_SIGNED, F_TEXT, F_PLUS1, F_NOTE, F_KBD };
+enum { A_ANY, A_LOCKED, A_BOOLEAN, A_BOOL24 };
+struct slot {
+    const char *name;
+    unsigned char kind, param, mult, fmt, when, ntext;
+    const char *const *text;
+};
+static const char *const t_trig[] = { "REPL", "OR", "AND", "XOR" };     /* LP_TRIG */
+static const char *const t_mode[] = { "LOCK", "BOOL" };                 /* PARTS_* */
+static const char *const t_pmode[] = { "ABS", "INT" };                  /* PITCH_ABSOLUTE.. */
+static const char *const t_win[] = { "WRAP", "FOLD", "CLMP" };          /* PITCH_WRAP.. */
+static const char *const t_scale[] = { "CHRO", "MAJ", "HMIN", "MMIN", "PENT", "BLUE", "WHOL", "DIM", "KBD" };
+/* the keyboard's scales, the firmware's own short names (DN_KB_SCALE_SHORT), [SCALE + 1] */
+static const char *const t_kbd[LIVE_KBD_SCALES + 1] = {
+    "CHRO", "ION", "DOR", "PHRY", "LYD", "MIXO", "AEOL", "LOCR", "PNMI", "PNMA", "MLMI", "HRMI",
+    "WHTN", "BLUE", "COMB", "PERS", "IWAT", "INSN", "HIRJ", "PELG", "PHYD", "WHDI", "HWDI", "SPAN",
+    "MAJL", "SPRL", "DOR2", "LYAU", "LYDO", "DBLH", "LY26", "ULTR", "HUNG", "ORIE", "IO25", "LO37"
+};
+static const char *const t_pc[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+static const char *const t_logic[] = { "NONE", "AND", "OR", "XOR", "NAND", "NOR", "MASK" };  /* gen_logic */
+static const char *const t_src[] = { "EUC", "SR" };
+#define TXT(t) F_TEXT, A_ANY, sizeof(t) / sizeof(t[0]), t
+#define NONE_ { "-", S_NONE, 0, 0, F_NUM, A_ANY, 0, 0 }
 static const struct slot bound[4][8] = {
-    {{"PL1", S_PART, 0, LPP_DENS, 8}, {"RO1", S_PART, 0, LPP_ROT, 1},
-     {"PL2", S_PART, 1, LPP_DENS, 8}, {"RO2", S_PART, 1, LPP_ROT, 1},
-     {"OP", S_PART, 1, LPP_LOGIC, 1}, {"TRO", S_MAIN, 0, LP_ROT, 1},
-     {"LEN", S_MAIN, 0, LP_LEN, 1},   {"ON", S_MAIN, 0, LP_ON, 1}},
-    {{"MODE", S_MAIN, 0, LP_MODE, 1}, {"LSTN", S_MAIN, 0, LP_LISTEN, 1},
-     {"DENS", S_MAIN, 0, LP_DENS, 8}, {"CLU", S_MAIN, 0, LP_CLU, 8},
-     {"ROT", S_MAIN, 0, LP_ROT, 1},   {"LEN", S_MAIN, 0, LP_LEN, 1},
-     {"ON", S_MAIN, 0, LP_ON, 1},     {"TRIG", S_MAIN, 0, LP_TRIG, 1}},
-    {{"SRC1", S_PART, 0, LPP_SRC, 1}, {"SRC2", S_PART, 1, LPP_SRC, 1},
-     {"SRC3", S_PART, 2, LPP_SRC, 1}, {"SRC4", S_PART, 3, LPP_SRC, 1},
-     {"LEN", S_MAIN, 0, LP_SR_LEN, 1}, {"PROB", S_MAIN, 0, LP_SR_PROB, 8},
-     {"SEED", S_MAIN, 0, LP_SR_SEED, 1}, {"LSTN", S_MAIN, 0, LP_LISTEN, 1}},
-    {{"PTCH", S_MAIN, 0, LP_PITCH, 1}, {"MODE", S_MAIN, 0, LP_P_MODE, 1},
-     {"SCAL", S_MAIN, 0, LP_P_SCALE, 1}, {"ROOT", S_MAIN, 0, LP_P_ROOT, 1},
-     {"BASE", S_MAIN, 0, LP_P_BASE, 1}, {"RNGE", S_MAIN, 0, LP_P_RANGE, 1},
-     {"DLTA", S_MAIN, 0, LP_P_DELTA, 1}, {"RHO", S_MAIN, 0, LP_P_RHO, 1}},
+    {{"ON", S_MAIN, LP_ON, 1, F_NUM, A_ANY, 0, 0},
+     {"DENS", S_MAIN, LP_DENS, 8, F_NUM, A_ANY, 0, 0},
+     {"CLU", S_MAIN, LP_CLU, 8, F_NUM, A_ANY, 0, 0},
+     {"ROT", S_MAIN, LP_ROT, 1, F_NUM, A_ANY, 0, 0},
+     {"TRIG", S_MAIN, LP_TRIG, 1, TXT(t_trig)},
+     {"MODE", S_MAIN, LP_MODE, 1, TXT(t_mode)},
+     {"LSTN", S_MAIN, LP_LISTEN, 1, F_PLUS1, A_BOOLEAN, 0, 0},
+     NONE_},
+    {{"P.MODE", S_MAIN, LP_P_MODE, 1, TXT(t_pmode)},
+     {"LEN", S_MAIN, LP_SR_LEN, 1, F_NUM, A_ANY, 0, 0},
+     {"PROB", S_MAIN, LP_SR_PROB, 8, F_NUM, A_ANY, 0, 0},
+     {"DLTA", S_MAIN, LP_P_DELTA, 1, F_NUM, A_ANY, 0, 0},
+     {"RHO", S_MAIN, LP_P_RHO, 1, F_NUM, A_ANY, 0, 0},
+     {"WIN", S_MAIN, LP_P_WINDOW, 1, TXT(t_win)},
+     {"ANCH", S_MAIN, LP_P_ANCHOR, 1, F_NUM, A_ANY, 0, 0},
+     {"SEED", S_MAIN, LP_SR_SEED, 1, F_NUM, A_ANY, 0, 0}},
+    {{"PTCH", S_MAIN, LP_PITCH, 1, F_NUM, A_ANY, 0, 0},
+     {"SCAL", S_MAIN, LP_P_SCALE, 1, TXT(t_scale)},
+     {"MODE", S_MAIN, LP_P_MODAL, 1, F_NUM, A_ANY, 0, 0},
+     {"RNGE", S_RANGE, LP_P_RANGE, 1, F_NUM, A_ANY, 0, 0},
+     {"FIFT", S_MAIN, LP_P_FIFTHS, 1, F_SIGNED, A_ANY, 0, 0},
+     {"KEY", S_INFO, 0, 0, F_NOTE, A_ANY, 0, 0},      /* the key played: base + root + FIFT */
+     {"KBD", S_INFO, 1, 0, F_KBD, A_ANY, 0, 0},       /* the keyboard's scale */
+     NONE_},
+    {{"DENS", S_PART, LPP_DENS, 8, F_SIGNED, A_ANY, 0, 0},
+     {"LEN", S_PART, LPP_LEN, 64, F_SIGNED, A_LOCKED, 0, 0},
+     {"CLU", S_PART, LPP_CLU, 8, F_SIGNED, A_ANY, 0, 0},
+     {"ROT", S_PART, LPP_ROT, 1, F_SIGNED, A_ANY, 0, 0},
+     {"INV", S_PART, LPP_INV, 1, F_NUM, A_ANY, 0, 0},
+     {"LOGIC", S_PART, LPP_LOGIC, 1, F_TEXT, A_BOOL24, 7, t_logic},
+     {"SRC", S_PART, LPP_SRC, 1, F_TEXT, A_BOOLEAN, 2, t_src},
+     {"EN", S_PART, LPP_EN, 1, F_NUM, A_LOCKED, 0, 0}},
 };
-static const char *const trig_name[4] = { "REPL", "OR", "AND", "XOR" };   /* LP_TRIG */
-static const char *const slot_name[6][8] = {
-    {"PL1", "RO1", "PL2", "RO2", "OP", "TRO", "LEN", "ON"},
-    {"MODE", "LSTN", "DENS", "CLU", "ROT", "LEN", "ON", "TRIG"},
-    {"SRC1", "SRC2", "SRC3", "SRC4", "LEN", "PROB", "SEED", "LSTN"},
-    {"PTCH", "MODE", "SCAL", "ROOT", "BASE", "RNGE", "DLTA", "RHO"},
+#define S_PARTS 3                       /* the PART section */
+static const char *const slot_name[2][8] = {
     {"-", "-", "-", "-", "-", "-", "-", "-"},
     {"TRK", "-", "-", "-", "-", "-", "-", "-"},
 };
 
-static int open_, section, value[6][8], acc[8];
+static int open_, section, part, value[6][8], acc[8];   /* part: the PART sub-page, 0..3 */
 static int swallow_no_release, keys_seen, dirty;
 /* evidence counters, shown on the page's bottom row */
 extern unsigned seqp_n_select;     /* item.s (menu adapters) */
@@ -144,7 +182,9 @@ int seqp_key(void *brain, void *ev)
             seqpage_close();
             swallow_no_release = 1;
         } else if (id >= KEY_TRIG_ && id <= KEY_LFO_) {
-            section = id - KEY_TRIG_;
+            if (id - KEY_TRIG_ == S_PARTS && section == S_PARTS)
+                part = (part + 1) & 3;  /* FLTR again: the next part */
+            section = id - KEY_TRIG_;   /* a section opens on its last sub-page */
         }
         dirty = 1;
     }
@@ -159,19 +199,47 @@ static int track(void)
 
 static const struct slot *slot_of(int i)
 {
-    if (section < 4 && ENGINE && bound[section][i].kind != S_LOCAL)
+    if (section < 4 && ENGINE)
         return &bound[section][i];
     return 0;
+}
+
+static int raw_get(const struct slot *b)
+{
+    if (b->kind == S_INFO) {            /* KEY: base + root + FIFT's shift, as pitch.c's to_note */
+        int t = track(), f = live_get(t, LP_P_FIFTHS) * 7 % 12;
+        return b->param ? live_tracks[t].kscale + 1
+                        : live_get(t, LP_P_BASE) + live_get(t, LP_P_ROOT) + (f < 0 ? f + 12 : f);
+    }
+    if (b->kind == S_PART)
+        return live_get_part(track(), part, b->param);
+    return live_get(track(), b->param);
+}
+
+/* Does the slot apply in the track's mode? (else "-", and its knob does nothing) */
+static int applies(const struct slot *b)
+{
+    int boolean = live_get(track(), LP_MODE) == PARTS_BOOLEAN;
+    if (b->kind == S_NONE)
+        return 0;
+    switch (b->when) {
+    case A_LOCKED:  return !boolean;
+    case A_BOOLEAN: return boolean;
+    case A_BOOL24:  return boolean && part > 0;
+    }
+    return 1;
 }
 
 static int slot_get(int i)
 {
     const struct slot *b = slot_of(i);
+    int v;
     if (!b)
         return value[section][i];
-    if (b->kind == S_PART)
-        return live_get_part(track(), b->part, b->param);
-    return live_get(track(), b->param);
+    v = raw_get(b);
+    if (b->kind == S_RANGE)             /* octaves: 12..60 semitones = 1..5 */
+        v = v < 12 ? 1 : v / 12;
+    return v;
 }
 
 static void slot_add(int i, int steps)
@@ -183,9 +251,16 @@ static void slot_add(int i, int steps)
         value[section][i] = v < 0 ? 0 : v > 127 ? 127 : v;
         return;
     }
-    v = slot_get(i) + steps * b->mult;
+    if (!applies(b) || b->kind == S_INFO)
+        return;
+    if (b->kind == S_RANGE) {
+        v = slot_get(i) + steps;
+        live_set(track(), b->param, 12 * (v < 1 ? 1 : v > 5 ? 5 : v));
+        return;
+    }
+    v = raw_get(b) + steps * b->mult;
     if (b->kind == S_PART)
-        live_set_part(track(), b->part, b->param, v);   /* clamps */
+        live_set_part(track(), part, b->param, v);      /* clamps */
     else
         live_set(track(), b->param, v);
 }
@@ -233,16 +308,30 @@ void seqp_draw(void *bmp, void *ctrl)
     FILLRECT(bmp, 0, 54, 127, 63, 1);                  /* title bar */
     FILLRECT(bmp, 1, 55, 126, 62, 0);
     TEXTF(bmp, FONT5, 3, 57, -1, "T%d", track() + 1);
-    TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "%s", sec_name[section]);
+    if (section == S_PARTS)
+        TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "PART %d/4", part + 1);
+    else
+        TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "%s", sec_name[section]);
     TEXTF(bmp, FONT5, 110, 57, -1, "%d/6", section + 1);
     for (i = 0; i < 8; i++) {
+        const struct slot *b = slot_of(i);
+        int v = slot_get(i);
         x = 16 + 32 * (i & 3);
         yl = (i < 4) ? 44 : 24;
-        TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXX", "%s", slot_name[section][i]);
-        if (slot_of(i) && slot_of(i)->param == LP_TRIG && slot_of(i)->kind == S_MAIN)
-            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%s", trig_name[slot_get(i) & 3]);
+        TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXXX", "%s", b ? b->name : slot_name[section - 4][i]);
+        if (b && !applies(b))
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "-");
+        else if (b && b->fmt == F_TEXT)
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%s",
+                    b->text[v < 0 ? 0 : v >= b->ntext ? b->ntext - 1 : v]);
+        else if (b && b->fmt == F_NOTE)     /* Elektron's names: 60 = C5 */
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%s%d", t_pc[v % 12], v / 12);
+        else if (b && b->fmt == F_KBD)
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%s", t_kbd[v < 0 ? 0 : v > LIVE_KBD_SCALES ? 0 : v]);
+        else if (b && b->fmt == F_SIGNED && v > 0)
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "+%d", v);
         else
-            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%d", slot_get(i));
+            TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%d", b && b->fmt == F_PLUS1 ? v + 1 : v);
     }
     for (i = 0; i < 6; i++)                            /* section tabs */
         FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);

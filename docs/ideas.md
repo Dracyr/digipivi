@@ -135,6 +135,18 @@ world to keep in mind.
   (it is not a part-model field, so today it is not); a per-part combine
   (a stored-trig layer inside boolean mode instead of after it).
 
+- **PV's page layout: done in leuclid 0.8**, verified in digiemu on 1.44 (docs/findings/seqpage08.md):
+  EUCLID / SHIFT REG / QUANTIZER / PART 1-4 on TRIG / SYN1 / SYN2 / FLTR,
+  every setting once; MODE LOCKED by default; root and octave from the
+  track's NOTE, the scale from the Digitone's own keyboard setup (SCAL KBD,
+  all 35 keyboard scales), FIFT on top; a seed per track taken at its first
+  ON and saved. Pending (PV): the parts UX (a PRTS 1-4 "split" knob on
+  EUCLID instead of per-part EN, 1 = one Euclid over the whole pattern, and
+  a visual part map); until then part EN/LEN and the locked default (four
+  equal parts) are kept minimal. Possible follow-ups: keyboard TRANSP and
+  CHORD (track_t + 0x3cc/0x3cd) for generated notes; a pitch-only "-" for
+  DLTA/RHO/WIN/ANCH in ABS mode; the scale as a lock target.
+
 ## Priorities (PV, 2026-10-04)
 
 1. **Live Euclid** with interpolation and the shift register (rhythm and
@@ -183,6 +195,10 @@ At leuclid 0.2 + seqp 0.3: engine .run 12.2 KB + .bss 2.0 KB, page 2.6 KB +
 - Drop what nothing calls (gen_dn2 is reference-only).
 
 ## Pitch page scope (PV, 2026-10-04)
+
+(0.8: superseded by PV's layout, seqpage08.md: SHIFT REG has P.MODE LEN
+PROB DLTA RHO WIN ANCH SEED, QUANTIZER PTCH SCAL MODE RNGE FIFT; ROOT and
+BASE come from the track's NOTE and keyboard, interval bits stay 6.)
 
 First page only: PTCH, MODE, SCAL, ROOT, BASE, RNGE, DLTA, RHO. The fancier
 quantizer parts (modal shift, fifths, interval bits, window, anchor) are

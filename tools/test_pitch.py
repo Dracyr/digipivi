@@ -26,7 +26,7 @@ C = ctypes.c_byte
 
 class Cfg(ctypes.Structure):
     _fields_ = [(n, C) for n in ('scale', 'root', 'base', 'modal', 'fifths', 'range', 'mode', 'ibits',
-                                 'delta', 'rho', 'window', 'anchor', 'invert', 'stretch')]
+                                 'delta', 'rho', 'window', 'anchor', 'invert', 'stretch')] + [('kmask', ctypes.c_ushort)]
 
 
 class Contour(ctypes.Structure):
@@ -118,7 +118,7 @@ def main():
     rnd = random.Random(11)
 
     def rand_cfg(mode):
-        return P.Cfg(scale=rnd.randrange(8), root=rnd.randrange(12), base=rnd.randint(0, 80),
+        return P.Cfg(scale=rnd.randrange(9), kmask=rnd.choice([0, rnd.getrandbits(12), rnd.getrandbits(16)]), root=rnd.randrange(12), base=rnd.randint(0, 80),
                      modal=rnd.randint(-60, 60), fifths=rnd.randint(-6, 6), range=rnd.randint(1, 120), mode=mode,
                      ibits=rnd.randint(1, 6), delta=rnd.randrange(17), rho=rnd.randrange(17),
                      window=rnd.randrange(3), anchor=rnd.choice([0, 0, 1, 2, 3, 5, 8, 12]),

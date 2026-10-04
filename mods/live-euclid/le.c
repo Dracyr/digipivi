@@ -1,10 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* live-euclid: the glue between src/live.c and the Digitone mk1 firmware.
- *   ev_tick: each track's length, read as data from the active pattern buffer
- *            (no object methods: ev_tick runs during boot, before the project
- *            objects are built, and a virtual call then jumped to 0) ->
- *            live_tick; a track whose masks changed while stopped is re-armed,
- *            so the step the sequencer prepares at STOP uses the new pattern.
+ *   ev_tick: each track's length, NOTE (its default note, track_t +
+ *            0x3c0: the quantizer's base and root, live_set_note) and
+ *            keyboard SCALE/ROOT (+0x3ce/+0x3cb, live_set_kbd), read as
+ *            data from the active pattern buffer (no object methods: ev_tick
+ *            runs during boot, before the project objects are built, and a
+ *            virtual call then jumped to 0) -> live_tick; a track whose masks
+ *            changed while stopped is re-armed, so the step the sequencer
+ *            prepares at STOP uses the new pattern.
+ *   le_entropy: the seed source of a track's first ON (live_set_entropy):
+ *            DMA timer 0's free-running counter, which the firmware itself
+ *            reads as a timestamp (docs/findings/seqpage08.md).
  *   The sequencer page (seqpage.c) edits the engine; it opens from the SOUND
  *   menu's SEQUENCER row (sound.s + item.s; core 2.0a builds) or the Mod Menu
  *   (lepd.c; core 2.2 builds, LE_CORE22), or TRIG pressed twice (trigkey.c).
@@ -30,6 +36,16 @@ typedef unsigned (*getter_fn)(void);   /* the firmware returns pointers in d0 */
 typedef int (*ledid_fn)(int);
 typedef void (*ledset_fn)(void *, int, int, int);
 
+/* DMA timer 0's counter (MCF5441x DTCN0, 32 bits, read only): free-running;
+ * stock 1.44 reads it at 11 places (MIDI clock and other timestamps) */
+#define DTCN0_AT 0xfc07000cu
+
+static unsigned le_entropy(void)
+{
+    unsigned v = *(volatile unsigned *)DTCN0_AT;
+    return v ^ (v >> 15);               /* the low bits move fastest: mix in the high ones */
+}
+
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 
 static int le_lens[LIVE_TRACKS];
@@ -49,6 +65,7 @@ void le_init(void)
 {
     int t;
     live_init();
+    live_set_entropy(le_entropy);
 #ifdef LE_CORE22
     le_pd_defaults();
 #endif
@@ -56,7 +73,10 @@ void le_init(void)
         le_lens[t] = 16;
 #if LE_TEST == 1
     /* the emulator test: track 1 plays E(5,16), as the prototype did:
-     * boolean mode, part 1 heard, density 80/256 = 5 of 16, clustering Euclid */
+     * boolean mode (0.8's default is locked), part 1 heard, density 80/256 =
+     * 5 of 16, clustering Euclid; a fixed seed (none is used) */
+    live_set(0, LP_MODE, PARTS_BOOLEAN);
+    live_set(0, LP_SR_SEED, 1);
     live_set(0, LP_LEN, 16);
     live_set(0, LP_DENS, 80);
     live_set(0, LP_ON, 1);
@@ -73,7 +93,8 @@ void le_init(void)
     live_set(0, LP_ON, 1);
 #elif LE_TEST == 3
     /* the pitch test: as 2, and generated trigs play the register's contour
-     * melody (pv.wtf defaults: pentatonic, base 48, range 24, intervals, 6 bits) */
+     * melody (pv.wtf defaults: pentatonic, range 24, intervals, 6 bits; 0.8:
+     * root and base from the track's NOTE, so tools/srcheck.py reads it) */
     live_set(0, LP_MODE, PARTS_BOOLEAN);
     live_set(0, LP_LISTEN, 1);
     live_set_part(0, 1, LPP_SRC, 1);
@@ -81,6 +102,7 @@ void le_init(void)
     live_set(0, LP_SR_SEED, 12345);
     live_set(0, LP_SR_PROB, 128);
     live_set(0, LP_PITCH, 1);
+    live_set(0, LP_P_SCALE, PITCH_PENTATONIC);  /* 0.7's default (0.8: KBD) */
     live_set(0, LP_ON, 1);
 #endif
     le_ready = 1;
@@ -113,6 +135,11 @@ void le_tick(void *ctrl)
         if (len < 1 || len > 64)
             return;                     /* not a pattern yet: try again next tick */
         le_lens[t] = len;
+    }
+    for (t = 0; t < 4; t++) {           /* NOTE and the keyboard: only a change rebuilds */
+        const unsigned char *tr = pat + DN_TRACK_STRIDE * t;
+        live_set_note(t, tr[DN_TR_DEF_NOTE1]);
+        live_set_kbd(t, (signed char)tr[DN_TR_KB_SCALE], tr[DN_TR_KB_ROOT]);
     }
 #ifdef LE_CORE22
     le_plock_tick();                    /* the kit's offsets and the pattern's locks */

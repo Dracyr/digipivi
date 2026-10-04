@@ -1,0 +1,91 @@
+# leuclid 0.8 pitch (live-euclid-pitchtest: track 1 = part 2 from a random
+# 16-bit register, PTCH on, pentatonic, seed 12345). Read with
+# tools/srcheck.py --pitch (every generated note vs the model under the
+# engine's quantizer at that moment, and the engine's root/base vs the
+# NOTE/keyboard rule). 1. as preset (NOTE 60: C5). 2. the TRIG page's NOTE
+# to F5 (65; two turns): the melody moves up 5. 3. FIFT +2 (+14 mod 12 = +2). 4. SCAL KBD
+# with the factory keyboard (CHRO): chromatic, root from the NOTE. 5. the
+# keyboard SCALE poked to PHRY (2; its ROOT is G5): Phrygian on G, octave
+# from the NOTE (the KEYBOARD page snapped: it shows the poked SCALE). 6. SCAL back to pentatonic (root from the NOTE again).
+wait 1000
+tap PLAY
+wait 9000
+snap preset
+tap TRIG
+wait 400
+wait 1200
+turn A +3 500
+wait 800
+turn A +8 2000
+wait 500
+snap trig-note
+wait 8000
+snap note-63
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 300
+wait 1200
+turn E +2
+wait 500
+snap page-fift
+tap NO
+wait 9000
+snap fift
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 300
+wait 1200
+turn B +4
+wait 500
+snap page-kbd-chro
+tap NO
+wait 9000
+snap kbd-chro
+poke 0 3ce 02
+wait 600
+tap KEYBOARD
+wait 600
+snap kbd-setup-phry
+tap NO
+wait 400
+snap kbd-setup-closed
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 400
+snap page-kbd-phry
+tap NO
+wait 9000
+snap kbd-phry
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 300
+wait 1200
+turn B -4
+wait 500
+snap page-pent
+tap NO
+wait 9000
+snap pent
+tap STOP
+wait 500
+snap stopped

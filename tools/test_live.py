@@ -8,7 +8,8 @@ live_tick at every step (the UI task runs far more often than steps), the
 gate's two reads per step, loop wraps, and knob turns in the middle of a loop.
 Each scenario also has a stored trig pattern (the step words the gate reads),
 which changes while playing (live recording), and a TRIG mode (LP_TRIG).
-Also lepd.c's project data on the host (0.6 blocks load, TRIG round-trips).
+Also 0.8's seed (taken at the first ON) and NOTE (root/base), and lepd.c's
+project data on the host (version 2; 0.6/0.7 blocks load as they played).
 Also cross-compiles live.c + parts.c + gen.c for the ColdFire.
 """
 import ctypes
@@ -43,6 +44,8 @@ def load():
     g.live_gate.restype = ctypes.c_int
     g.live_combine.argtypes = [ctypes.c_int] * 3
     g.live_combine.restype = ctypes.c_int
+    g.live_set_note.argtypes = [ctypes.c_int] * 2
+    g.live_set_kbd.argtypes = [ctypes.c_int] * 3
     g.live_get.argtypes = [ctypes.c_int] * 2
     g.live_get.restype = ctypes.c_int
     g.live_note.argtypes = [ctypes.c_int] * 2
@@ -89,13 +92,25 @@ def scenario(g, rnd, fails):
             tr.parts[k].force_off |= b
 
     def random_pitch():
+        if rnd.random() < 0.2:                # the track's NOTE (the glue reads it every tick)
+            note = rnd.choice([60, 48, 36, rnd.randint(0, 127)])
+            g.live_set_note(t, note)
+            tr.set_note(note)
+            return
+        if rnd.random() < 0.2:                # the keyboard's SCALE and ROOT (likewise)
+            ks, kr = rnd.randint(-1, 34), rnd.randint(0, 127)
+            g.live_set_kbd(t, ks, kr)
+            tr.set_kbd(ks, kr)
+            return
         i = rnd.choice([L.P_MODE, L.P_SCALE, L.P_ROOT, L.P_BASE, L.P_MODAL, L.P_FIFTHS, L.P_RANGE, L.P_IBITS,
                         L.P_DELTA, L.P_RHO, L.P_WINDOW, L.P_ANCHOR])
-        setp(i, {L.P_MODE: rnd.randint(0, 1), L.P_SCALE: rnd.randint(0, 7), L.P_ROOT: rnd.randint(0, 11),
+        setp(i, {L.P_MODE: rnd.randint(0, 1), L.P_SCALE: rnd.randint(0, 8), L.P_ROOT: rnd.randint(0, 11),
                  L.P_BASE: rnd.choice([24, 36, 48, 60, 72]), L.P_MODAL: rnd.randint(0, 6),
                  L.P_FIFTHS: rnd.randint(-6, 6), L.P_RANGE: rnd.choice([12, 24, 36, 48, rnd.randint(1, 60)]),
                  L.P_IBITS: rnd.randint(1, 6), L.P_DELTA: rnd.randint(0, 16), L.P_RHO: rnd.randint(0, 16),
                  L.P_WINDOW: rnd.randint(0, 2), L.P_ANCHOR: rnd.choice([0, 0, 1, 2, 3, 5])}[i])
+        if i == L.P_SCALE:
+            tr.apply_key()
 
     def offset(k, v):
         tr.koff[k] = g.live_set_offset(t, k, v)
@@ -138,6 +153,8 @@ def scenario(g, rnd, fails):
                                            L.INV: rnd.randint(0, 1), L.SRC: rnd.randint(0, 1)}[i])
 
     setp(L.ON, 1)
+    if rnd.random() < 0.5:                    # 0.8's default is LOCKED: boolean half the time
+        setp(L.MODE, 1)
     if rnd.random() < 0.8:
         setp(L.TRIG, rnd.randint(0, 3))
     # the stored note trigs (bit 0 of each step word; other bits are noise the gate must ignore)
@@ -159,11 +176,11 @@ def scenario(g, rnd, fails):
             random_pitch()
     if rnd.random() < 0.5:
         setp(L.SR_LEN, rnd.randint(1, 32))
-        setp(L.SR_SEED, rnd.randint(1, 2 ** 31 - 1))
+        setp(L.SR_SEED, rnd.choice([rnd.randint(-40000, 40000), rnd.randint(1, 2 ** 31 - 1)]))
         setp(L.SR_PROB, rnd.choice([0, 64, 128, 200, 256]))
     g.live_tick(lens)
 
-    sr = L.new_sr(tr.p)                     # the register and contour as of the loop's start
+    sr = L.new_sr(tr.p, t)                  # the register and contour as of the loop's start
     contour = (0, 0)
     prev = None                             # the previous loop's start
     change_at = (rnd.randint(1, 3), rnd.randint(0, track_len - 1)) if rnd.random() < 0.6 else None
@@ -309,6 +326,7 @@ def check_trig(g, rnd, fails):
         seen = []
         for mode in range(4):
             g.live_init()
+            g.live_set(0, L.MODE, 1)          # boolean: part 2 from the register
             g.live_set(0, L.ON, 1)
             g.live_set(0, L.LISTEN, listen)
             g.live_set_part(0, 1, L.SRC, 1)
@@ -355,6 +373,74 @@ def check_trig(g, rnd, fails):
         fails.append('TRIG was taken as a lock target')
 
 
+ENTROPY = ctypes.CFUNCTYPE(ctypes.c_uint)
+
+
+def check_seed_note(g, fails):
+    """0.8: the first ON of a track with no seed takes one from the entropy source (once);
+    SEED set by hand re-seeds; NOTE sets root/base and only a change rebuilds."""
+    lens = (ctypes.c_int * 8)(*([16] * 8))
+    val = [123456789]
+    cb = ENTROPY(lambda: val[0])
+    g.live_set_entropy(cb)
+    g.live_init()
+    if g.live_get(1, L.SR_SEED) != 0 or g.live_get(1, L.MODE) != 0:
+        fails.append('0.8 defaults: SEED %d MODE %d' % (g.live_get(1, L.SR_SEED), g.live_get(1, L.MODE)))
+    g.live_set(1, L.ON, 1)
+    want = L.entropy_seed(val[0])
+    if g.live_get(1, L.SR_SEED) != want:
+        fails.append('ON took seed %d, want %d' % (g.live_get(1, L.SR_SEED), want))
+    val[0] = 42
+    g.live_set(1, L.ON, 0)
+    g.live_set(1, L.ON, 1)
+    if g.live_get(1, L.SR_SEED) != want:
+        fails.append('a second ON re-rolled the seed')
+    # the register after the roll is the model's for that seed (pitch on: the notes say it)
+    g.live_set(1, L.PITCH, 1)
+    g.live_tick(lens)
+    tr = L.Track(1)
+    tr.p[L.ON] = tr.p[L.PITCH] = 1
+    tr.p[L.SR_SEED] = want
+    notes, _, _ = tr.loop_notes(L.new_sr(tr.p, 1), (0, 0), 16)
+    got = [(g.live_gate(1, st, 1, 0), g.live_note(1, st))[1] for st in range(16)]
+    if got != notes:
+        fails.append('notes after the seed roll: %s, model %s' % (got, notes))
+    if g.live_set(1, L.SR_SEED, 0) != 1 or g.live_set(1, L.SR_SEED, 99999) != 32767:
+        fails.append('SEED does not clamp to an s16 without 0')
+    # NOTE: root and base, the notes move with it, only a change rebuilds
+    g.live_set_entropy(ENTROPY(0))
+    g.live_init()
+    g.live_set(0, L.ON, 1)
+    g.live_set(0, L.PITCH, 1)
+    g.live_tick(lens)
+    for note in (60, 63, 47, 127, 0):
+        g.live_set_note(0, note)
+        if (g.live_get(0, L.P_ROOT), g.live_get(0, L.P_BASE)) != (note % 12, note - note % 12):
+            fails.append('NOTE %d: root %d base %d' % (note, g.live_get(0, L.P_ROOT), g.live_get(0, L.P_BASE)))
+        if note == 63:
+            if not g.live_tick(lens):
+                fails.append('a NOTE change did not rebuild')
+            g.live_set_note(0, 63)
+            if g.live_tick(lens):
+                fails.append('the same NOTE again rebuilt')
+    # the keyboard: SCAL KBD follows its scale and its ROOT's pitch class (octave from NOTE);
+    # chromatic keyboard or our own scales: root from the NOTE
+    g.live_set_note(0, 62)
+    for ks, kr, scal, root in ((-1, 67, 8, 2), (2, 67, 8, 7), (2, 67, 4, 2), (11, 49, 8, 1)):
+        g.live_set(0, L.P_SCALE, scal)
+        g.live_set_kbd(0, ks, kr)
+        g.live_tick(lens)
+        tr = L.Track(0)
+        tr.p[L.ON] = tr.p[L.PITCH] = 1
+        tr.p[L.P_SCALE] = scal
+        tr.set_note(62)
+        tr.set_kbd(ks, kr)
+        if (g.live_get(0, L.P_ROOT), g.live_get(0, L.P_BASE), tr.p[L.P_ROOT]) != (root, 60, root):
+            fails.append('kbd %d/%d scal %d: root %d base %d, want %d 60'
+                         % (ks, kr, scal, g.live_get(0, L.P_ROOT), g.live_get(0, L.P_BASE), root))
+    g.live_set_entropy(ENTROPY(0))
+
+
 LEPD_STUB = r"""
 #include "live.h"
 void le_pd_defaults(void);
@@ -365,8 +451,10 @@ int seqpage_is_open(void) { return 0; }
 
 
 def check_lepd(fails):
-    """lepd.c on the host: TRIG saved as field 55; a 0.6 block (no field 55) loads with TRIG REPL
-    and its part fields where 0.6 put them; 0.6's reader (fields < 55) skips the TRIG entry."""
+    """lepd.c on the host. 0.8 writes version 2 (sparse against 0.8's defaults), never LEN,
+    ROOT or BASE; a rolled seed round-trips. A version-1 block (0.6/0.7) loads from 0.7's
+    defaults: no MODE entry = BOOLEAN, no SEED entry = 1 + t, TRIG REPL; its LEN/ROOT/BASE
+    entries are ignored. 0.6's reader (fields < 55) would skip TRIG."""
     d = tempfile.mkdtemp()
     stub = os.path.join(d, 'stub.c')
     open(stub, 'w').write(LEPD_STUB)
@@ -377,31 +465,79 @@ def check_lepd(fails):
     h = ctypes.CDLL(out)
     h.live_get.restype = ctypes.c_int
     h.live_get_part.restype = ctypes.c_int
+    h.live_current_mask.restype = ctypes.c_ulonglong
+    h.live_current_mask.argtypes = [ctypes.c_int]
     data = (ctypes.c_ubyte * 128).in_dll(h, 'le_pd_data')
+    val = [777777]
+    cb = ENTROPY(lambda: val[0])
+    h.live_set_entropy(cb)
+
+    def entries():
+        b = bytes(data)
+        return b[0], [(b[2 + 3 * i], (b[3 + 3 * i] << 8 | b[4 + 3 * i])) for i in range(b[1])]
+
+    def load(blk):
+        for i in range(128):
+            data[i] = blk[i] if i < len(blk) else 0
+        h.le_pd_loaded(1)
+
     h.le_init()
     h.le_pd_tick()
+    if entries() != (2, []):
+        fails.append('lepd: a fresh engine packs %r' % (entries(),))
     h.live_set(2, L.TRIG, L.XOR)
     h.live_set(0, L.DENS, 96)
+    h.live_set(1, L.ON, 1)                      # takes a seed
+    h.live_set(3, L.MODE, 1)
+    h.live_set(0, L.LEN, 16)                    # never saved (0.8)
+    h.live_set_note(0, 63)                      # root/base: never saved
+    seed = L.entropy_seed(val[0])
     h.le_pd_tick()
-    b = bytes(data)
-    entries = [(b[2 + 3 * i], (b[3 + 3 * i] << 8 | b[4 + 3 * i])) for i in range(b[1])]
-    if b[0] != 1 or (2 << 6 | L.TRIG_FIELD, 3) not in entries or (0 << 6 | L.DENS, 96) not in entries:
-        fails.append('lepd: the block %r lacks TRIG/DENS' % entries)
-    if [k for k, _ in entries if k & 63 >= L.TRIG_FIELD] != [2 << 6 | L.TRIG_FIELD]:
-        fails.append('lepd: entries a 0.6 reader would not skip')
-    h.live_init()                               # a round trip through a load
+    ver, ent = entries()
+    want = {(2 << 6 | L.TRIG_FIELD, 3), (0 << 6 | L.DENS, 96), (1 << 6 | L.ON, 1), (1 << 6 | L.SR_SEED, seed),
+            (3 << 6 | L.MODE, 1)}
+    if ver != 2 or set(ent) != want:
+        fails.append('lepd: block v%d %r, want v2 %r' % (ver, ent, sorted(want)))
+    val[0] = 5                                  # a load must not roll again
+    h.live_init()
     h.le_pd_loaded(1)
-    if h.live_get(2, L.TRIG) != L.XOR or h.live_get(0, L.DENS) != 96 or h.live_get(0, L.TRIG) != L.REPL:
-        fails.append('lepd: TRIG/DENS not restored')
-    # a 0.6 block: DENS t0 = 80, part 2 (index 1) density offset t1 = -40, SRC of part 2 on t3
-    blk = [1, 3, 0 << 6 | L.DENS, 0, 80, 1 << 6 | L.part_field(1, L.PDENS), 0xff, 0xd8,
-           3 << 6 | L.part_field(1, L.SRC), 0, 1]
-    for i in range(128):
-        data[i] = blk[i] if i < len(blk) else 0
-    h.le_pd_loaded(1)
+    if (h.live_get(2, L.TRIG) != L.XOR or h.live_get(0, L.DENS) != 96 or h.live_get(0, L.TRIG) != L.REPL
+            or h.live_get(1, L.SR_SEED) != seed or h.live_get(1, L.ON) != 1 or h.live_get(3, L.MODE) != 1
+            or h.live_get(0, L.MODE) != 0 or h.live_get(0, L.LEN) != 0 or h.live_get(2, L.SR_SEED) != 0):
+        fails.append('lepd: a v2 round trip did not restore (seed %d)' % h.live_get(1, L.SR_SEED))
+    # a 0.6 block: DENS t0 = 80, part 2 (index 1) density offset t1 = -40, SRC of part 2 on t3,
+    # plus 0.7-era entries 0.8 ignores: LEN t0 = 8, ROOT t0 = 3, BASE t0 = 36
+    blk = [1, 6, 0 << 6 | L.DENS, 0, 80, 1 << 6 | L.part_field(1, L.PDENS), 0xff, 0xd8,
+           3 << 6 | L.part_field(1, L.SRC), 0, 1, 0 << 6 | L.LEN, 0, 8, 0 << 6 | L.P_ROOT, 0, 3,
+           0 << 6 | L.P_BASE, 0, 36]
+    load(blk)
     if (h.live_get(0, L.DENS) != 80 or h.live_get_part(1, 1, L.PDENS) != -40 or h.live_get_part(3, 1, L.SRC) != 1
             or any(h.live_get(t, L.TRIG) for t in range(4))):
         fails.append('lepd: a 0.6 block did not load as 0.6 meant it')
+    if any(h.live_get(t, L.MODE) != 1 or h.live_get(t, L.SR_SEED) != 1 + t or h.live_get(t, L.P_SCALE) != 4
+           for t in range(4)):
+        fails.append('lepd: a v1 block without MODE/SEED/SCALE is not BOOLEAN / seed 1 + t / pentatonic')
+    if h.live_get(0, L.LEN) != 0 or h.live_get(0, L.P_ROOT) != 0 or h.live_get(0, L.P_BASE) != 60:
+        fails.append('lepd: v1 LEN/ROOT/BASE entries were applied')
+    # a 0.7 block: track 1 ON with DENS 80, MODE locked on t2: plays as 0.7 played it (boolean, seed 1)
+    load([1, 3, 0 << 6 | L.ON, 0, 1, 0 << 6 | L.DENS, 0, 80, 2 << 6 | L.MODE, 0, 0])
+    if h.live_get(0, L.SR_SEED) != 1 or h.live_get(2, L.MODE) != 0 or h.live_get(1, L.MODE) != 1:
+        fails.append('lepd: a 0.7 block with ON rolled a seed or lost MODE')
+    lens = (ctypes.c_int * 8)(*([16] * 8))
+    h.live_tick(lens)
+    tr = L.Track(0, v07=True)
+    tr.p[L.DENS] = 80
+    wm = sum(1 << s for s, v in enumerate(tr.loop_pattern(L.new_sr(tr.p, 0), 16)) if v)
+    if h.live_current_mask(0) != wm:
+        fails.append('lepd: a 0.7 block plays %x, 0.7 played %x' % (h.live_current_mask(0), wm))
+    # a v2 block without MODE: locked; an unknown version: the defaults
+    load([2, 1, 0 << 6 | L.ON, 0, 1])
+    if h.live_get(0, L.MODE) != 0 or h.live_get(0, L.ON) != 1 or h.live_get(0, L.P_SCALE) != 8:
+        fails.append('lepd: a v2 block without MODE/SCALE is not LOCKED/KBD')
+    load([3, 1, 0 << 6 | L.DENS, 0, 99])
+    if h.live_get(0, L.DENS) != 64:
+        fails.append('lepd: a v3 block was applied')
+    h.live_set_entropy(ENTROPY(0))
 
 
 def main():
@@ -411,6 +547,7 @@ def main():
     check_dirty(g, fails)
     check_moves_parts(g, rnd, fails)
     check_trig(g, rnd, fails)
+    check_seed_note(g, fails)
     check_lepd(fails)
     for _ in range(1500):
         scenario(g, rnd, fails)

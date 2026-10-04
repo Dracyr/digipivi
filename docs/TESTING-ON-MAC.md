@@ -8,14 +8,14 @@ silicon Mac (M1 or later) and the stock Digitone OS file.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-live-euclid.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + Live Euclid 0.7, already built | sent with this guide |
-| `leuclid-0.7-os1.44.elemod` | the mod, for OS 1.44 (needs core-dn1 2.2) | sent with this guide (or built: section 6) |
+| `dn144-live-euclid.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + Live Euclid 0.8, already built | sent with this guide |
+| `leuclid-0.8-os1.44.elemod` | the mod, for OS 1.44 (needs core-dn1 2.2) | sent with this guide (or built: section 6) |
 | `core-dn1-2.2-os1.44.elemod` | core-dn1 2.2 for OS 1.44, built from elekloader's source (`out/core-2.2-os1.44.elemod`, renamed) | sent with this guide |
-| `leuclid-0.5.1-os1.44.elemod` | fallback: Live Euclid without saving, p-locks or Mod Menu, for the core-dn1 2.0a elekloader 0.4.0 has built in; its page opens from FUNC+TRIG (SOUND menu) > SEQUENCER | sent on request (`live-euclid-c20`; sha256 `a8c6edd8381b12993385db10882e5b161f82834812e4549f9a50cacf8a675052`). A rebuild from this tree gives 0.5.2: the same plus TRIG (not saved) |
+| `leuclid-0.8-c20-os1.44.elemod` | fallback: Live Euclid 0.8's engine and page without saving, p-locks or Mod Menu, for the core-dn1 2.0a elekloader 0.4.0 has built in; its page opens from FUNC+TRIG (SOUND menu) > SEQUENCER | sent on request (`live-euclid-c20`; sha256 `8a579b1e96f81231660dc4210f5f0a1e1844b1028db555487745980becf57ba5`; the earlier 0.5.1 fallback: sha256 `a8c6edd8381b12993385db10882e5b161f82834812e4549f9a50cacf8a675052`) |
 
-**Why the core matters.** Live Euclid 0.7 is built for **core-dn1 2.2**
+**Why the core matters.** Live Euclid 0.8 is built for **core-dn1 2.2**
 (parameter slots, mod pages, project data, the Mod Menu). elekloader 0.4.0
-(the current release, Mac app and web) has **core-dn1 2.0a** built in; 0.7
+(the current release, Mac app and web) has **core-dn1 2.0a** built in; 0.8
 does not link on it (the build check says so: it contributes to tables 2.0a
 does not have). Until an elekloader release carries 2.2, use one of:
 
@@ -24,11 +24,11 @@ does not have). Until an elekloader release carries 2.2, use one of:
 2. **elekloader with core 2.2 installed from file** (section 3).
 
 Check the files against the sha256 given with them before using them
-(`shasum -a 256 <file>` on the Mac). For the 0.7 build:
+(`shasum -a 256 <file>` on the Mac). For the 0.8 build:
 
 ```
-2c98d7ad4a5450dbb653148a6b4a86b74fad835be32403005a8070100e641e64  leuclid-0.7-os1.44.elemod
-003e4962f7a8bb2bcd8e38ee803ece66e1bd7ffae03ab1daaaaa243442cedd09  dn144-live-euclid.syx
+fe2e3f99bcd01597d4eb5bdee325f04e43a53bf97481a4151f00fd252ef20961  leuclid-0.8-os1.44.elemod
+0bfb344543d4a1582ca2b790b48583c7d61a7cf8dfd17ade92d0b61383dbb51a  dn144-live-euclid.syx
 5f3ac58c8fce082b525d1050769a8fc48adba49d29772b35c5dce16b33d0d6b3  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
 ```
 
@@ -60,7 +60,7 @@ in this project was tested with the same emulator from source on Linux.
 3. **+ Install from file…** -> `core-dn1-2.2-os1.44.elemod`. It is listed as
    a second **core**. **Untick the built-in core 2.0a and tick core 2.2**: a
    build links exactly one core.
-4. **+ Install from file…** -> `leuclid-0.7-os1.44.elemod`, tick it.
+4. **+ Install from file…** -> `leuclid-0.8-os1.44.elemod`, tick it.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
 What is known about step 3 [D, not tried in the app]: elekloader 0.4.0's
@@ -82,53 +82,77 @@ On digiemu's panel: click a key to press it; **shift-click latches** a key
 for combinations such as FUNC + TRIG (Esc releases); turn an encoder with
 the mouse wheel or a drag.
 
-1. **Play** the factory pattern (PLAY).
-2. Open the page: **hold a track key** (T1-T4, about half a second) on its
-   own: the **MOD MENU** opens; **1 EUCLID SEQUENCER** is selected, **YES**
-   opens it. (Or press **TRIG twice** on the TRIG page.) The header shows the
-   track, `T1`. A short press of T1-T4 while the page is open switches it to
-   that track.
-3. **EUCLID** (TRIG key): turn **ON** (H) to 1. Track 1 now plays a
-   generated pattern instead of its trigs (main density 64/256 = 4 hits per
-   16 steps, Euclid).
-4. **GLOBAL** (SYN1): **DENS** (C) changes the hits; **CLU** (D) morphs
-   from clustered-at-the-start (0) through Euclid (128) to clustered-at-the-
-   end (256); **ROT** (E) rotates. Changes are heard from the next step.
-5. **SHIFT REG** (SYN2): set **SRC2** (B) to 1 and **LSTN** (H) to 1: track
-   1 now plays part 2, the shift register. **PROB** (F): 256 locks the
-   pattern, 128 makes it change every loop, 0 inverts it every loop.
-6. **PITCH** (FLTR): **PTCH** (A) to 1: generated trigs play the register's
-   melody. **SCAL** (C), **ROOT** (D), **RNGE** (F), **DLTA** (G, walk <->
-   hop), **RHO** (H, fall <-> rise).
-7. **NO** closes the page.
-8. **RECORD** (grid recording): the trig keys show the live pattern in red;
-   a stored trig the pattern skips shows half red.
-9. **P-locks** (new in 0.6): press **AMP** until **Euclid (3/3)**. Knobs:
-   **A DENS** and **B CLU** (offsets from the page's density and clustering,
-   in 1/256: they move every part together), **C PART** (`--` = the page's
-   part; 1-4 = hear that part, boolean mode). The value is the kit's, so it
-   belongs to the pattern. **Hold a trig key and turn A/B/C** for a p-lock:
-   only that step's gate follows the locked value (the step fires if the
-   pattern with that value has a hit there).
-10. **TRIG** (new in 0.7): on **GLOBAL** (SYN1), knob **H**, beside ON:
-   how the generated pattern meets the track's own (stored) note trigs.
-   **REPL** (default, as 0.6): only the generated pattern plays. **OR**: the
-   stored trigs play too, plus the generated hits. **AND**: only stored
-   trigs the generator also hits. **XOR**: a step plays when exactly one of
-   them has a trig. Try it on the factory pattern's track 1 (it has trigs
-   on steps 1, 7, 17, ...): ON 1, then TRIG OR / AND / XOR while playing.
-   With RECORD (grid) on, add or clear a trig on a trig key while playing:
-   in OR it plays from its next pass (close the page with NO first; the
-   page takes the trig keys while open). The trig keys show what fires: red
-   = plays, half red = a stored trig that stays silent in this mode.
-11. **Saving**: SETTINGS > PROJECT > SAVE: the page's settings (TRIG too)
-   are saved with the project (the kit values and locks are saved with the
-   pattern/kit, as any stock parameter). A project saved with 0.6 loads with
-   TRIG = REPL.
+### The SEQUENCER page (0.8 layout)
+
+Open it: **hold a track key** (T1-T4, about half a second) on its own: the
+**MOD MENU** opens; **1 EUCLID SEQUENCER** is selected, **YES** opens it (or
+press **TRIG twice** on the TRIG page). The header shows the track (`T1`),
+the section and `n/6`. A short press of T1-T4 switches the page to that
+track; **NO** closes it. Every setting is on the page once:
+
+| key | section | A | B | C | D | E | F | G | H |
+|---|---|---|---|---|---|---|---|---|---|
+| TRIG | EUCLID | ON | DENS | CLU | ROT | TRIG (REPL/OR/AND/XOR) | MODE (LOCK/BOOL) | LSTN | - |
+| SYN1 | SHIFT REG | P.MODE (ABS/INT) | LEN | PROB | DLTA | RHO | WIN (WRAP/FOLD/CLMP) | ANCH | SEED |
+| SYN2 | QUANTIZER | PTCH | SCAL | MODE (modal) | RNGE (octaves) | FIFT | KEY (shown) | KBD (shown) | - |
+| FLTR | PART n | DENS | LEN | CLU | ROT | INV | LOGIC | SRC (EUC/SR) | EN |
+
+- **FLTR again** while PART is shown steps part 1 > 2 > 3 > 4 > 1 (header
+  `PART 2/4`). Each section opens on its last sub-page.
+- `-` = does not apply in this MODE (and the knob does nothing): a part's
+  LEN and EN only in LOCK, LOGIC only in BOOL for parts 2-4, SRC and LSTN
+  only in BOOL. Part offsets show signed (`+16`, `-8`).
+- **MODE is LOCK by default** (PV's habit): the four parts split the
+  pattern one after another, equal weight, so ON with the defaults plays a
+  plain Euclid (4 hits per 16 steps), and each part's DENS/CLU/ROT then
+  shapes its own quarter. **BOOL** is 0.7's mode (every part spans the
+  pattern, LOGIC combines them, LSTN picks the part heard).
+- **The key**: the melody's octave is the track's **NOTE** (TRIG page,
+  knob A); **SCAL KBD** (the default) follows the track's **keyboard**
+  setup (KEYBOARD key: SCALE and ROOT; all 35 keyboard scales), with the
+  keyboard's ROOT as the key; with a chromatic keyboard, or one of our own
+  scales (CHRO MAJ HMIN MMIN PENT BLUE WHOL DIM), the NOTE is the key.
+  **FIFT** (-6..+6) moves the key round the circle of fifths on top (up
+  by FIFT x 7 semitones, folded into one octave). **KEY** shows the key the
+  melody is in (NOTE's octave, root, FIFT included), **KBD** the keyboard's
+  scale. RNGE is in octaves (1-5).
+- **SEED**: a track gets its own random seed the first time it is switched
+  ON (shown on SHIFT REG H), saved with the project; turning SEED sets it.
+- The track's LEN is gone from the page: the pattern/track length is used.
+
+### Things to try
+
+1. **Play** the factory pattern (PLAY). Open the page, **ON** (A) to 1:
+   track 1 plays the generated pattern (LOCK, 4 hits per 16).
+2. **DENS** (B), **CLU** (C: 0 clustered at the start, 128 Euclid, 256 at
+   the end), **ROT** (D). Changes are heard from the next step.
+3. **FLTR**: PART 1. **FLTR** again: PART 2; **DENS** +4: only the second
+   quarter of the pattern gets denser. **CLU**/**ROT** likewise per part.
+4. **TRIG** key, **MODE** (F) to BOOL; **LSTN** (G) picks the part heard;
+   on PART 2 set **SRC** (G) to SR: part 2 is the shift register (SHIFT
+   REG: **PROB** 256 locks it, 128 changes it every loop, 0 inverts it).
+5. **QUANTIZER**: **PTCH** (A) to 1: generated trigs play the register's
+   melody in the track's key. Change the **NOTE** on the TRIG page: the
+   melody follows. On the **KEYBOARD** page set a SCALE and ROOT: with SCAL
+   KBD the melody follows them (in digiemu the KEYBOARD page did not take
+   knob turns in our runs). **FIFT** transposes by
+   fifths; **KEY** shows the result.
+6. **TRIG** (EUCLID E): REPL (only the generated pattern), OR (the stored
+   trigs too), AND (stored trigs the generator also hits), XOR. With
+   RECORD (grid) on, the trig keys show what fires (half red = a stored
+   trig that stays silent).
+7. **P-locks**: AMP until **Euclid (3/3)**: A DENS, B CLU (offsets, every
+   part together), C PART (`--` or 1-4: the part heard). Hold a trig and
+   turn: only that step's gate follows the lock.
+8. **Saving**: SETTINGS > PROJECT > SAVE: the page's settings and each
+   track's seed are saved with the project; reload it and it plays the
+   same. Projects saved with 0.6/0.7 load as they played there (BOOL,
+   their seed, pentatonic); a project saved with 0.8 loads in 0.7 with
+   0.7's defaults (0.7 ignores the newer block).
 
 Stored trigs keep their own note and p-locks whenever they play (any TRIG
 mode); a step that plays only because the generator hits takes the shift
-register's note when PTCH is on, else the track's default note.
+register's note when PTCH is on, else the track's NOTE.
 
 ## 5. Check the build (optional)
 
@@ -145,8 +169,8 @@ files:
 
 ```bash
 scripts/fetch-refs.sh                         # elekloader, digiemu, stock OS files
-TARGET=dn1 scripts/build-mod.sh live-euclid   # core 2.2: out/leuclid-0.7-os1.44.elemod, out/dn144-live-euclid.syx
-TARGET=dn1 scripts/build-mod.sh live-euclid-c20   # core 2.0a fallback: out/leuclid-0.5.2-os1.44.elemod, out/dn144c20-live-euclid-c20.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid   # core 2.2: out/leuclid-0.8-os1.44.elemod, out/dn144-live-euclid.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid-c20   # core 2.0a fallback: out/leuclid-0.8-c20-os1.44.elemod, out/dn144c20-live-euclid-c20.syx
 make test                                     # host tests (no firmware needed)
 ```
 
@@ -155,12 +179,13 @@ ColdFire gcc); building in a Linux VM or container is the easy way.
 
 ## Known limits
 
-- Saved with the project only on core 2.2 builds (0.6, 0.7); the 0.5.x
+- Saved with the project only on core 2.2 builds (0.6-0.8); the c20
   fallback forgets them at power-off.
 - Three lockable values only (DENS, CLU, PART): the Digitone has just
   three free Sound parameter slots (docs/findings/plocks.md).
 - Synth tracks 1-4 only; MIDI tracks are untouched.
-- The page shows plain numbers (no scale or note names yet); MUTATE and
-  VIEW are placeholders.
+- MUTATE and VIEW are placeholders. The parts UX may still change (PV:
+  a PRTS split knob and a part map).
+- The keyboard's TRANSP and CHORD do not apply to generated notes.
 - Not yet tried on a real Digitone. Recovery there: hold FUNC while powering
   on for the startup menu, then send the stock .syx.

@@ -16,6 +16,12 @@ only (0.6), OR, AND, XOR; the stored bit is read at the gate, so trigs
 recorded while playing count at once. The register and the notes do not
 depend on it.
 
+0.8 defaults (docs/findings/seqpage08.md): MODE LOCKED (four equal parts),
+no seed until the first ON (the register runs on 1 + t until then; the glue
+takes one from a free-running counter), root and base from the track's
+NOTE (note % 12, note - root; 60 by default), FIFT on top. Track(t,
+v07=True) gives 0.7's defaults (BOOLEAN, seed 1 + t), as a 0.7 save loads.
+
 Offsets (docs/findings/plocks.md): KN offsets per track, each moving one
 target field (DENS, CLU, LISTEN by default; any part-model field) by whole
 steps of its unit; LISTEN is an override instead (v > 0: hear part v). The kit's offset moves the whole track; a lock on step s
@@ -66,18 +72,30 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+DEFAULT_NOTE = 60
+# the Digitone's keyboard scales (track_t + 0x3ce: -1 chromatic, 0..34), as masks (src/live.c)
+KBD_MASKS = [0xab5, 0x6ad, 0x5ab, 0xad5, 0x6b5, 0x5ad, 0x56b, 0x4a9, 0x295, 0xaad, 0x9ad, 0x555,
+             0x4e9, 0xdad, 0x973, 0x463, 0x4a3, 0x18d, 0x18b, 0x5b3, 0xb6d, 0x6db, 0x57b, 0x575,
+             0x55b, 0x6ab, 0xb55, 0x6d5, 0x9b3, 0xcd9, 0x39b, 0x9cd, 0x673, 0xb39, 0x367]
+KBD_NAMES = ['CHRO', 'ION', 'DOR', 'PHRY', 'LYD', 'MIXO', 'AEOL', 'LOCR', 'PNMI', 'PNMA', 'MLMI', 'HRMI', 'WHTN',
+             'BLUE', 'COMB', 'PERS', 'IWAT', 'INSN', 'HIRJ', 'PELG', 'PHYD', 'WHDI', 'HWDI', 'SPAN', 'MAJL', 'SPRL',
+             'DOR2', 'LYAU', 'LYDO', 'DBLH', 'LY26', 'ULTR', 'HUNG', 'ORIE', 'IO25', 'LO37']   # [scale + 1]
+
+
 class Track:
-    def __init__(self, t):
+    def __init__(self, t, v07=False):
+        self.t = t
         self.p = [0] * 24
-        self.p[MODE] = P.BOOLEAN
+        self.p[MODE] = P.BOOLEAN if v07 else P.LOCKED
         self.p[DENS] = 64
         self.p[CLU] = 128
         self.p[SR_LEN] = 16
         self.p[SR_PROB] = G.ONE
-        self.p[SR_SEED] = 1 + t
+        self.p[SR_SEED] = 1 + t if v07 else 0
         self.p[P_MODE] = Q.INTERVALS
-        self.p[P_SCALE] = 4                 # pentatonic
-        self.p[P_BASE] = 48
+        self.p[P_SCALE] = 4 if v07 else Q.MASK   # 0.7 pentatonic; 0.8 KBD
+        self.note, self.kscale, self.kroot = DEFAULT_NOTE, -1, DEFAULT_NOTE
+        self.set_note(DEFAULT_NOTE)
         self.p[P_RANGE] = 24
         self.p[P_IBITS] = 6
         self.p[P_DELTA] = self.p[P_RHO] = 8
@@ -86,11 +104,30 @@ class Track:
         self.locks = [[NOLOCK] * 64 for _ in range(KN)]
         self.target = [DENS, CLU, LISTEN]
 
+    def set_note(self, note):
+        """The track's NOTE: base = its octave, root = its pitch class (or the keyboard's)."""
+        self.note = clamp(note, 0, 127)
+        self.apply_key()
+
+    def set_kbd(self, scale, root):
+        """The track's keyboard SCALE (-1 chromatic, 0..34) and ROOT (a MIDI note)."""
+        self.kscale, self.kroot = clamp(scale, -1, 34), clamp(root, 0, 127)
+        self.apply_key()
+
+    def apply_key(self):
+        root = self.note % 12
+        if self.p[P_SCALE] == Q.MASK and self.kscale >= 0:
+            root = self.kroot % 12
+        self.p[P_ROOT], self.p[P_BASE] = root, self.note - self.note % 12
+
+    def kmask(self):
+        return KBD_MASKS[self.kscale] if self.p[P_SCALE] == Q.MASK and self.kscale >= 0 else 0
+
     def qcfg(self):
         p = self.p
         return Q.Cfg(scale=p[P_SCALE], root=p[P_ROOT], base=p[P_BASE], modal=p[P_MODAL], fifths=p[P_FIFTHS],
                      range=p[P_RANGE], mode=p[P_MODE], ibits=p[P_IBITS], delta=p[P_DELTA], rho=p[P_RHO],
-                     window=p[P_WINDOW], anchor=p[P_ANCHOR])
+                     window=p[P_WINDOW], anchor=p[P_ANCHOR], kmask=self.kmask())
 
     def loop_notes(self, sr, contour, track_len):
         """-> notes for the loop's steps, the register and contour (pitch, cycle) at the next loop."""
@@ -155,8 +192,18 @@ class Track:
         return out
 
 
-def new_sr(p):
-    sr = G.SR(p[SR_LEN], p[SR_SEED])
+def seed_of(p, t=0):
+    """The register's seed: SR_SEED, or 1 + t while none was taken."""
+    return p[SR_SEED] or 1 + t
+
+
+def entropy_seed(v):
+    """The seed the first ON takes from the free-running value v."""
+    return v % 32767 + 1
+
+
+def new_sr(p, t=0):
+    sr = G.SR(p[SR_LEN], seed_of(p, t) & 0xffffffff)
     sr.prob = p[SR_PROB]
     return sr
 

@@ -31,7 +31,7 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A2, UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a       # OS 1.44
-LT_SIZE, LT_P_TRIG = 0x284, 4 * L.TRIG                           # struct live_track (m68k)
+LT_SIZE, LT_P_TRIG = 0x28a, 4 * L.TRIG                           # struct live_track (m68k, 0.8)
 
 
 def symbols(folder):
@@ -46,16 +46,18 @@ def model(preset, track_len, loops):
     """-> per loop: (generated bits, notes or None)."""
     tr = L.Track(0)
     tr.p[L.ON] = 1
+    tr.p[L.MODE] = 1                    # both presets set boolean (0.8's default is locked)
     if preset == 1:
-        tr.p[L.LEN], tr.p[L.DENS] = 16, 80
+        tr.p[L.LEN], tr.p[L.DENS], tr.p[L.SR_SEED] = 16, 80, 1
     else:
-        tr.p[L.MODE], tr.p[L.LISTEN] = 1, 1
+        tr.p[L.LISTEN] = 1
         tr.parts[1].sr = True
         tr.p[L.SR_LEN], tr.p[L.SR_SEED], tr.p[L.SR_PROB], tr.p[L.PITCH] = 16, 12345, 128, 1
+        tr.p[L.P_SCALE] = 4             # the preset's pentatonic
     sr, contour, out = L.new_sr(tr.p), (0, 0), []
     for _ in range(loops):
         pat = tr.loop_pattern(sr, track_len)
-        notes, sr, contour = tr.loop_notes(sr, contour, track_len)
+        notes, sr, contour = tr.loop_notes(sr, contour, track_len)   # NOTE 60: the factory track's
         out.append((pat, notes if tr.p[L.PITCH] else None))
     return out
 

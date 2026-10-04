@@ -21,24 +21,28 @@
 /* track parameters */
 enum live_param {
     LP_ON,       /* 0/1: the track plays the generated pattern (with its trigs: LP_TRIG) */
-    LP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track */
-    LP_MODE,     /* PARTS_LOCKED / PARTS_BOOLEAN */
+    LP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track.
+                  * 0.8: not on the page and not loaded from saves (test presets only) */
+    LP_MODE,     /* PARTS_LOCKED (0.8 default) / PARTS_BOOLEAN (0.7 and before) */
     LP_LISTEN,   /* boolean mode: the part heard, 0..3 */
     LP_DENS,     /* main density 0..256 */
     LP_CLU,      /* main clustering 0..256: start-cluster, 128 Euclid, end-cluster */
     LP_ROT,      /* main rotation, positive = later */
     LP_SR_LEN,   /* shift register length 1..32 */
     LP_SR_PROB,  /* 0 invert .. 128 random .. 256 lock */
-    LP_SR_SEED,  /* any nonzero; setting it re-seeds */
+    LP_SR_SEED,  /* -32768..32767 (an s16 in the save); setting it re-seeds. 0 = not
+                  * set yet (the default): the register runs on 1 + t until the first
+                  * LP_ON 1 takes a seed from live_entropy (live_set_entropy) */
     LP_PITCH,    /* 0: generated trigs play the track's default note; 1: the register's pitch */
     LP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour) */
-    LP_P_SCALE,  /* enum pitch_scale */
-    LP_P_ROOT,   /* 0..11 */
-    LP_P_BASE,   /* MIDI base note */
+    LP_P_SCALE,  /* enum pitch_scale; PITCH_MASK (8, 0.8's default) = KBD: the track's
+                  * keyboard scale (live_set_kbd) */
+    LP_P_ROOT,   /* 0..11; 0.8: = the track's NOTE % 12 (live_set_note), not saved */
+    LP_P_BASE,   /* MIDI base note; 0.8: = NOTE - root (an octave), not saved */
     LP_P_MODAL,  /* modal shift */
-    LP_P_FIFTHS, /* circle of fifths -6..6 */
+    LP_P_FIFTHS, /* circle of fifths -6..6: a transpose on top of the NOTE (page: FIFT) */
     LP_P_RANGE,  /* semitones 1..120 */
-    LP_P_IBITS,  /* intervals: 1..6 bits pick the interval */
+    LP_P_IBITS,  /* intervals: 1..6 bits pick the interval (0.8: fixed at 6, not on the page) */
     LP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
     LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     LP_P_WINDOW, /* intervals: enum pitch_window */
@@ -114,12 +118,38 @@ struct live_track {
     signed char lock[LIVE_KN][64];  /* per-step locks (whole steps), LIVE_NOLOCK = none */
     unsigned char target[LIVE_KN];  /* which field each offset moves */
     unsigned char nlocked;      /* steps with any lock (a shortcut for build) */
+    unsigned char note;         /* the track's NOTE (live_set_note) */
+    signed char kscale;         /* its keyboard SCALE: -1 chromatic, 0..34 (live_set_kbd) */
+    unsigned char kroot;        /* its keyboard ROOT, a MIDI note */
 };
 
 extern struct live_track live_tracks[LIVE_TRACKS];
-/* Bumped by every live_init, live_set*, live_force (not by offsets/locks):
- * lets the glue skip work while nothing changed. */
+/* Bumped by every live_init, live_set*, live_force (not by offsets/locks
+ * or live_set_note): lets the glue skip work while nothing changed. */
 extern unsigned live_gen;
+
+/* The track's default note (the firmware's NOTE, track_t + 0x3c0) sets the
+ * quantizer's root (note % 12) and base (note - root): generated notes
+ * follow it from the next step (both buffers are rebuilt from the loop's
+ * start, as a pitch knob turn). Only a change marks the track dirty, so the
+ * glue may call it every tick. Engine default (live_init): note 60. */
+void live_set_note(int t, int note);
+/* The track's keyboard setup (Digitone KEYBOARD page, track_t + 0x3ce
+ * SCALE, -1 = chromatic or 0..34 in the firmware's order, and + 0x3cb ROOT,
+ * a MIDI note; docs/findings/seqpage08.md). With SCAL = KBD (PITCH_MASK)
+ * the quantizer uses that scale, and its ROOT's pitch class as the root
+ * (the octave stays the NOTE's); a chromatic keyboard leaves the root to
+ * the NOTE. Our own scales (SCAL 0-7) take the root from the NOTE. Only a
+ * change rebuilds. */
+void live_set_kbd(int t, int scale, int root);
+#define LIVE_KBD_SCALES 35
+extern const unsigned short live_kbd_mask[LIVE_KBD_SCALES];   /* bit i = semitone i */
+/* A free-running source for LP_SR_SEED (the glue: a hardware counter);
+ * 0 = none (host tests): the seed then stays 0 and the register runs on
+ * 1 + t. Read once per track, at its first LP_ON 1 with no seed; the seed
+ * is v % 32767 + 1. */
+void live_set_entropy(unsigned (*fn)(void));
+#define LIVE_DEFAULT_NOTE 60
 
 void live_init(void);
 int live_get(int t, int param);

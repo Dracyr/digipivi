@@ -50,6 +50,7 @@ SCALES = [
     [0, 2, 4, 6, 8, 10],                     # whole-tone
     [0, 2, 3, 5, 6, 8, 9, 11],               # diminished
 ]
+MASK = 8            # PITCH_MASK: the scale in kmask (bit i = semitone i; bit 0 implied, 0 = chromatic)
 ABSOLUTE, INTERVALS = 0, 1
 WRAP, FOLD, CLAMP = 0, 1, 2
 GRID = 17           # delta / rho steps over -1..1
@@ -61,23 +62,31 @@ class Cfg:
     """A track's quantizer; field names as struct pitch_cfg in src/pitch.h."""
 
     def __init__(self, scale=4, root=0, base=48, modal=0, fifths=0, range=24, mode=INTERVALS,
-                 ibits=6, delta=8, rho=8, window=WRAP, anchor=0, invert=0, stretch=0):
+                 ibits=6, delta=8, rho=8, window=WRAP, anchor=0, invert=0, stretch=0, kmask=0):
         self.scale, self.root, self.base, self.modal, self.fifths, self.range = scale, root, base, modal, fifths, range
         self.mode, self.ibits, self.delta, self.rho, self.window, self.anchor = mode, ibits, delta, rho, window, anchor
-        self.invert, self.stretch = invert, stretch
+        self.invert, self.stretch, self.kmask = invert, stretch, kmask
 
     def fields(self):
         return [self.scale, self.root, self.base, self.modal, self.fifths, self.range, self.mode, self.ibits,
-                self.delta, self.rho, self.window, self.anchor, self.invert, self.stretch]
+                self.delta, self.rho, self.window, self.anchor, self.invert, self.stretch, self.kmask]
+
+
+def scale_notes(q):
+    if q.scale == MASK:
+        m = (q.kmask & 0xfff) | 1
+        m = 0xfff if m == 1 else m
+        return [i for i in range(12) if m >> i & 1]
+    return SCALES[q.scale if 0 <= q.scale < len(SCALES) else 0]
 
 
 def scale_len(q):
-    return len(SCALES[q.scale])
+    return len(scale_notes(q))
 
 
 def semis(q, deg):
     """getRotatedScale(SCALES[scale], modal)[deg], deg in 0..len-1 (the rotation is already sorted)."""
-    s = SCALES[q.scale]
+    s = scale_notes(q)
     n = len(s)
     sh = q.modal % n
     return (s[(deg + sh) % n] - s[sh]) % 12

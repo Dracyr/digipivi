@@ -1,11 +1,11 @@
 {
  "id": "leuclid",
- "version": "0.5.2",
+ "version": "0.8-c20",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Live Euclid for core-dn1 2.0a (the core elekloader 0.4.0 bundles). A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody, instead of its stored trigs. Edit it on the SEQUENCER page: FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; the page keys pick the section, NO closes. Settings are not saved across power-off; no p-locks (core 2.2 build: leuclid 0.7).",
+ "description": "Live Euclid for core-dn1 2.0a (the core elekloader 0.4.0 bundles). A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody in the track's key (its NOTE), combined with its stored trigs as its TRIG setting says (REPL, OR, AND, XOR). Edit it on the SEQUENCER page (0.8 layout: TRIG = EUCLID, SYN1 = SHIFT REG, SYN2 = QUANTIZER, FLTR = PART 1-4): FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; NO closes. Settings are not saved across power-off; no p-locks (core 2.2 build: leuclid 0.8).",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [

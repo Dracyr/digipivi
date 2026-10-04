@@ -15,7 +15,8 @@
 
 enum pitch_scale {      /* pv.wtf SCALE_KEYS; modes come from modal */
     PITCH_CHROMATIC, PITCH_MAJOR, PITCH_HARMONIC_MIN, PITCH_MELODIC_MIN,
-    PITCH_PENTATONIC, PITCH_BLUES, PITCH_WHOLE_TONE, PITCH_DIMINISHED, PITCH_NSCALES
+    PITCH_PENTATONIC, PITCH_BLUES, PITCH_WHOLE_TONE, PITCH_DIMINISHED, PITCH_NSCALES,
+    PITCH_MASK = PITCH_NSCALES  /* the scale in kmask (leuclid: the Digitone keyboard's) */
 };
 enum pitch_mode { PITCH_ABSOLUTE, PITCH_INTERVALS };
 enum pitch_window { PITCH_WRAP, PITCH_FOLD, PITCH_CLAMP };
@@ -41,6 +42,7 @@ struct pitch_cfg {
     signed char anchor;     /* intervals: reset to degree 0 every N loops, 0..12 (0 never) */
     signed char invert;     /* mutation delta: mirror the melody in the range */
     signed char stretch;    /* mutation delta, -7..7: degrees away from (+) / toward the centre */
+    unsigned short kmask;   /* scale PITCH_MASK: bit i = semitone i above the root; 0 = chromatic */
 };
 
 /* The contour's state (intervals mode): pv.wtf sr.currentPitch, plus a loop counter for anchor. */
