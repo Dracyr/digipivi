@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Make the emulator-test variants of mods/live-euclid from its mod.json, so they never drift.
+"""Make the variants of mods/live-euclid from its mod.json, so they never drift.
 
     python3 scripts/mk-test-mods.py
+
+mods/live-euclid is leuclid for core-dn1 2.2 (the main build): settings saved
+with the project (lepd.c), a Mod Menu entry, ev_hold, and the p-lockable
+DENS/CLU/ROT offsets on a mod page (plock.c, docs/findings/plocks.md).
 
 Each variant is mods/live-euclid-<name>/: symlinks to every source of the main
 mod, and its mod.json with another id and -DLE_TEST=N (le.c's boot presets):
   test      (1) track 1 = E(5,16)
   srtest    (2) track 1 = an evolving shift-register rhythm
   pitchtest (3) as 2, plus the register's melody
-Test builds also draw the page's debug counters. Not for release.
+Test builds also draw the page's debug counters. Not for release. They
+build on core 2.2, like the main mod.
 
-And the core-dn1 2.2 builds (docs/findings/core22.md), -DLE_CORE22: the same
-mod plus lepd.c (settings saved with the project, a Mod Menu entry, ev_hold),
-without the SOUND-menu row (sound.s, item.s and its site), which stays the
-opener of the core 2.0a builds:
-  c22       leuclid 0.6 (needs core-dn1 2.2: CORE=2.2 scripts/build-mod.sh)
-  c22test   (1) as test, on core 2.2
+And the core-dn1 2.0a fallback (the core elekloader v0.4.0 bundles):
+  c20       leuclid 0.5.1: no project data, Mod Menu, parameter slots or mod
+            page; the SOUND menu's SEQUENCER row (sound.s, item.s and their
+            site) opens the page. CORE=2.0a scripts/build-mod.sh live-euclid-c20
+            (build-mod.sh picks 2.0a by itself for a *-c20 mod).
 """
 import json
 import os
@@ -26,27 +30,39 @@ VARIANTS = [('test', 'leuclidt', 1, 'track 1 preset to E(5,16)'),
             ('srtest', 'leuclids', 2, 'track 1 preset to an evolving shift-register pattern'),
             ('pitchtest', 'leuclidp', 3, 'track 1 preset to an evolving shift-register pattern and its melody')]
 ids = [v[1] for v in VARIANTS]
-def core22(m):
-    """The core-dn1 2.2 form of a mod.json (main or test)."""
+
+# core 2.2 only: sources, the hold handler, the tables core 2.0a does not have, their claims
+C22_SOURCES = ('lepd.c', 'plock.c')
+C22_EVENTS = ('ev_hold',)
+C22_RESOURCES = ('projdata:', 'param:', 'page:')
+# core 2.0a only: the SOUND menu's SEQUENCER row (seqpage.md), per OS
+C20_SOURCES = ['item.s', 'sound.s']
+C20_DEFSYM = {'1.43': {'STR_CTOR': '0x4018ac7c', 'DRAWDOTS': '0x4007c0e0'},
+              '1.44': {'STR_CTOR': '0x4018afc8', 'DRAWDOTS': '0x4007c100'}}
+C20_SITE = {'1.43': '0x4007dec2', '1.44': '0x4007dee2'}
+
+
+def core20(m):
+    """The core-dn1 2.0a form of the main mod.json."""
     m = json.loads(json.dumps(m))
-    drop = ('sound.s', 'item.s')
-    m['sources'] = [f for f in m['sources'] if f not in drop] + ['lepd.c']
-    m['cflags'] = m['cflags'] + ['-DLE_CORE22']
-    m.pop('defsym', None)                       # STR_CTOR, DRAWDOTS: item.s only
-    m['sites'] = [x for x in m['sites'] if x['target'] != 'seqp_sound_hook']
-    p = m['ports']['1.44']
-    p['cflags'] = p['cflags'] + ['-DLE_CORE22']
-    p.pop('defsym', None)
-    p['sites'] = [x for x in p['sites'] if x['target'] != 'seqp_sound_hook']
-    m['subscribe'] = m['subscribe'] + [{'event': 'ev_hold', 'fn': 'le_hold', 'order': 40}]
-    m['contribute'] = [
-        {'to': 'core_menu', 'order': 40, 'data': '00000000', 'relocs': [[0, 'abs32', 'sym:le_menu', 0]]},
-        {'to': 'core_projdata', 'order': 40, 'data': '00000000', 'relocs': [[0, 'abs32', 'sym:le_pd', 0]]}]
-    names = [n for n in m['resources']['names'] if n != 'ui:SOUND SEQUENCER']
-    m['resources']['names'] = names + ['projdata:LEUC']
-    m['description'] = m['description'].replace(
-        'FUNC+TRIG (SOUND menu) > SEQUENCER', 'hold a track key (Mod Menu) > EUCLID SEQUENCER').replace(
-        'Settings are not saved across power-off.', 'Settings are saved with the project. Needs core-dn1 2.2.')
+    m['sources'] = [f for f in m['sources'] if f not in C22_SOURCES] + C20_SOURCES
+    for d, os_ in ((m, '1.43'), (m['ports']['1.44'], '1.44')):
+        d['cflags'] = [f for f in d['cflags'] if f != '-DLE_CORE22']
+        d['defsym'] = dict(C20_DEFSYM[os_])
+        d['sites'] = d['sites'] + [{'addr': C20_SITE[os_], 'stock': '4cef7cfc0018', 'op': 'jsr',
+                                    'target': 'seqp_sound_hook'}]
+    m['subscribe'] = [s for s in m['subscribe'] if s['event'] not in C22_EVENTS]
+    m.pop('contribute', None)
+    names = [n for n in m['resources']['names'] if not n.startswith(C22_RESOURCES)]
+    m['resources']['names'] = ['ui:SOUND SEQUENCER'] + names
+    m['version'] = '0.5.1'
+    m['description'] = (
+        'Live Euclid for core-dn1 2.0a (the core elekloader 0.4.0 bundles). A live generative sequencer '
+        'for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main '
+        'density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and '
+        'a shift register) with an optional shift-register melody, instead of its stored trigs. Edit it on '
+        'the SEQUENCER page: FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; the page keys pick '
+        'the section, NO closes. Settings are not saved across power-off; no p-locks (core 2.2 build: leuclid 0.6).')
     return m
 
 
@@ -56,7 +72,7 @@ def write(name, m):
     for f in os.listdir(d):
         if f != 'mod.json':
             os.remove(os.path.join(d, f))
-    for f in m['sources'] + ['seqpage.h']:
+    for f in m['sources'] + ['seqpage.h', 'plock.h']:
         src = os.path.join(root, 'live-euclid', f)
         if os.path.exists(src):
             os.symlink(os.path.join('..', 'live-euclid', f), os.path.join(d, f))
@@ -77,11 +93,4 @@ for name, mid, n, what in VARIANTS:
     m['conflicts'] = ['leuclid'] + [i for i in ids if i != mid]
     write(name, m)
 
-c22 = core22(main)
-c22['version'] = '0.6'
-write('c22', c22)
-t = core22(json.load(open(os.path.join(root, 'live-euclid-test', 'mod.json'))))
-t['id'] = 'leuclidt22'
-t['title'] = 'Live Euclid (emulator test 1, core 2.2)'
-t['conflicts'] = t['conflicts'] + ['leuclidt']
-write('c22test', t)
+write('c20', core20(main))

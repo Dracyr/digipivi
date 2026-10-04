@@ -40,6 +40,12 @@ def load():
     g.live_gate.restype = ctypes.c_int
     g.live_note.argtypes = [ctypes.c_int] * 2
     g.live_note.restype = ctypes.c_int
+    g.live_set_target.argtypes = [ctypes.c_int] * 3
+    g.live_set_target.restype = ctypes.c_int
+    g.live_set_offset.argtypes = [ctypes.c_int] * 3
+    g.live_set_offset.restype = ctypes.c_int
+    g.live_set_lock.argtypes = [ctypes.c_int] * 4
+    g.live_set_lock.restype = ctypes.c_int
     g.live_current_mask.argtypes = [ctypes.c_int]
     g.live_current_mask.restype = ctypes.c_ulonglong
     return g
@@ -84,7 +90,32 @@ def scenario(g, rnd, fails):
                  L.P_IBITS: rnd.randint(1, 6), L.P_DELTA: rnd.randint(0, 16), L.P_RHO: rnd.randint(0, 16),
                  L.P_WINDOW: rnd.randint(0, 2), L.P_ANCHOR: rnd.choice([0, 0, 1, 2, 3, 5])}[i])
 
+    def offset(k, v):
+        tr.koff[k] = g.live_set_offset(t, k, v)
+
+    def lock(k, s, v):
+        tr.locks[k][s] = g.live_set_lock(t, k, s, v)
+
+    def random_offsets():
+        r = rnd.random()
+        if r < 0.3:
+            k = rnd.randint(0, L.KN - 1)
+            f = rnd.choice([L.DENS, L.CLU, L.ROT, L.LISTEN] + [L.part_field(pt, q) for pt in range(4)
+                                                      for q in (L.PDENS, L.PLEN, L.PCLU, L.PROT)])
+            assert g.live_set_target(t, k, f) == f
+            tr.target[k] = f
+        elif r < 0.6:
+            offset(rnd.randint(0, L.KN - 1), rnd.choice([0, rnd.randint(-127, 127), rnd.randint(-20, 20),
+                                                         rnd.randint(0, 4)]))
+        else:
+            k = rnd.randint(0, L.KN - 1)
+            v = rnd.choice([L.NOLOCK, 0, rnd.randint(-127, 127), rnd.randint(-16, 16), rnd.randint(0, 4)])
+            lock(k, rnd.randint(0, track_len - 1), v)
+
     def random_knob():
+        if rnd.random() < 0.3:
+            random_offsets()
+            return
         if rnd.random() < 0.25 and tr.p[L.PITCH]:
             random_pitch()
             return
@@ -106,6 +137,9 @@ def scenario(g, rnd, fails):
         random_knob()
     for _ in range(rnd.randint(0, 4)):
         force(rnd.randint(0, 3), rnd.randint(0, 63), rnd.choice([1, 0, -1]))
+    if rnd.random() < 0.6:
+        for _ in range(rnd.randint(1, 12)):
+            random_offsets()
     if rnd.random() < 0.6:
         setp(L.PITCH, 1)
         for _ in range(rnd.randint(0, 6)):
@@ -183,10 +217,65 @@ def cross_size():
         return 'ColdFire build failed: %s' % e
 
 
+def check_dirty(g, fails):
+    """The glue writes every lock and offset every tick: only a change may rebuild."""
+    lens = (ctypes.c_int * 8)(*([16] * 8))
+    g.live_init()
+    g.live_set(0, L.ON, 1)
+    g.live_tick(lens)
+    for k in range(L.KN):
+        g.live_set_offset(0, k, 0)
+        for st in range(64):
+            g.live_set_lock(0, k, st, L.NOLOCK)
+    if g.live_tick(lens):
+        fails.append('unchanged offsets/locks marked the track dirty')
+    g.live_set_lock(0, 0, 3, 5)
+    if g.live_tick(lens) != 1:
+        fails.append('a new lock did not rebuild')
+    g.live_set_lock(0, 0, 3, 5)
+    if g.live_tick(lens):
+        fails.append('the same lock again rebuilt')
+    if g.live_set_target(0, 0, L.P_BASE) != 0:
+        fails.append('a pitch field was taken as a target')
+
+
+def check_moves_parts(g, rnd, fails):
+    """A DENS / CLU offset d is the main value moved by 2d: every part follows
+    (part densities scale with the main one, clusterings add to it)."""
+    lens = (ctypes.c_int * 8)(*([16] * 8))
+    for _ in range(300):
+        n = rnd.choice([8, 16, 24, 32, 64])
+        lens[0] = n
+        g.live_init()
+        g.live_set(0, L.ON, 1)
+        g.live_set(0, L.MODE, rnd.randint(0, 1))
+        g.live_set(0, L.LISTEN, rnd.randint(0, 3))
+        dens, clu = rnd.randint(20, 236), rnd.randint(20, 236)
+        g.live_set(0, L.DENS, dens)
+        g.live_set(0, L.CLU, clu)
+        for k in range(4):
+            g.live_set_part(0, k, L.PDENS, rnd.randint(-256, 256))
+            g.live_set_part(0, k, L.PCLU, rnd.randint(-256, 256))
+            g.live_set_part(0, k, L.LOGIC, rnd.randint(0, 6))
+        which, d = rnd.choice([(L.DENS, 0), (L.CLU, 1)]), rnd.randint(-10, 10)
+        g.live_set_offset(0, which[1], d)
+        g.live_tick(lens)
+        a = g.live_current_mask(0)
+        g.live_set_offset(0, which[1], 0)
+        g.live_set(0, which[0], (dens if which[0] == L.DENS else clu) + 2 * d)
+        g.live_tick(lens)
+        b = g.live_current_mask(0)
+        if a != b:
+            fails.append('offset %d on %d is not the main value moved: %x vs %x' % (d, which[0], a, b))
+            return
+
+
 def main():
     g = load()
     rnd = random.Random(2)
     fails = []
+    check_dirty(g, fails)
+    check_moves_parts(g, rnd, fails)
     for _ in range(1500):
         scenario(g, rnd, fails)
         if len(fails) > 5:

@@ -1,11 +1,11 @@
 {
- "id": "leuclidt22",
- "version": "0.5",
- "title": "Live Euclid (emulator test 1, core 2.2)",
- "category": "Tests",
+ "id": "leuclid",
+ "version": "0.5.1",
+ "title": "Live Euclid",
+ "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Live Euclid with track 1 preset to E(5,16) at boot, for the emulator tests. Not for release.",
+ "description": "Live Euclid for core-dn1 2.0a (the core elekloader 0.4.0 bundles). A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody, instead of its stored trigs. Edit it on the SEQUENCER page: FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; the page keys pick the section, NO closes. Settings are not saved across power-off; no p-locks (core 2.2 build: leuclid 0.6).",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
@@ -17,7 +17,8 @@
   "gen.c",
   "seqpage.c",
   "trigkey.c",
-  "lepd.c"
+  "item.s",
+  "sound.s"
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
@@ -30,8 +31,7 @@
   "-DTEXTBOX_AT=0x400de0b8",
   "-DFONT5_AT=0x402315c8",
   "-DACTIVE_TRACK_AT=0x41367ce0",
-  "-DLE_TEST=1",
-  "-DLE_CORE22"
+  "-DEMPTYSTR_AT=0x401ddbcd"
  ],
  "sites": [
   {
@@ -57,6 +57,12 @@
    "stock": "4eb940034ace",
    "op": "jsr",
    "target": "le_led_trig"
+  },
+  {
+   "addr": "0x4007dec2",
+   "stock": "4cef7cfc0018",
+   "op": "jsr",
+   "target": "seqp_sound_hook"
   }
  ],
  "ports": {
@@ -72,8 +78,7 @@
     "-DTEXTBOX_AT=0x400de32c",
     "-DFONT5_AT=0x402319c8",
     "-DACTIVE_TRACK_AT=0x41368ce0",
-    "-DLE_TEST=1",
-    "-DLE_CORE22"
+    "-DEMPTYSTR_AT=0x401ddf9d"
    ],
    "sites": [
     {
@@ -99,8 +104,18 @@
      "stock": "4eb940034ace",
      "op": "jsr",
      "target": "le_led_trig"
+    },
+    {
+     "addr": "0x4007dee2",
+     "stock": "4cef7cfc0018",
+     "op": "jsr",
+     "target": "seqp_sound_hook"
     }
-   ]
+   ],
+   "defsym": {
+    "STR_CTOR": "0x4018afc8",
+    "DRAWDOTS": "0x4007c100"
+   }
   }
  },
  "subscribe": [
@@ -133,11 +148,6 @@
    "event": "ev_draw",
    "fn": "seqp_draw",
    "order": 90
-  },
-  {
-   "event": "ev_hold",
-   "fn": "le_hold",
-   "order": 40
   }
  ],
  "requires": [
@@ -145,42 +155,12 @@
  ],
  "resources": {
   "names": [
-   "ui:TRIG page:TRIG",
-   "projdata:LEUC"
+   "ui:SOUND SEQUENCER",
+   "ui:TRIG page:TRIG"
   ]
  },
- "conflicts": [
-  "leuclid",
-  "leuclids",
-  "leuclidp",
-  "leuclidt"
- ],
- "contribute": [
-  {
-   "to": "core_menu",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_menu",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_projdata",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_pd",
-     0
-    ]
-   ]
-  }
- ]
+ "defsym": {
+  "STR_CTOR": "0x4018ac7c",
+  "DRAWDOTS": "0x4007c0e0"
+ }
 }

@@ -1,0 +1,48 @@
+# leuclid 0.6 p-locks: the trig-key LEDs (tools/ledsnap.py, DNOS=1.44) on the
+# test build (track 1 = E(5,16)), stopped, grid recording: the base pattern,
+# then a kit DENS offset (+4), then a DENS lock on step 6 (held trig + A).
+# Stock 1.44 too leaves a just-released trig key dark for about a second
+# (rec-released), then lights it again (rec-locked).
+wait 1000
+tap RECORD
+wait 300
+snap rec-base
+tap AMP
+tap AMP
+tap AMP
+wait 300
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+wait 300
+snap rec-kit
+press 6
+wait 300
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+wait 300
+snap rec-hold6
+release 6
+wait 500
+snap rec-released
+wait 1000
+snap rec-locked
+tap RECORD
+wait 300
+snap norec

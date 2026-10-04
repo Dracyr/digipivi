@@ -108,14 +108,28 @@ world to keep in mind.
   - breath / mod wheel / aftertouch: live per-track words (found).
   - LFO: read the LFO's current output if exposed in RAM [O].
   - MIDI CC: hook the CC input path [O].
+- **Done for three values (leuclid 0.6, core-dn1 2.2):** DENS, CLU and
+  PART as stock parameters on AMP 3/3, kit offsets + per-step locks
+  ("this step's gate"), docs/findings/plocks.md. Three is the limit the
+  Digitone's free Sound slots set (0, 26, 65; 41 is not 0 in factory kits);
+  the slot -> target mapping is a table, so each slot can later point at
+  any part-model field per track (PV: the parts are the workaround).
 - Research to do:
-  1. **P-lock slot 80.** Locks are `s16 @ +t*10319 + s*160 + p*2` with p < 79:
+  1. **P-lock slot 80.** (Word 79 of each step is a per-step lock count,
+     not free: plocks.md section 2.) Locks are `s16 @ +t*10319 + s*160 + p*2` with p < 79:
      160 bytes = 80 slots per step, so slot 79 may be unused and saved with
      the pattern. A free persistent per-step lock (one s16: a density lock,
      or two packed bytes) [O].
   2. LFO output values in RAM (main CPU or engine SRAM) [O].
   3. MIDI CC input dispatch, for CCs to Euclid parameters [O].
   4. Spare persistent bytes in track_t or the kit for base settings [O].
+
+## Next on the page (PV, 2026-10-04)
+
+- EUCLID section as the parts' section: per-part DENS (A-D) and CLU (E-H)
+  offsets for all four parts (today only parts 1-2's density, no part CLU):
+  plocks.md section 7.
+- Trig combine (OR with the stored trigs): scoped by the parent session.
 
 ## Priorities (PV, 2026-10-04)
 
@@ -133,7 +147,9 @@ a page-key repeat. Build that once and share it.
 
 ## The sequencer page (PV, 2026-10-04)
 
-A new entry in the SOUND menu (FUNC+TRIG; e.g. "SEQUENCER") opens a mod page
+(Now: the Mod Menu's EUCLID SEQUENCER on core 2.2 builds; the SOUND-menu row
+stays in the 2.0a fallback, leuclid 0.5.1.) A new entry in the SOUND menu
+(FUNC+TRIG; e.g. "SEQUENCER") opens a mod page
 whose sections the six page keys switch, like pv.wtf's control groups
 (Global Controls, Parts, Shift Register (Pitch), Quantizer, Mutation,
 Pattern Visualization):
@@ -186,5 +202,6 @@ Before a first release:
 - seqp: category Tests -> Sequencer; decide one mod (engine + page) or two;
 - ship only leuclid/seqp (not -test/-srtest/-pitchtest, seqp-bisect, probes);
 - a README: install, recovery (FUNC at power-on, send stock .syx), limits
-  (settings not saved across power-off), sha256 per .elemod;
+  (0.5.1: settings not saved across power-off; 0.6 saves them but needs
+  core-dn1 2.2, not in an elekloader release yet), sha256 per .elemod;
 - publish the sources with any shared .elemod (GPL).

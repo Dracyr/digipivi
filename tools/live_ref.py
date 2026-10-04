@@ -9,7 +9,14 @@ once per track step (as pv.wtf's), so a loop advances it track_len ticks, and
 with pitch on each step's note comes from it (tools/pitch_ref.py: anchor at
 the loop start, tick, contour, note). A parameter change takes effect from
 the next step on, with the register and contour as of the current loop's start.
+
+Offsets (docs/findings/plocks.md): KN offsets per track, each moving one
+target field (DENS, CLU, LISTEN by default; any part-model field) by whole
+steps of its unit; LISTEN is an override instead (v > 0: hear part v). The kit's offset moves the whole track; a lock on step s
+replaces that offset for step s only: step s fires iff the pattern built with
+step s's values has a hit at s.
 """
+import copy
 import os
 import sys
 
@@ -21,6 +28,26 @@ import pitch_ref as Q  # noqa: E402
 (ON, LEN, MODE, LISTEN, DENS, CLU, ROT, SR_LEN, SR_PROB, SR_SEED, PITCH, P_MODE, P_SCALE, P_ROOT, P_BASE,
  P_MODAL, P_FIFTHS, P_RANGE, P_IBITS, P_DELTA, P_RHO, P_WINDOW, P_ANCHOR) = range(23)
 EN, PDENS, PLEN, PCLU, PROT, LOGIC, INV, SRC = range(8)
+KN = 3
+NOLOCK = -128
+
+
+def part_field(part, param):
+    return 23 + part * 8 + param
+
+
+def target_unit(field):
+    if field in (DENS, CLU):
+        return 2
+    if field in (ROT, LISTEN):
+        return 1
+    if 23 <= field < part_field(4, 0):
+        return {PDENS: 2, PCLU: 2, PLEN: 10, PROT: 1}.get((field - 23) % 8, 0)
+    return 0
+
+
+def clamp(v, lo, hi):
+    return max(lo, min(hi, v))
 
 
 class Track:
@@ -39,6 +66,9 @@ class Track:
         self.p[P_IBITS] = 6
         self.p[P_DELTA] = self.p[P_RHO] = 8
         self.parts = [P.Part() for _ in range(4)]
+        self.koff = [0] * KN
+        self.locks = [[NOLOCK] * 64 for _ in range(KN)]
+        self.target = [DENS, CLU, LISTEN]
 
     def qcfg(self):
         p = self.p
@@ -65,12 +95,48 @@ class Track:
     def loop_len(self, track_len):
         return self.p[LEN] if self.p[LEN] and self.p[LEN] < track_len else track_len
 
-    def loop_pattern(self, sr, track_len):
+    def moved(self, offs):
+        """-> (dens, clu, rot, parts) with each target moved by its offset."""
+        d, c, r, lst = self.p[DENS], self.p[CLU], self.p[ROT], self.p[LISTEN]
+        parts = copy.deepcopy(self.parts)
+        for f, o in zip(self.target, offs):
+            x = o * target_unit(f)
+            if f == DENS:
+                d = clamp(d + x, 0, G.ONE)
+            elif f == CLU:
+                c = clamp(c + x, 0, G.ONE)
+            elif f == ROT:
+                r = clamp(r + x, -127, 127)
+            elif f == LISTEN:
+                if o > 0:
+                    lst = clamp(o - 1, 0, 3)
+            else:
+                pt, prm = parts[(f - 23) // 8], (f - 23) % 8
+                if prm == PDENS:
+                    pt.density = clamp(pt.density + x, -G.ONE, G.ONE)
+                elif prm == PCLU:
+                    pt.clustering = clamp(pt.clustering + x, -G.ONE, G.ONE)
+                elif prm == PLEN:
+                    pt.length = clamp(pt.length + x, -1280, 1280)
+                elif prm == PROT:
+                    pt.rotation = clamp(pt.rotation + x, -127, 127)
+        return d, c, r, lst, parts
+
+    def plain_pattern(self, sr, track_len, offs):
         n = self.loop_len(track_len)
         sr_pat = sr.pattern(n)
-        lens, outs = P.compute(self.p[MODE], n, self.p[DENS], self.p[CLU], self.p[ROT], self.parts, sr_pat)
-        g = P.gates(self.p[MODE], n, lens, outs, self.p[LISTEN])[:n]
+        d, c, r, lst, parts = self.moved(offs)
+        lens, outs = P.compute(self.p[MODE], n, d, c, r, parts, sr_pat)
+        g = P.gates(self.p[MODE], n, lens, outs, lst)[:n]
         return [g[i % n] for i in range(track_len)]
+
+    def loop_pattern(self, sr, track_len):
+        out = self.plain_pattern(sr, track_len, self.koff)
+        for s in range(track_len):
+            offs = [self.koff[k] if self.locks[k][s] == NOLOCK else self.locks[k][s] for k in range(KN)]
+            if offs != self.koff:
+                out[s] = self.plain_pattern(sr, track_len, offs)[s]
+        return out
 
 
 def new_sr(p):

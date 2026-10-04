@@ -1,11 +1,11 @@
 {
  "id": "leuclid",
- "version": "0.5",
+ "version": "0.6",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody, instead of its stored trigs. Stored trigs and their locks stay and apply where the pattern fires; the trig keys show the live pattern. Edit it on the SEQUENCER page: FUNC+TRIG (SOUND menu) > SEQUENCER, or TRIG pressed twice; the page keys pick the section, NO closes. Settings are not saved across power-off.",
+ "description": "A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody, instead of its stored trigs. Stored trigs and their locks stay and apply where the pattern fires; the trig keys show the live pattern. Edit it on the SEQUENCER page: hold a track key (Mod Menu) > EUCLID SEQUENCER, or TRIG pressed twice; the page keys pick the section, NO closes. Settings are saved with the project. DENS, CLU and PART (the part heard) also come as stock parameters on AMP's third page (EUCLID): offsets per kit (so per pattern), p-lockable per step (a lock changes that step's gate only). Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
@@ -16,9 +16,9 @@
   "pitch.c",
   "gen.c",
   "seqpage.c",
-  "item.s",
-  "sound.s",
-  "trigkey.c"
+  "trigkey.c",
+  "lepd.c",
+  "plock.c"
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
@@ -30,12 +30,10 @@
   "-DTEXTF_AT=0x400dde68",
   "-DTEXTBOX_AT=0x400de0b8",
   "-DFONT5_AT=0x402315c8",
-  "-DACTIVE_TRACK_AT=0x41367ce0"
+  "-DACTIVE_TRACK_AT=0x41367ce0",
+  "-DLE_CORE22",
+  "-DEMPTYSTR_AT=0x401ddbcd"
  ],
- "defsym": {
-  "STR_CTOR": "0x4018ac7c",
-  "DRAWDOTS": "0x4007c0e0"
- },
  "sites": [
   {
    "addr": "0x40094560",
@@ -60,12 +58,6 @@
    "stock": "4eb940034ace",
    "op": "jsr",
    "target": "le_led_trig"
-  },
-  {
-   "addr": "0x4007dec2",
-   "stock": "4cef7cfc0018",
-   "op": "jsr",
-   "target": "seqp_sound_hook"
   }
  ],
  "ports": {
@@ -80,12 +72,10 @@
     "-DTEXTF_AT=0x400de0dc",
     "-DTEXTBOX_AT=0x400de32c",
     "-DFONT5_AT=0x402319c8",
-    "-DACTIVE_TRACK_AT=0x41368ce0"
+    "-DACTIVE_TRACK_AT=0x41368ce0",
+    "-DLE_CORE22",
+    "-DEMPTYSTR_AT=0x401ddf9d"
    ],
-   "defsym": {
-    "STR_CTOR": "0x4018afc8",
-    "DRAWDOTS": "0x4007c100"
-   },
    "sites": [
     {
      "addr": "0x40094580",
@@ -110,12 +100,6 @@
      "stock": "4eb940034ace",
      "op": "jsr",
      "target": "le_led_trig"
-    },
-    {
-     "addr": "0x4007dee2",
-     "stock": "4cef7cfc0018",
-     "op": "jsr",
-     "target": "seqp_sound_hook"
     }
    ]
   }
@@ -150,6 +134,11 @@
    "event": "ev_draw",
    "fn": "seqp_draw",
    "order": 90
+  },
+  {
+   "event": "ev_hold",
+   "fn": "le_hold",
+   "order": 40
   }
  ],
  "requires": [
@@ -157,8 +146,92 @@
  ],
  "resources": {
   "names": [
-   "ui:SOUND SEQUENCER",
-   "ui:TRIG page:TRIG"
+   "ui:TRIG page:TRIG",
+   "projdata:LEUC",
+   "param:182",
+   "param:183",
+   "param:184",
+   "page:27"
   ]
- }
+ },
+ "contribute": [
+  {
+   "to": "core_menu",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_menu",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_a",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 41,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_b",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 42,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_c",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_pages",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_page",
+     0
+    ]
+   ]
+  }
+ ]
 }

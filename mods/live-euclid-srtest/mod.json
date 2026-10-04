@@ -1,6 +1,6 @@
 {
  "id": "leuclids",
- "version": "0.5",
+ "version": "0.6",
  "title": "Live Euclid (emulator test 2)",
  "category": "Tests",
  "author": "digi-euclid",
@@ -16,9 +16,9 @@
   "pitch.c",
   "gen.c",
   "seqpage.c",
-  "item.s",
-  "sound.s",
-  "trigkey.c"
+  "trigkey.c",
+  "lepd.c",
+  "plock.c"
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
@@ -31,12 +31,10 @@
   "-DTEXTBOX_AT=0x400de0b8",
   "-DFONT5_AT=0x402315c8",
   "-DACTIVE_TRACK_AT=0x41367ce0",
+  "-DLE_CORE22",
+  "-DEMPTYSTR_AT=0x401ddbcd",
   "-DLE_TEST=2"
  ],
- "defsym": {
-  "STR_CTOR": "0x4018ac7c",
-  "DRAWDOTS": "0x4007c0e0"
- },
  "sites": [
   {
    "addr": "0x40094560",
@@ -61,12 +59,6 @@
    "stock": "4eb940034ace",
    "op": "jsr",
    "target": "le_led_trig"
-  },
-  {
-   "addr": "0x4007dec2",
-   "stock": "4cef7cfc0018",
-   "op": "jsr",
-   "target": "seqp_sound_hook"
   }
  ],
  "ports": {
@@ -82,12 +74,10 @@
     "-DTEXTBOX_AT=0x400de32c",
     "-DFONT5_AT=0x402319c8",
     "-DACTIVE_TRACK_AT=0x41368ce0",
+    "-DLE_CORE22",
+    "-DEMPTYSTR_AT=0x401ddf9d",
     "-DLE_TEST=2"
    ],
-   "defsym": {
-    "STR_CTOR": "0x4018afc8",
-    "DRAWDOTS": "0x4007c100"
-   },
    "sites": [
     {
      "addr": "0x40094580",
@@ -112,12 +102,6 @@
      "stock": "4eb940034ace",
      "op": "jsr",
      "target": "le_led_trig"
-    },
-    {
-     "addr": "0x4007dee2",
-     "stock": "4cef7cfc0018",
-     "op": "jsr",
-     "target": "seqp_sound_hook"
     }
    ]
   }
@@ -152,6 +136,11 @@
    "event": "ev_draw",
    "fn": "seqp_draw",
    "order": 90
+  },
+  {
+   "event": "ev_hold",
+   "fn": "le_hold",
+   "order": 40
   }
  ],
  "requires": [
@@ -159,10 +148,94 @@
  ],
  "resources": {
   "names": [
-   "ui:SOUND SEQUENCER",
-   "ui:TRIG page:TRIG"
+   "ui:TRIG page:TRIG",
+   "projdata:LEUC",
+   "param:182",
+   "param:183",
+   "param:184",
+   "page:27"
   ]
  },
+ "contribute": [
+  {
+   "to": "core_menu",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_menu",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_a",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 41,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_b",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_params",
+   "order": 42,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_param_c",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_pages",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:le_page",
+     0
+    ]
+   ]
+  }
+ ],
  "conflicts": [
   "leuclid",
   "leuclidt",

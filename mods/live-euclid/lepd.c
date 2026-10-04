@@ -14,7 +14,7 @@
  *      field 0..LP_COUNT-1 = live_set's, then LP_COUNT + part*8 + LPP_*.
  *   Entries past the block's room are left out (le_pd_full counts them).
  * le_pd_tick (UI task, ev_tick) packs the engine into le_pd_data whenever
- * it differs, so a save (core serializes our RAM as it is) always holds
+ * a setting changed (live_gen), so a save (core serializes our RAM as it is) always holds
  * the current settings; le_pd_loaded applies a loaded block. */
 #include "live.h"
 #include "seqpage.h"
@@ -84,10 +84,16 @@ static int pack(unsigned char *b)
     return full;
 }
 
+static unsigned pd_gen = ~0u;           /* live_gen when le_pd_data was packed */
+
 void le_pd_tick(void)
 {
     unsigned char *d = (unsigned char *)le_pd_data;
-    int i, full = pack(pd_tmp);
+    int i, full;
+    if (live_gen == pd_gen)
+        return;                         /* nothing changed: an idle tick costs nothing */
+    pd_gen = live_gen;
+    full = pack(pd_tmp);
     le_pd_full = (unsigned)full;
     for (i = 0; i < LE_PD_SIZE; i++)
         if (d[i] != pd_tmp[i])

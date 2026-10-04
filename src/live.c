@@ -3,6 +3,7 @@
 #include "live.h"
 
 struct live_track live_tracks[LIVE_TRACKS];
+unsigned live_gen;
 
 #define LIVE_NONE 0xffffffffu       /* gate: no step seen yet */
 
@@ -30,6 +31,7 @@ static int clampi(int v, int lo, int hi)
 void live_init(void)
 {
     int t, i;
+    live_gen++;
     for (t = 0; t < LIVE_TRACKS; t++) {
         struct live_track *tr = &live_tracks[t];
         struct parts_cfg *c = &tr->cfg;
@@ -80,6 +82,16 @@ void live_init(void)
         tr->mask[0][0] = tr->mask[0][1] = tr->mask[1][0] = tr->mask[1][1] = 0;
         tr->parity = tr->seen = 0;
         tr->last = LIVE_NONE;
+        for (i = 0; i < LIVE_KN; i++) {
+            int j;
+            tr->koff[i] = 0;
+            for (j = 0; j < 64; j++)
+                tr->lock[i][j] = LIVE_NOLOCK;
+        }
+        tr->target[0] = LP_DENS;
+        tr->target[1] = LP_CLU;
+        tr->target[2] = LP_LISTEN;
+        tr->nlocked = 0;
         tr->dirty = 1;
     }
 }
@@ -119,6 +131,7 @@ int live_set(int t, int param, int v)
     default:         return 0;
     }
     tr->p[param] = v;
+    live_gen++;
     if (param == LP_SR_LEN || param == LP_SR_SEED) {
         gen_sr_init(&tr->sr_cur, tr->p[LP_SR_LEN], (unsigned)tr->p[LP_SR_SEED]);
         tr->sr_cur.prob = tr->p[LP_SR_PROB];
@@ -164,6 +177,7 @@ int live_set_part(int t, int part, int param, int v)
     default:        return 0;
     }
     live_tracks[t].dirty = 1;
+    live_gen++;
     return v;
 }
 
@@ -182,6 +196,7 @@ void live_force(int t, int part, int step, int state)
     else if (state == 0)
         p->force_off |= b;
     live_tracks[t].dirty = 1;
+    live_gen++;
 }
 
 static int loop_n(const struct live_track *tr, int track_len)
@@ -189,15 +204,193 @@ static int loop_n(const struct live_track *tr, int track_len)
     return tr->p[LP_LEN] && tr->p[LP_LEN] < track_len ? tr->p[LP_LEN] : track_len;
 }
 
-/* One loop's mask for a track of track_len steps: a pattern of LEN steps
- * (or the track's) repeated over the track. */
-static gen_mask loop_mask(const struct live_track *tr, const struct gen_sr *sr, int track_len)
+/* ---- offsets and locks ------------------------------------------------ */
+
+int live_target_unit(int field)
 {
-    int n = loop_n(tr, track_len), i;
-    gen_mask m = parts_pattern(&tr->cfg, gen_sr_pattern(sr, n), n), r = 0;
+    if (field == LP_DENS || field == LP_CLU)
+        return 2;                       /* 2/256 per step: -127..127 covers the range */
+    if (field == LP_ROT || field == LP_LISTEN)
+        return 1;
+    if (field >= LP_COUNT && field < LIVE_FIELD_PART(PARTS_N, 0)) {
+        switch ((field - LP_COUNT) % LPP_COUNT) {
+        case LPP_DENS: case LPP_CLU: return 2;
+        case LPP_LEN:  return 10;       /* 10/1280 per step */
+        case LPP_ROT:  return 1;
+        }
+    }
+    return 0;
+}
+
+int live_set_target(int t, int k, int field)
+{
+    struct live_track *tr = &live_tracks[t];
+    if ((unsigned)k >= LIVE_KN || !live_target_unit(field))
+        return 0;
+    if (tr->target[k] != field) {
+        tr->target[k] = (unsigned char)field;
+        tr->dirty = 1;
+    }
+    return field;
+}
+
+int live_set_offset(int t, int k, int v)
+{
+    struct live_track *tr = &live_tracks[t];
+    if ((unsigned)k >= LIVE_KN)
+        return 0;
+    v = clampi(v, -127, 127);
+    if (tr->koff[k] != v) {
+        tr->koff[k] = (short)v;
+        tr->dirty = 1;
+    }
+    return v;
+}
+
+static int locked_at(const struct live_track *tr, int step)
+{
+    int k;
+    for (k = 0; k < LIVE_KN; k++)
+        if (tr->lock[k][step] != LIVE_NOLOCK)
+            return 1;
+    return 0;
+}
+
+int live_set_lock(int t, int k, int step, int v)
+{
+    struct live_track *tr = &live_tracks[t];
+    int was;
+    if ((unsigned)k >= LIVE_KN || (unsigned)step >= 64)
+        return LIVE_NOLOCK;
+    if (v != LIVE_NOLOCK)
+        v = clampi(v, -127, 127);
+    if (tr->lock[k][step] == v)
+        return v;
+    was = locked_at(tr, step);
+    tr->lock[k][step] = (signed char)v;
+    tr->nlocked = (unsigned char)(tr->nlocked - was + locked_at(tr, step));
+    tr->dirty = 1;
+    return v;
+}
+
+/* Field by field (no memcpy in a mod). */
+static void cfg_copy(struct parts_cfg *d, const struct parts_cfg *s)
+{
+    int i;
+    d->mode = s->mode;
+    d->listen = s->listen;
+    d->density = s->density;
+    d->clustering = s->clustering;
+    d->rotation = s->rotation;
+    for (i = 0; i < PARTS_N; i++) {
+        struct parts_part *a = &d->p[i];
+        const struct parts_part *b = &s->p[i];
+        a->enabled = b->enabled;
+        a->logic = b->logic;
+        a->invert = b->invert;
+        a->sr = b->sr;
+        a->density = b->density;
+        a->length = b->length;
+        a->clustering = b->clustering;
+        a->rotation = b->rotation;
+        a->force_on = b->force_on;
+        a->force_off = b->force_off;
+    }
+}
+
+/* Move one field by off steps of its unit, clamped as live_set* clamps. */
+static void cfg_add(struct parts_cfg *c, int field, int off)
+{
+    struct parts_part *p;
+    int d = off * live_target_unit(field);
+    switch (field) {
+    case LP_DENS: c->density = (short)clampi(c->density + d, 0, GEN_ONE); return;
+    case LP_CLU:  c->clustering = (short)clampi(c->clustering + d, 0, GEN_ONE); return;
+    case LP_ROT:  c->rotation = (short)clampi(c->rotation + d, -127, 127); return;
+    case LP_LISTEN:                     /* not an offset: v > 0 = hear part v */
+        if (off > 0)
+            c->listen = (signed char)clampi(off - 1, 0, PARTS_N - 1);
+        return;
+    }
+    if (field < LP_COUNT || field >= LIVE_FIELD_PART(PARTS_N, 0))
+        return;
+    p = &c->p[(field - LP_COUNT) / LPP_COUNT];
+    switch ((field - LP_COUNT) % LPP_COUNT) {
+    case LPP_DENS: p->density = (short)clampi(p->density + d, -GEN_ONE, GEN_ONE); break;
+    case LPP_LEN:  p->length = (short)clampi(p->length + d, -PARTS_WONE, PARTS_WONE); break;
+    case LPP_CLU:  p->clustering = (short)clampi(p->clustering + d, -GEN_ONE, GEN_ONE); break;
+    case LPP_ROT:  p->rotation = (short)clampi(p->rotation + d, -127, 127); break;
+    }
+}
+
+/* One loop's mask for a track of track_len steps: a pattern of n steps
+ * (LEN or the track's) repeated over the track. */
+static gen_mask loop_mask(const struct parts_cfg *c, gen_mask srp, int n, int track_len)
+{
+    gen_mask m = parts_pattern(c, srp, n), r = 0;
+    int i;
     for (i = 0; i < track_len; i += n)
         r |= m << i;
     return track_len >= 64 ? r : r & (((gen_mask)1 << track_len) - 1);
+}
+
+/* The mask with the cfg moved by offsets off[]. */
+static gen_mask moved_mask(const struct live_track *tr, const short *off, gen_mask srp, int n, int len)
+{
+    static struct parts_cfg c;          /* UI task only */
+    int k;
+    cfg_copy(&c, &tr->cfg);
+    for (k = 0; k < LIVE_KN; k++)
+        if (off[k])
+            cfg_add(&c, tr->target[k], off[k]);
+    return loop_mask(&c, srp, n, len);
+}
+
+/* One loop's effective mask: the pattern moved by the kit's offsets, and on
+ * each step with a lock, that step's bit of the pattern moved by the step's
+ * values (its locks, the kit's offsets for the slots it does not lock).
+ * One pattern per distinct set of values (a step whose values equal the
+ * kit's takes the base bit). */
+#define LIVE_VARIANTS 16
+static gen_mask effective_mask(const struct live_track *tr, const struct gen_sr *sr, int len)
+{
+    static short vv[LIVE_VARIANTS][LIVE_KN];
+    static gen_mask vm[LIVE_VARIANTS];
+    int n = loop_n(tr, len), nv = 0, s, k, i;
+    gen_mask srp = gen_sr_pattern(sr, n), m, b;
+    short off[LIVE_KN];
+    m = moved_mask(tr, tr->koff, srp, n, len);
+    if (!tr->nlocked)
+        return m;
+    for (s = 0; s < len; s++) {
+        int same = 1;
+        for (k = 0; k < LIVE_KN; k++) {
+            int l = tr->lock[k][s];
+            off[k] = (short)(l == LIVE_NOLOCK ? tr->koff[k] : l);
+            same &= off[k] == tr->koff[k];
+        }
+        if (same)
+            continue;
+        for (i = 0; i < nv; i++) {
+            for (k = 0; k < LIVE_KN && vv[i][k] == off[k]; k++)
+                ;
+            if (k == LIVE_KN)
+                break;
+        }
+        if (i == nv) {
+            b = moved_mask(tr, off, srp, n, len);
+            if (nv < LIVE_VARIANTS) {   /* more distinct values than that: no cache */
+                for (k = 0; k < LIVE_KN; k++)
+                    vv[nv][k] = off[k];
+                vm[nv++] = b;
+            }
+        } else {
+            b = vm[i];
+        }
+        b = (gen_mask)1 << s & b;
+        m = (m & ~((gen_mask)1 << s)) | b;
+    }
+    return m;
 }
 
 /* One loop from the given register and contour: its mask in buffer buf, its
@@ -208,7 +401,7 @@ static void build(struct live_track *tr, int buf, const struct gen_sr *sr, const
 {
     struct gen_sr s;
     struct pitch_contour c;
-    gen_mask m = loop_mask(tr, sr, len);
+    gen_mask m = effective_mask(tr, sr, len);
     int i;
     sr_copy(&s, sr);
     pc_copy(&c, pc);

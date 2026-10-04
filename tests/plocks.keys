@@ -1,0 +1,57 @@
+# leuclid 0.6 p-locks on 1.44 (live-euclid-test: track 1 = E(5,16), LEN 16, on a
+# 64-step track; DENS 80). Read with tools/dnfires.py and tools/plockprobe.py.
+# 1. Play: the base pattern. 2. AMP x3 = Euclid (3/3); A (DENS) turned up to
+# +4 (the knob's dead zone eats the first turns): the kit offset moves the
+# whole track (DENS 88). 3. RECORD (grid), hold trig 6, turn A: a p-lock on
+# step 6 (DENS offset ~16 = 112): only step 6 of the 64 follows the locked
+# pattern (which has a hit there); every other step stays on DENS 88.
+wait 1000
+snap start
+tap PLAY
+wait 2600
+snap play-base
+tap AMP
+tap AMP
+tap AMP
+wait 300
+snap amp3
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+wait 300
+snap kit-dens
+wait 2600
+snap play-kit
+tap RECORD
+wait 300
+snap rec
+press 6
+wait 300
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+turn A +1 60
+wait 300
+snap hold6-lock
+release 6
+wait 300
+snap locked
+wait 5200
+snap play-locked
+tap STOP
+wait 500
+snap stopped

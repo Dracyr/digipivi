@@ -59,6 +59,24 @@ enum live_part_param {
     LPP_COUNT
 };
 
+/* Offsets ("kit slots", docs/findings/plocks.md): LIVE_KN per track, each
+ * an offset added to one engine field (its target), in whole steps of that
+ * target's unit (live_target_unit), except LP_LISTEN, where a value v > 0
+ * means "hear part v" (1-4) and 0 or less means the page's part, so 0 is
+ * still "no change". The Sound's parameter slot value applies
+ * to the whole track, a p-lock on a step replaces it for that step's gate
+ * only ("this step's gate": the step fires iff the pattern built with the
+ * step's values has a hit there). 0 everywhere = no change. */
+#define LIVE_KN 3
+#define LIVE_NOLOCK (-128)
+/* A target is a field in lepd.c's numbering: a live_param, or LP_COUNT +
+ * part * LPP_COUNT + a live_part_param. Only the part model's fields can be
+ * targets (they shape the mask): LP_DENS, LP_CLU, LP_ROT, LP_LISTEN, and
+ * each part's LPP_DENS, LPP_LEN, LPP_CLU, LPP_ROT. Defaults (PV): DENS,
+ * CLU, LISTEN. Part densities scale with the main density and part
+ * clusterings add to the main one, so a DENS or CLU offset moves every part. */
+#define LIVE_FIELD_PART(part, param) (LP_COUNT + (part) * LPP_COUNT + (param))
+
 struct live_track {
     int p[LP_COUNT];
     struct parts_cfg cfg;       /* the part model; its main values mirror p[] */
@@ -73,15 +91,29 @@ struct live_track {
     volatile unsigned last;     /* gate: the last step it saw (a wrap = a smaller step) */
     unsigned seen;              /* tick: the parity it last acted on */
     int dirty;                  /* tick: parameters changed, rebuild both buffers */
+    short koff[LIVE_KN];        /* the kit's offsets (whole steps) */
+    signed char lock[LIVE_KN][64];  /* per-step locks (whole steps), LIVE_NOLOCK = none */
+    unsigned char target[LIVE_KN];  /* which field each offset moves */
+    unsigned char nlocked;      /* steps with any lock (a shortcut for build) */
 };
 
 extern struct live_track live_tracks[LIVE_TRACKS];
+/* Bumped by every live_init, live_set*, live_force (not by offsets/locks):
+ * lets the glue skip work while nothing changed. */
+extern unsigned live_gen;
 
 void live_init(void);
 int live_get(int t, int param);
 int live_set(int t, int param, int value);                 /* clamps; returns the value kept */
 int live_get_part(int t, int part, int param);
 int live_set_part(int t, int part, int param, int value);  /* clamps; returns the value kept */
+/* Offsets (see LIVE_KN). Each returns the value kept and marks the track
+ * dirty only when something changed, so the glue may call them every tick.
+ * live_set_target: 0 when the field cannot be a target (nothing changes). */
+int live_set_target(int t, int k, int field);
+int live_target_unit(int field);                     /* engine units per offset step, 0 = not a target */
+int live_set_offset(int t, int k, int v);            /* -127..127 */
+int live_set_lock(int t, int k, int step, int v);    /* -127..127 or LIVE_NOLOCK */
 /* A forced step within a part: 1 on, 0 off, -1 none. */
 void live_force(int t, int part, int step, int state);
 /* The register ticks once per track step, as in pv.wtf, so a loop advances

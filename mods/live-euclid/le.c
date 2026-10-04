@@ -8,7 +8,8 @@
  *   The sequencer page (seqpage.c) edits the engine; it opens from the SOUND
  *   menu's SEQUENCER row (sound.s + item.s; core 2.0a builds) or the Mod Menu
  *   (lepd.c; core 2.2 builds, LE_CORE22), or TRIG pressed twice (trigkey.c).
- *   Core 2.2 builds also save the settings with the project (lepd.c).
+ *   Core 2.2 builds also save the settings with the project (lepd.c) and
+ *   take DENS/CLU/ROT offsets from the kit and its p-locks (plock.c).
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
  *            the generated pattern of the loop playing, stored note trigs it
@@ -17,6 +18,9 @@
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
 #include "live.h"
+#ifdef LE_CORE22
+#include "plock.h"
+#endif
 
 typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
@@ -109,6 +113,9 @@ void le_tick(void *ctrl)
             return;                     /* not a pattern yet: try again next tick */
         le_lens[t] = len;
     }
+#ifdef LE_CORE22
+    le_plock_tick();                    /* the kit's offsets and the pattern's locks */
+#endif
     changed = live_tick(le_lens);
     if (!le_seen_pattern) {             /* the first build: no firmware calls yet */
         le_seen_pattern = 1;

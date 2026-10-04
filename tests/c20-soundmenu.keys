@@ -1,0 +1,35 @@
+# leuclid 0.5.1 (core 2.0a fallback, live-euclid-c20): the SOUND menu row opens the page.
+wait 1000
+snap start
+press FUNC
+tap TRIG
+release FUNC
+wait 300
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+wait 200
+snap sound-menu
+tap YES
+wait 300
+snap page
+tap SYN1
+wait 200
+snap page-global
+tap NO
+tap NO
+wait 300
+snap closed

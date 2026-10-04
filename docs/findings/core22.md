@@ -1,6 +1,10 @@
 # Live Euclid on core-dn1 2.2 (elekloader e4d8ba8)
 
-Status: investigation done; (a)-(c) prototyped and run on 1.44; (d) designed. Tags: [V] verified twice, [D] read once, [O] open.
+Status: investigation done; (a)-(c) prototyped and run on 1.44; (d) built
+and verified: [plocks.md](plocks.md). **Core 2.2 is now the main target**
+(PV, 2026-10-04: no waiting for an elekloader release): `mods/live-euclid`
+is leuclid 0.6 (LE_CORE22), `mods/live-euclid-c20` (leuclid 0.5.1, generated)
+the core 2.0a fallback. Tags: [V] verified twice, [D] read once, [O] open.
 
 Sources read: ref/elekloader docs/ADAPTING.md ("The hook bus", "Parameter
 slots", "Mod pages", "Project data", "The Mod Menu"), mods/core-dn1/README.md,
@@ -22,13 +26,16 @@ in the repo) [D].
   (`pattern_t + 0x1e80 + t*10319 + s*160 + slot*2`, s16, -1 = none,
   dn1-144-sequencer.md 1.4 [D]).
 - Values are 8.8 fixed point in an s16: whole values -128..127 (density 0..256
-  would need a /2 scale: 0..128 = 0..256/256).
+  would need a /2 scale: 0..128 = 0..256/256). The formatter gets the 8.8
+  value: `f(value, buf)`, as the stock ones (0x40013c9e: `sprintf(buf,
+  "%d", value >> 8)`) [D].
 - No LFO: the LFO/controller destination lists are built from slots 0-78 by
   descriptor flags (dn1-144-sequencer.md 4.3); core's records have flags 0 and
   the engine on the second CPU would modulate a value nothing reads.
 - Cost: we need the Sound's parameter array offset to read the base value
-  ourselves (the Sound object is `KitActive + 0x60 + 0x328*t`; the s16
-  parameter array inside sound_struct is not located yet [O]).
+  ourselves: **sound_struct + 0x14 + 2*slot** (s16 8.8, slots 0-78; the
+  Sound object is `KitActive + 0x60 + 0x328*t`, its data at +0x10) [V],
+  plocks.md.
 
 ### Mod pages (2.1) [D]
 - **Four pages, 27-30, for all mods together** (`page:<idx>`).
@@ -90,9 +97,12 @@ check below.
 
 ## Build switch
 
-`CORE=2.2 TARGET=dn1 scripts/build-mod.sh <mod>` uses out/core-2.2-os1.44.elemod
-and writes out/dn144c22-<mod>.syx (2.0a stays the default and keeps
-out/dn144-<mod>.syx). out/core-2.2*.elemod built from ref/elekloader e4d8ba8
+Now (leuclid 0.6): `TARGET=dn1 scripts/build-mod.sh <mod>` builds on core
+2.2 (out/core-2.2-os1.44.elemod) and writes out/dn144-<mod>.syx;
+`CORE=2.0a` (the default for a mod named `*-c20`) uses core 2.0a and writes
+out/dn144c20-<mod>.syx. (Before: 2.0a was the default and 2.2 builds were
+out/dn144c22-<mod>.syx; the c22/c22test variants are gone: the main mod and
+the test variants are 2.2.) out/core-2.2*.elemod built from ref/elekloader e4d8ba8
 (sha256 5f3ac58c... 1.44, 29e41968... 1.43); lint OK (RAM 3324 bytes).
 
 ## 3. Recommended design (draft)
@@ -149,6 +159,10 @@ not built):
   documented one; two more [O]); the Sound's s16 parameter array offset to
   read the slot value (the Sound is `KitActive + 0x60 + 0x328*t` [V]; the
   array [O]); the three `param:` resources, which other mods may want too.
+  **All resolved, and built as leuclid 0.6: [plocks.md](plocks.md)** (slots
+  26, 65, 0; array at sound_struct + 0x14; defaults changed by PV to DENS,
+  CLU, PART; the glue reads only gated tracks, with an inline compare, not
+  every column every tick).
 
 ## 4. Prototype results
 
@@ -208,9 +222,11 @@ project on stock or on a 2.0a build (docs: the gap is ignored and kept).
 A load while playing re-inits the engine from the UI task while the gate
 runs (masks rebuilt on the next tick) [O].
 
-### (d) not built
-See section 3: it needs two more free sound slots and the Sound's
-parameter array (both [O]) before any code.
+### (d) built: leuclid 0.6
+See [plocks.md](plocks.md): slots 26, 65 and 0 (the only Sound slots no
+synth parameter uses and every factory kit holds at 0), the parameter
+array at sound_struct + 0x14, the lock layout verified, defaults DENS /
+CLU / PART (PV), per-step semantics.
 
 ## 5. Summary for PV
 

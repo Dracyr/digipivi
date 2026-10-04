@@ -3,8 +3,10 @@
  * knows nothing about how it is opened: adapters (sound.s, trigkey.c)
  * only call seqpage_open(). While open:
  *   ev_draw clears the composed frame and draws the whole page;
- *   ev_key takes every key but PLAY/STOP/RECORD: TRIG..LFO pick the section,
- *     NO closes (and its release is taken too);
+ *   ev_key takes every key but PLAY/STOP/RECORD and T1-T4: TRIG..LFO pick
+ *     the section, NO closes (and its release is taken too); a track key
+ *     goes to the firmware, which selects the track: the page follows it
+ *     (seqp_tick redraws on a change of the active track);
  *   ev_enc takes every encoder: value[section][enc-1] += delta.
  * The stock view underneath (the SOUND menu) stays where it was.
  * Nothing is drawn and no redraw is forced before the first key event.
@@ -26,6 +28,8 @@
 #define KEY_NO_   14
 #define KEY_TRIG_ 20
 #define KEY_LFO_  25
+#define KEY_T1_   42
+#define KEY_T4_   45
 
 typedef void (*fillrect_t)(void *bmp, int x0, int y0, int x1, int y1, int colour);
 typedef void (*textf_t)(void *bmp, const void *font, int x, int y, int maxlen, const char *fmt, ...);
@@ -128,6 +132,10 @@ int seqp_key(void *brain, void *ev)
     seqp_n_key++;
     if (id == KEY_PLAY_ || id == KEY_STOP_ || id == KEY_REC_)
         return 0;
+    if (id >= KEY_T1_ && id <= KEY_T4_) {
+        dirty = 1;
+        return 0;                       /* stock selects the track */
+    }
     if (press) {
         if (id == KEY_NO_) {
             seqpage_close();
@@ -201,6 +209,11 @@ int seqp_enc(void *brain, void *ev)
 
 void seqp_tick(void *ctrl)
 {
+    static int shown = -1;              /* the track the page last showed */
+    if (open_ && track() != shown) {
+        shown = track();
+        dirty = 1;
+    }
     if (dirty && keys_seen) {
         *((unsigned char *)ctrl + 0x20) = 1;
         dirty = 0;
