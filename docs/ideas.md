@@ -161,3 +161,11 @@ At leuclid 0.2 + seqp 0.3: engine .run 12.2 KB + .bss 2.0 KB, page 2.6 KB +
 - State: `int p[]` -> 16-bit fields; synth tracks only (4, not 8); one
   register copy plus a tick count instead of two copies.
 - Drop what nothing calls (gen_dn2 is reference-only).
+
+## Pitch page scope (PV, 2026-10-04)
+
+First page only: PTCH, MODE, SCAL, ROOT, BASE, RNGE, DLTA, RHO. The fancier
+quantizer parts (modal shift, fifths, interval bits, window, anchor) are
+deferred: the engine keeps them at pv.wtf's defaults (0, 0, 6 bits, wrap,
+none). If they never get a page, drop them in the RAM diet (and a coarser
+delta/rho grid shrinks the 5.2 KB interval table).
