@@ -1,0 +1,51 @@
+{
+ "id": "dt1tog",
+ "version": "0.2",
+ "title": "Trig 1 toggle, Digitone (Phase 1 probe)",
+ "category": "Tests",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "Throwaway Phase 1 probe: FUNC+RIGHT toggles trig 1 on the active track through the firmware's own setTrig, and draws its state as pixel bits in the bottom rows. Not for release.",
+ "device": "digitone-mk1",
+ "os": "1.43",
+ "sources": [
+  "dt1tog.c"
+ ],
+ "cflags": [
+  "-DPROJECT_PP_AT=0x419efde0",
+  "-DFILLRECT_AT=0x400dd292"
+ ],
+ "ports": {
+  "1.44": {
+   "cflags": [
+    "-DPROJECT_PP_AT=0x419f0de0",
+    "-DFILLRECT_AT=0x400dd506"
+   ]
+  }
+ },
+ "subscribe": [
+  {
+   "event": "ev_key",
+   "fn": "dt1tog_key",
+   "order": 50
+  },
+  {
+   "event": "ev_draw",
+   "fn": "dt1tog_draw",
+   "order": 60
+  },
+  {
+   "event": "ev_tick",
+   "fn": "dt1tog_tick",
+   "order": 60
+  }
+ ],
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "names": [
+   "ui:FUNC+RIGHT"
+  ]
+ }
+}
