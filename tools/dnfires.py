@@ -15,7 +15,9 @@ from emu.session import run_script
 from unicorn import UC_HOOK_CODE
 from unicorn.m68k_const import UC_M68K_REG_D3, UC_M68K_REG_D4
 
-PASSED_143 = 0x40094574
+# DNOS=1.44: the step-fire code is 0x20 higher and RAM globals 0x1000 higher (dn1_144.h)
+_D144 = os.environ.get('DNOS') == '1.44'
+PASSED_143 = 0x40094574 + (0x20 if _D144 else 0)
 
 if __name__ == '__main__':
     folder, script = sys.argv[1:3]

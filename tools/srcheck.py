@@ -25,9 +25,11 @@ from emu.session import run_script
 from unicorn import UC_HOOK_CODE
 from unicorn.m68k_const import UC_M68K_REG_D3, UC_M68K_REG_D4, UC_M68K_REG_A2
 
-PASSED_143 = 0x40094574
-EVENT_143 = 0x400947ea          # the event is built: notes at a2 + 0x18
-PATDATA_PP_143 = 0x4138e214
+# DNOS=1.44: the step-fire code is 0x20 higher and RAM globals 0x1000 higher (dn1_144.h)
+_D144 = os.environ.get('DNOS') == '1.44'
+PASSED_143 = 0x40094574 + (0x20 if _D144 else 0)
+EVENT_143 = 0x400947ea + (0x20 if _D144 else 0)          # the event is built: notes at a2 + 0x18
+PATDATA_PP_143 = 0x4138e214 + (0x1000 if _D144 else 0)
 
 
 def expected(track_len, loops, pitch=False):

@@ -25,7 +25,7 @@ PAGE_LEDS = [45, 44, 43, 42]            # devices/digitone.toml page_leds, page 
 class Leds:
     def __init__(self, s):
         self.buf = s.ev['uart_out']
-        self.st = panelleds.seed(lambda a, n: bytes(s.m.uc.mem_read(a, n)), '1.43', 'Digitone')
+        self.st = panelleds.seed(lambda a, n: bytes(s.m.uc.mem_read(a, n)), os.environ.get('DNOS', '1.43'), 'Digitone')
         if self.st is None:
             sys.exit('no LED seed for this firmware')
         del self.buf[:]                 # the seed is the state the stream continues from
