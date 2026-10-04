@@ -3,10 +3,10 @@
 
     python3 tools/test_live.py
 
-Per scenario: parameters set, live_tick at every step (the UI task runs far
-more often than steps), the gate's two reads per step, loop wraps, and
-parameter changes in the middle of a loop. Also cross-compiles live.c + gen.c
-for the ColdFire and prints the size.
+Per scenario: track and part parameters and forced steps set at random,
+live_tick at every step (the UI task runs far more often than steps), the
+gate's two reads per step, loop wraps, and knob turns in the middle of a loop.
+Also cross-compiles live.c + parts.c + gen.c for the ColdFire.
 """
 import ctypes
 import os
@@ -18,24 +18,31 @@ import tempfile
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
-import gen_ref as G  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
+FILES = ('live.c', 'parts.c', 'gen.c')
 
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'live.so')
-    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'live.c'), os.path.join(SRC, 'gen.c')])
+    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out] +
+                          [os.path.join(SRC, f) for f in FILES])
     g = ctypes.CDLL(out)
     g.live_init.argtypes = []
     g.live_set.argtypes = [ctypes.c_int] * 3
     g.live_set.restype = ctypes.c_int
+    g.live_set_part.argtypes = [ctypes.c_int] * 4
+    g.live_set_part.restype = ctypes.c_int
+    g.live_force.argtypes = [ctypes.c_int] * 4
     g.live_tick.argtypes = [ctypes.POINTER(ctypes.c_int)]
     g.live_tick.restype = ctypes.c_uint
     g.live_gate.argtypes = [ctypes.c_int] * 3
     g.live_gate.restype = ctypes.c_int
     return g
+
+
+PART_FIELDS = {L.EN: 'enabled', L.PDENS: 'density', L.PLEN: 'length', L.PCLU: 'clustering',
+               L.PROT: 'rotation', L.LOGIC: 'logic', L.INV: 'invert', L.SRC: 'sr'}
 
 
 def scenario(g, rnd, fails):
@@ -44,49 +51,68 @@ def scenario(g, rnd, fails):
     lens = (ctypes.c_int * 8)(*([16] * 8))
     lens[t] = track_len
     g.live_init()
-    g.live_tick(lens)                       # the engine learns the track lengths first
-    p = L.defaults(t)
+    g.live_tick(lens)
+    tr = L.Track(t)
 
     def setp(i, v):
-        p[i] = g.live_set(t, i, v)          # the engine's clamp is the truth
+        tr.p[i] = g.live_set(t, i, v)
+
+    def setpart(k, i, v):
+        kept = g.live_set_part(t, k, i, v)
+        setattr(tr.parts[k], PART_FIELDS[i], bool(kept) if i in (L.EN, L.INV, L.SRC) else kept)
+
+    def force(k, s, state):
+        g.live_force(t, k, s, state)
+        b = 1 << s
+        tr.parts[k].force_on &= ~b
+        tr.parts[k].force_off &= ~b
+        if state == 1:
+            tr.parts[k].force_on |= b
+        elif state == 0:
+            tr.parts[k].force_off |= b
+
+    def random_knob():
+        if rnd.random() < 0.4:
+            i = rnd.choice([L.MODE, L.LISTEN, L.DENS, L.CLU, L.ROT])
+            setp(i, {L.MODE: rnd.randint(0, 1), L.LISTEN: rnd.randint(0, 3), L.DENS: rnd.randint(0, 256),
+                     L.CLU: rnd.randint(0, 256), L.ROT: rnd.randint(-40, 40)}[i])
+        else:
+            i = rnd.choice(list(PART_FIELDS))
+            setpart(rnd.randint(0, 3), i, {L.EN: rnd.randint(0, 1), L.PDENS: rnd.randint(-256, 256),
+                                           L.PLEN: rnd.randint(-1280, 1280), L.PCLU: rnd.randint(-256, 256),
+                                           L.PROT: rnd.randint(-40, 40), L.LOGIC: rnd.randint(0, 6),
+                                           L.INV: rnd.randint(0, 1), L.SRC: rnd.randint(0, 1)}[i])
 
     setp(L.ON, 1)
-    if rnd.random() < 0.4:
+    if rnd.random() < 0.3:
         setp(L.LEN, rnd.randint(1, 64))
-    n = L.loop_len(p, track_len)
-    setp(L.K1, rnd.randint(0, n)); setp(L.K2, rnd.randint(0, n))
-    setp(L.R1, rnd.randint(-n, n)); setp(L.R2, rnd.randint(-n, n)); setp(L.TRO, rnd.randint(-n, n))
-    setp(L.OP, rnd.randint(0, 5))
-    setp(L.CLU1, rnd.choice([0, 64, 128, 192, 256, rnd.randint(0, 256)]))
-    setp(L.CLU2, rnd.choice([128, rnd.randint(0, 256)]))
+    for _ in range(rnd.randint(2, 14)):
+        random_knob()
+    for _ in range(rnd.randint(0, 4)):
+        force(rnd.randint(0, 3), rnd.randint(0, 63), rnd.choice([1, 0, -1]))
     if rnd.random() < 0.5:
-        setp(L.SRC2, 1)
         setp(L.SR_LEN, rnd.randint(1, 32))
         setp(L.SR_SEED, rnd.randint(1, 2 ** 31 - 1))
         setp(L.SR_PROB, rnd.choice([0, 64, 128, 200, 256]))
     g.live_tick(lens)
 
-    sr = L.new_sr(p)                         # the register as of the current loop's start
-    change_at = (rnd.randint(1, 3), rnd.randint(0, track_len - 1)) if rnd.random() < 0.5 else None
+    sr = L.new_sr(tr.p)
+    change_at = (rnd.randint(1, 3), rnd.randint(0, track_len - 1)) if rnd.random() < 0.6 else None
     for loop in range(5):
-        want = L.loop_pattern(p, sr, track_len)
+        want = tr.loop_pattern(sr, track_len)
         for step in range(track_len):
             if change_at == (loop, step):     # a knob turn between steps
-                which = rnd.choice([L.K1, L.R1, L.OP, L.CLU1, L.TRO])
-                n = L.loop_len(p, track_len)
-                setp(which, {L.K1: rnd.randint(0, n), L.R1: rnd.randint(-n, n), L.OP: rnd.randint(0, 5),
-                             L.CLU1: rnd.randint(0, 256), L.TRO: rnd.randint(-n, n)}[which])
+                random_knob()
                 g.live_tick(lens)
-                want = want[:step] + L.loop_pattern(p, sr, track_len)[step:]
+                want = want[:step] + tr.loop_pattern(sr, track_len)[step:]
             a = g.live_gate(t, step, 1)
             b = g.live_gate(t, step, 0)
             if a != want[step] or b != a:
                 fails.append('track %d len %d p %s loop %d step %d: C %d/%d, want %d'
-                             % (t, track_len, p, loop, step, a, b, want[step]))
+                             % (t, track_len, tr.p, loop, step, a, b, want[step]))
                 return
             g.live_tick(lens)
-        sr = L.advanced(sr, L.loop_len(p, track_len))
-    # an ungated track leaves the stored trigs alone
+        sr = L.advanced(sr, tr.loop_len(track_len))
     other = (t + 1) % 8
     if g.live_gate(other, 0, 1) != -1:
         fails.append('ungated track %d did not return -1' % other)
@@ -96,15 +122,26 @@ def cross_size():
     cc = os.environ.get('ELEKLOADER_CROSS', 'm68k-linux-gnu-') + 'gcc'
     d = tempfile.mkdtemp()
     try:
-        for f in ('live', 'gen'):
+        total = []
+        und = set()
+        defined = set()
+        for f in FILES:
+            o = os.path.join(d, f + '.o')
             subprocess.check_call([cc, '-mcpu=54455', '-O2', '-ffreestanding', '-fno-builtin', '-nostdlib',
                                    '-fno-pic', '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Werror',
-                                   '-c', '-o', os.path.join(d, f + '.o'), os.path.join(SRC, f + '.c')])
-        out = subprocess.check_output([cc.replace('gcc', 'size'), os.path.join(d, 'live.o')]).decode()
-        und = subprocess.check_output([cc.replace('gcc', 'nm'), '-u', os.path.join(d, 'live.o')]).decode().split()
-        text, data, bss = out.splitlines()[1].split()[:3]
-        return 'ColdFire live.o: text %s, data %s, bss %s bytes; undefined: %s' % (
-            text, data, bss, ', '.join(u for u in und if u != 'U'))
+                                   '-c', '-o', o, os.path.join(SRC, f)])
+            sz = subprocess.check_output([cc.replace('gcc', 'size'), o]).decode().splitlines()[1].split()
+            total.append((f, int(sz[0]), int(sz[2])))
+            nm = subprocess.check_output([cc.replace('gcc', 'nm'), o]).decode().split('\n')
+            for line in nm:
+                parts = line.split()
+                if len(parts) == 2 and parts[0] == 'U':
+                    und.add(parts[1])
+                elif len(parts) == 3:
+                    defined.add(parts[2])
+        return 'ColdFire: %s; text %d, bss %d bytes; unresolved: %s' % (
+            ', '.join('%s %d' % (f, t) for f, t, _ in total), sum(t for _, t, _ in total),
+            sum(b for _, _, b in total), ', '.join(sorted(und - defined)) or 'none')
     except (OSError, subprocess.CalledProcessError) as e:
         return 'ColdFire build failed: %s' % e
 

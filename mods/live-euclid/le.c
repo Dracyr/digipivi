@@ -6,8 +6,8 @@
  *            live_tick; a track whose masks changed while stopped is re-armed,
  *            so the step the sequencer prepares at STOP uses the new pattern.
  *   ev_key:  temporary controls until the sequencer page exists:
- *            FUNC+RIGHT / FUNC+LEFT = pulses +1 / -1 on the active track
- *            (and switch it on).
+ *            FUNC+RIGHT / FUNC+LEFT = main density +1/16 / -1/16 on the
+ *            active track (one pulse on a 16-step pattern), and switch it on.
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  * Addresses: src/dn1_144.h (code below 0x40050000 is the same in 1.43); RAM
  * globals and the step-fire code differ per OS and come from mod.json. */
@@ -35,10 +35,10 @@ static void le_init(void)
     for (t = 0; t < LIVE_TRACKS; t++)
         le_lens[t] = 16;
 #ifdef LE_TEST
-    /* the emulator test: track 1 plays E(5,16), as the prototype did */
+    /* the emulator test: track 1 plays E(5,16), as the prototype did:
+     * boolean mode, part 1 heard, density 80/256 = 5 of 16, clustering Euclid */
     live_set(0, LP_LEN, 16);
-    live_set(0, LP_K1, 5);
-    live_set(0, LP_K2, 0);
+    live_set(0, LP_DENS, 80);
     live_set(0, LP_ON, 1);
 #endif
     le_ready = 1;
@@ -98,7 +98,7 @@ int le_key(void *brain, void *ev)
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
     if (t < 0 || t >= 4)
         return 1;
-    live_set(t, LP_K1, live_get(t, LP_K1) + (id == KEY_RIGHT ? 1 : -1));
+    live_set(t, LP_DENS, live_get(t, LP_DENS) + (id == KEY_RIGHT ? 16 : -16));
     live_set(t, LP_ON, 1);
     return 1;
 }

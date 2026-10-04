@@ -1,6 +1,6 @@
 {
  "id": "leuclidt",
- "version": "0.1",
+ "version": "0.2",
  "title": "Live Euclid (emulator test)",
  "category": "Tests",
  "author": "digi-euclid",
@@ -12,6 +12,7 @@
   "le.c",
   "le.s",
   "live.c",
+  "parts.c",
   "gen.c"
  ],
  "cflags": [

@@ -1,17 +1,18 @@
 {
  "id": "leuclid",
- "version": "0.1",
+ "version": "0.2",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Live Euclidean generator for the Digitone: each synth track can play a generated pattern (two generators, DN2-style operators, PV's clustering morph, a shift register) in place of its stored trigs; stored trigs and their locks stay and apply where the pattern fires. Development build: temporary FUNC+LEFT/RIGHT control.",
+ "description": "Live Euclidean generator for the Digitone: each synth track is a full pv.wtf-style sequencer (main density/clustering/rotation, four parts in locked or boolean mode, a shift register) and can play its generated pattern in place of its stored trigs; stored trigs and their locks stay and apply where the pattern fires. Development build: temporary FUNC+LEFT/RIGHT control.",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
   "le.c",
   "le.s",
   "live.c",
+  "parts.c",
   "gen.c"
  ],
  "cflags": [
