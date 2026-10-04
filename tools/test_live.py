@@ -20,7 +20,7 @@ sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
-FILES = ('live.c', 'parts.c', 'gen.c')
+FILES = ('live.c', 'parts.c', 'pitch.c', 'gen.c')
 
 
 def load():
@@ -38,6 +38,8 @@ def load():
     g.live_tick.restype = ctypes.c_uint
     g.live_gate.argtypes = [ctypes.c_int] * 3
     g.live_gate.restype = ctypes.c_int
+    g.live_note.argtypes = [ctypes.c_int] * 2
+    g.live_note.restype = ctypes.c_int
     return g
 
 
@@ -71,7 +73,19 @@ def scenario(g, rnd, fails):
         elif state == 0:
             tr.parts[k].force_off |= b
 
+    def random_pitch():
+        i = rnd.choice([L.P_MODE, L.P_SCALE, L.P_ROOT, L.P_BASE, L.P_MODAL, L.P_FIFTHS, L.P_RANGE, L.P_IBITS,
+                        L.P_DELTA, L.P_RHO, L.P_WINDOW, L.P_ANCHOR])
+        setp(i, {L.P_MODE: rnd.randint(0, 1), L.P_SCALE: rnd.randint(0, 7), L.P_ROOT: rnd.randint(0, 11),
+                 L.P_BASE: rnd.choice([24, 36, 48, 60, 72]), L.P_MODAL: rnd.randint(0, 6),
+                 L.P_FIFTHS: rnd.randint(-6, 6), L.P_RANGE: rnd.choice([12, 24, 36, 48, rnd.randint(1, 60)]),
+                 L.P_IBITS: rnd.randint(1, 6), L.P_DELTA: rnd.randint(0, 16), L.P_RHO: rnd.randint(0, 16),
+                 L.P_WINDOW: rnd.randint(0, 2), L.P_ANCHOR: rnd.choice([0, 0, 1, 2, 3, 5])}[i])
+
     def random_knob():
+        if rnd.random() < 0.25 and tr.p[L.PITCH]:
+            random_pitch()
+            return
         if rnd.random() < 0.4:
             i = rnd.choice([L.MODE, L.LISTEN, L.DENS, L.CLU, L.ROT])
             setp(i, {L.MODE: rnd.randint(0, 1), L.LISTEN: rnd.randint(0, 3), L.DENS: rnd.randint(0, 256),
@@ -90,29 +104,43 @@ def scenario(g, rnd, fails):
         random_knob()
     for _ in range(rnd.randint(0, 4)):
         force(rnd.randint(0, 3), rnd.randint(0, 63), rnd.choice([1, 0, -1]))
+    if rnd.random() < 0.6:
+        setp(L.PITCH, 1)
+        for _ in range(rnd.randint(0, 6)):
+            random_pitch()
     if rnd.random() < 0.5:
         setp(L.SR_LEN, rnd.randint(1, 32))
         setp(L.SR_SEED, rnd.randint(1, 2 ** 31 - 1))
         setp(L.SR_PROB, rnd.choice([0, 64, 128, 200, 256]))
     g.live_tick(lens)
 
-    sr = L.new_sr(tr.p)
+    sr = L.new_sr(tr.p)                     # the register and contour as of the loop's start
+    contour = (0, 0)
     change_at = (rnd.randint(1, 3), rnd.randint(0, track_len - 1)) if rnd.random() < 0.6 else None
     for loop in range(5):
         want = tr.loop_pattern(sr, track_len)
+        notes, sr_after, contour_after = tr.loop_notes(sr, contour, track_len)
         for step in range(track_len):
             if change_at == (loop, step):     # a knob turn between steps
                 random_knob()
                 g.live_tick(lens)
                 want = want[:step] + tr.loop_pattern(sr, track_len)[step:]
+                n2, sr_after, contour_after = tr.loop_notes(sr, contour, track_len)
+                notes = notes[:step] + n2[step:]
             a = g.live_gate(t, step, 1)
             b = g.live_gate(t, step, 0)
             if a != want[step] or b != a:
                 fails.append('track %d len %d p %s loop %d step %d: C %d/%d, want %d'
                              % (t, track_len, tr.p, loop, step, a, b, want[step]))
                 return
+            note = g.live_note(t, step)
+            wn = notes[step] if tr.p[L.PITCH] else -1
+            if note != wn:
+                fails.append('track %d len %d p %s loop %d step %d: note C %d, want %d'
+                             % (t, track_len, tr.p, loop, step, note, wn))
+                return
             g.live_tick(lens)
-        sr = L.advanced(sr, tr.loop_len(track_len))
+        sr, contour = sr_after, contour_after
     other = (t + 1) % 8
     if g.live_gate(other, 0, 1) != -1:
         fails.append('ungated track %d did not return -1' % other)

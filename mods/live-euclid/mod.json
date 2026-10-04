@@ -1,6 +1,6 @@
 {
  "id": "leuclid",
- "version": "0.2",
+ "version": "0.3",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
@@ -13,6 +13,7 @@
   "le.s",
   "live.c",
   "parts.c",
+  "pitch.c",
   "gen.c"
  ],
  "cflags": [

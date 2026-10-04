@@ -4,6 +4,8 @@
 
 struct live_track live_tracks[LIVE_TRACKS];
 
+#define LIVE_NONE 0xffffffffu       /* gate: no step seen yet */
+
 /* Field by field: a struct assignment would compile to memcpy, and a mod has no C library. */
 static void sr_copy(struct gen_sr *d, const struct gen_sr *s)
 {
@@ -12,6 +14,12 @@ static void sr_copy(struct gen_sr *d, const struct gen_sr *s)
     d->length = s->length;
     d->prob = s->prob;
     d->tick_index = s->tick_index;
+}
+
+static void pc_copy(struct pitch_contour *d, const struct pitch_contour *s)
+{
+    d->pitch = s->pitch;
+    d->cycle = s->cycle;
 }
 
 static int clampi(int v, int lo, int hi)
@@ -33,6 +41,26 @@ void live_init(void)
         tr->p[LP_SR_LEN] = 16;
         tr->p[LP_SR_PROB] = GEN_ONE;            /* locked */
         tr->p[LP_SR_SEED] = 1 + t;
+        /* pv.wtf's defaults: base 48, root 0, pentatonic, range 24, intervals, 6 bits */
+        tr->p[LP_P_MODE] = PITCH_INTERVALS;
+        tr->p[LP_P_SCALE] = PITCH_PENTATONIC;
+        tr->p[LP_P_BASE] = 48;
+        tr->p[LP_P_RANGE] = 24;
+        tr->p[LP_P_IBITS] = 6;
+        tr->p[LP_P_DELTA] = tr->p[LP_P_RHO] = PITCH_CENTRE;
+        tr->pq.scale = PITCH_PENTATONIC;
+        tr->pq.root = tr->pq.modal = tr->pq.fifths = 0;
+        tr->pq.base = 48;
+        tr->pq.range = 24;
+        tr->pq.mode = PITCH_INTERVALS;
+        tr->pq.ibits = 6;
+        tr->pq.delta = tr->pq.rho = PITCH_CENTRE;
+        tr->pq.window = PITCH_WRAP;
+        tr->pq.anchor = tr->pq.invert = tr->pq.stretch = 0;
+        pitch_contour_reset(&tr->pc_cur);
+        pitch_contour_reset(&tr->pc_next);
+        for (i = 0; i < 64; i++)
+            tr->notes[0][i] = tr->notes[1][i] = 0;
         for (i = 0; i < PARTS_N; i++) {
             struct parts_part *p = &c->p[i];
             p->enabled = 1;
@@ -51,7 +79,7 @@ void live_init(void)
         tr->len = 16;
         tr->mask[0][0] = tr->mask[0][1] = tr->mask[1][0] = tr->mask[1][1] = 0;
         tr->parity = tr->seen = 0;
-        tr->last = 0;
+        tr->last = LIVE_NONE;
         tr->dirty = 1;
     }
 }
@@ -75,6 +103,19 @@ int live_set(int t, int param, int v)
     case LP_SR_LEN:  v = clampi(v, 1, 32); break;
     case LP_SR_PROB: v = clampi(v, 0, GEN_ONE); break;
     case LP_SR_SEED: if (!v) v = 1; break;
+    case LP_PITCH:    v = clampi(v, 0, 1); break;
+    case LP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); tr->pq.mode = (signed char)v; break;
+    case LP_P_SCALE:  v = clampi(v, 0, PITCH_NSCALES - 1); tr->pq.scale = (signed char)v; break;
+    case LP_P_ROOT:   v = clampi(v, 0, 11); tr->pq.root = (signed char)v; break;
+    case LP_P_BASE:   v = clampi(v, 0, 120); tr->pq.base = (signed char)v; break;
+    case LP_P_MODAL:  v = clampi(v, 0, 11); tr->pq.modal = (signed char)v; break;
+    case LP_P_FIFTHS: v = clampi(v, -6, 6); tr->pq.fifths = (signed char)v; break;
+    case LP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); tr->pq.range = (signed char)v; break;
+    case LP_P_IBITS:  v = clampi(v, 1, PITCH_MAX_IBITS); tr->pq.ibits = (signed char)v; break;
+    case LP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); tr->pq.delta = (signed char)v; break;
+    case LP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); tr->pq.rho = (signed char)v; break;
+    case LP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); tr->pq.window = (signed char)v; break;
+    case LP_P_ANCHOR: v = clampi(v, 0, 12); tr->pq.anchor = (signed char)v; break;
     default:         return 0;
     }
     tr->p[param] = v;
@@ -159,19 +200,29 @@ static gen_mask loop_mask(const struct live_track *tr, const struct gen_sr *sr, 
     return track_len >= 64 ? r : r & (((gen_mask)1 << track_len) - 1);
 }
 
-/* The register as it will be one loop later: the pattern length's worth of ticks. */
-static void advance(struct gen_sr *dst, const struct gen_sr *src, int n)
+/* One loop from the given register and contour: its mask in buffer buf, its
+ * notes (pitch on), and the register/contour at the next loop's start in
+ * sr_out/pc_out. The register ticks once per track step. */
+static void build(struct live_track *tr, int buf, const struct gen_sr *sr, const struct pitch_contour *pc,
+                  int len, struct gen_sr *sr_out, struct pitch_contour *pc_out)
 {
+    struct gen_sr s;
+    struct pitch_contour c;
+    gen_mask m = loop_mask(tr, sr, len);
     int i;
-    sr_copy(dst, src);
-    for (i = 0; i < n; i++)
-        gen_sr_tick(dst);
-}
-
-static void store(struct live_track *tr, int buf, gen_mask m)
-{
+    sr_copy(&s, sr);
+    pc_copy(&c, pc);
+    if (tr->p[LP_PITCH])
+        pitch_loop(&tr->pq, &s, &c, len, tr->notes[buf]);
+    else
+        for (i = 0; i < len; i++)
+            gen_sr_tick(&s);
     tr->mask[buf][0] = (unsigned)m;          /* each a single aligned 32-bit store */
     tr->mask[buf][1] = (unsigned)(m >> 32);
+    if (sr_out)
+        sr_copy(sr_out, &s);
+    if (pc_out)
+        pc_copy(pc_out, &c);
 }
 
 unsigned live_tick(const int *track_len)
@@ -181,35 +232,43 @@ unsigned live_tick(const int *track_len)
     for (t = 0; t < LIVE_TRACKS; t++) {
         struct live_track *tr = &live_tracks[t];
         int len = clampi(track_len[t], 1, GEN_MAX_STEPS);
-        int n, par = (int)(tr->parity & 1);
+        int par = (int)(tr->parity & 1);
         if (len != tr->len) {
             tr->len = len;
             tr->dirty = 1;
         }
-        n = loop_n(tr, len);
         tr->sr_cur.prob = tr->p[LP_SR_PROB];
         if (tr->dirty) {
             /* both buffers: the change is heard from the next step on */
-            store(tr, par, loop_mask(tr, &tr->sr_cur, len));
-            advance(&tr->sr_next, &tr->sr_cur, n);
-            store(tr, par ^ 1, loop_mask(tr, &tr->sr_next, len));
+            build(tr, par, &tr->sr_cur, &tr->pc_cur, len, &tr->sr_next, &tr->pc_next);
+            build(tr, par ^ 1, &tr->sr_next, &tr->pc_next, len, 0, 0);
             tr->seen = (unsigned)par;
             tr->dirty = 0;
             changed |= 1u << t;
         } else if ((unsigned)par != tr->seen) {
             /* the gate wrapped: what was next is now playing; prepare the one after */
-            gen_mask m, was;
+            unsigned was0 = tr->mask[par ^ 1][0], was1 = tr->mask[par ^ 1][1];
             sr_copy(&tr->sr_cur, &tr->sr_next);
-            advance(&tr->sr_next, &tr->sr_cur, n);
-            m = loop_mask(tr, &tr->sr_next, len);
-            was = ((gen_mask)tr->mask[par ^ 1][1] << 32) | tr->mask[par ^ 1][0];
-            store(tr, par ^ 1, m);
+            pc_copy(&tr->pc_cur, &tr->pc_next);
+            build(tr, par, &tr->sr_cur, &tr->pc_cur, len, &tr->sr_next, &tr->pc_next);
+            build(tr, par ^ 1, &tr->sr_next, &tr->pc_next, len, 0, 0);
             tr->seen = (unsigned)par;
-            if (m != was)               /* only an evolving pattern needs a re-arm */
-                changed |= 1u << t;
+            if (tr->mask[par ^ 1][0] != was0 || tr->mask[par ^ 1][1] != was1)
+                changed |= 1u << t;     /* only an evolving pattern needs a re-arm */
         }
     }
     return changed;
+}
+
+int live_note(int t, int step)
+{
+    const struct live_track *tr;
+    if ((unsigned)t >= LIVE_TRACKS || (unsigned)step >= GEN_MAX_STEPS)
+        return -1;
+    tr = &live_tracks[t];
+    if (!tr->p[LP_ON] || !tr->p[LP_PITCH])
+        return -1;
+    return tr->notes[tr->parity & 1][step];
 }
 
 int live_gate(int t, int step, int first)
@@ -223,7 +282,10 @@ int live_gate(int t, int step, int first)
         return -1;
     par = tr->parity;
     if (first) {
-        if ((unsigned)step < tr->last)  /* a wrap: the next loop starts */
+        /* a wrap: the next loop starts. A smaller step marks it; a 1-step
+         * track never has one, so there every step is a new loop (a re-arm
+         * while stopped then moves it one loop on). */
+        if (tr->last != LIVE_NONE && ((unsigned)step < tr->last || tr->len == 1))
             tr->parity = par ^= 1;
         tr->last = (unsigned)step;
     }

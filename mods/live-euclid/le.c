@@ -51,6 +51,17 @@ static void le_init(void)
     live_set(0, LP_SR_SEED, 12345);
     live_set(0, LP_SR_PROB, 128);
     live_set(0, LP_ON, 1);
+#elif LE_TEST == 3
+    /* the pitch test: as 2, and generated trigs play the register's contour
+     * melody (pv.wtf defaults: pentatonic, base 48, range 24, intervals, 6 bits) */
+    live_set(0, LP_MODE, PARTS_BOOLEAN);
+    live_set(0, LP_LISTEN, 1);
+    live_set_part(0, 1, LPP_SRC, 1);
+    live_set(0, LP_SR_LEN, 16);
+    live_set(0, LP_SR_SEED, 12345);
+    live_set(0, LP_SR_PROB, 128);
+    live_set(0, LP_PITCH, 1);
+    live_set(0, LP_ON, 1);
 #endif
     le_ready = 1;
 }
@@ -115,8 +126,9 @@ int le_key(void *brain, void *ev)
 }
 
 /* Interrupt level. A gated track firing a note trig on a step with no stored
- * note trig plays the track's default note (track_t + 0x3c0); a stored note
- * trig keeps its own notes and locks. Returns our 8-note list, or 0. */
+ * note trig plays the engine's note for the step (pitch on: the shift
+ * register's melody) or else the track's default note (track_t + 0x3c0); a
+ * stored note trig keeps its own notes and locks. Returns our 8-note list, or 0. */
 void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
 {
     int i;
@@ -124,7 +136,8 @@ void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
         return 0;
     if (((const unsigned short *)trk)[step] & 1)
         return 0;
-    le_buf[t][0] = (signed char)trk[0x3c0];
+    i = live_note(t, step);
+    le_buf[t][0] = (signed char)(i >= 0 ? i : trk[0x3c0]);
     for (i = 1; i < 8; i++)
         le_buf[t][i] = -1;              /* -1 = no note, as on an empty step */
     le_forced++;

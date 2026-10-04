@@ -14,6 +14,7 @@
 
 #include "gen.h"
 #include "parts.h"
+#include "pitch.h"
 
 #define LIVE_TRACKS 8
 
@@ -29,6 +30,19 @@ enum live_param {
     LP_SR_LEN,   /* shift register length 1..32 */
     LP_SR_PROB,  /* 0 invert .. 128 random .. 256 lock */
     LP_SR_SEED,  /* any nonzero; setting it re-seeds */
+    LP_PITCH,    /* 0: generated trigs play the track's default note; 1: the register's pitch */
+    LP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour) */
+    LP_P_SCALE,  /* enum pitch_scale */
+    LP_P_ROOT,   /* 0..11 */
+    LP_P_BASE,   /* MIDI base note */
+    LP_P_MODAL,  /* modal shift */
+    LP_P_FIFTHS, /* circle of fifths -6..6 */
+    LP_P_RANGE,  /* semitones 1..120 */
+    LP_P_IBITS,  /* intervals: 1..6 bits pick the interval */
+    LP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
+    LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
+    LP_P_WINDOW, /* intervals: enum pitch_window */
+    LP_P_ANCHOR, /* intervals: back to the centre every N loops, 0 never */
     LP_COUNT
 };
 
@@ -48,6 +62,9 @@ enum live_part_param {
 struct live_track {
     int p[LP_COUNT];
     struct parts_cfg cfg;       /* the part model; its main values mirror p[] */
+    struct pitch_cfg pq;        /* the pitch settings; mirror p[LP_P_*] */
+    struct pitch_contour pc_cur, pc_next;   /* the contour at the loop starts, as sr_cur/next */
+    unsigned char notes[2][64]; /* [buffer][step]: the note a generated trig plays (LP_PITCH) */
     int len;                    /* the track length the masks were built for */
     struct gen_sr sr_cur;       /* the register as of the current loop's start */
     struct gen_sr sr_next;      /* ... and the next loop's */
@@ -67,10 +84,16 @@ int live_get_part(int t, int part, int param);
 int live_set_part(int t, int part, int param, int value);  /* clamps; returns the value kept */
 /* A forced step within a part: 1 on, 0 off, -1 none. */
 void live_force(int t, int part, int step, int state);
-/* UI task, ~30 Hz: track_len[t] from the firmware (1..64). Rebuilds what is
+/* The register ticks once per track step, as in pv.wtf, so a loop advances
+ * it by the track's length (also when LEN repeats a shorter rhythm), and
+ * rhythm and pitch share it.
+ * UI task, ~30 Hz: track_len[t] from the firmware (1..64). Rebuilds what is
  * stale; returns a bit per track whose masks changed (the glue re-arms them
  * while stopped). */
 unsigned live_tick(const int *track_len);
+/* Interrupt level. The note a generated trig on this step plays, or -1 for
+ * the track's default note (pitch off). Call after live_gate for the step. */
+int live_note(int t, int step);
 /* Interrupt level. Is track t gated? If so 1/0: does the step fire; else -1
  * (leave the stored trig alone). first = the first of the two reads of a step
  * (only it may flip the loop parity). */
