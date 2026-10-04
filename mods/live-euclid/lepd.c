@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* live-euclid on core-dn1 2.2 (LE_CORE22): the engine's settings saved with
+ * the project (core_projdata, docs/findings/core22.md), and the Mod Menu
+ * entry and hold (core_menu, ev_hold).
+ *
+ * Project data: one block, tag 'LEUC', LE_PD_SIZE bytes, in the 480-byte
+ * gap of the project header that every mod shares (the macro mod's TBL1
+ * takes 328 of the 472: 128 + 8 still fit beside it). One block per
+ * project, not per pattern, as the engine's settings are today.
+ * The block is sparse: only what differs from the engine's defaults, so a
+ * typical project fits in 128 bytes.
+ *   +0 version (1), +1 count n, then n entries of 3 bytes:
+ *      key = synth track (0-3) << 6 | field, value s16 big-endian;
+ *      field 0..LP_COUNT-1 = live_set's, then LP_COUNT + part*8 + LPP_*.
+ *   Entries past the block's room are left out (le_pd_full counts them).
+ * le_pd_tick (UI task, ev_tick) packs the engine into le_pd_data whenever
+ * it differs, so a save (core serializes our RAM as it is) always holds
+ * the current settings; le_pd_loaded applies a loaded block. */
+#include "live.h"
+#include "seqpage.h"
+
+#ifndef LE_PD_SIZE
+#define LE_PD_SIZE 128
+#endif
+#define PD_TRACKS 4
+#define PD_FIELDS (LP_COUNT + PARTS_N * LPP_COUNT)
+#define PD_MAX ((LE_PD_SIZE - 2) / 3)
+
+void le_init(void);                     /* le.c: defaults (and test presets) */
+
+unsigned le_pd_data[LE_PD_SIZE / 4];    /* core copies this to/from the project */
+static unsigned char pd_tmp[LE_PD_SIZE];
+static short pd_def[PD_TRACKS][PD_FIELDS];
+unsigned le_pd_full, le_pd_loads, le_pd_found;   /* evidence */
+
+static int field_get(int t, int f)
+{
+    if (f < LP_COUNT)
+        return live_get(t, f);
+    f -= LP_COUNT;
+    return live_get_part(t, f / LPP_COUNT, f % LPP_COUNT);
+}
+
+static void field_set(int t, int f, int v)
+{
+    if (f < LP_COUNT)
+        live_set(t, f, v);
+    else {
+        f -= LP_COUNT;
+        live_set_part(t, f / LPP_COUNT, f % LPP_COUNT, v);
+    }
+}
+
+/* le_init calls this right after live_init, before any test preset. */
+void le_pd_defaults(void)
+{
+    int t, f;
+    for (t = 0; t < PD_TRACKS; t++)
+        for (f = 0; f < PD_FIELDS; f++)
+            pd_def[t][f] = (short)field_get(t, f);
+}
+
+static int pack(unsigned char *b)
+{
+    int t, f, n = 0, full = 0, i;
+    for (i = 0; i < LE_PD_SIZE; i++)
+        b[i] = 0;
+    for (t = 0; t < PD_TRACKS; t++)
+        for (f = 0; f < PD_FIELDS; f++) {
+            int v = field_get(t, f);
+            if ((short)v == pd_def[t][f])
+                continue;
+            if (n == PD_MAX) {
+                full++;
+                continue;
+            }
+            b[2 + 3 * n] = (unsigned char)(t << 6 | f);
+            b[3 + 3 * n] = (unsigned char)(v >> 8);
+            b[4 + 3 * n] = (unsigned char)v;
+            n++;
+        }
+    b[0] = 1;
+    b[1] = (unsigned char)n;
+    return full;
+}
+
+void le_pd_tick(void)
+{
+    unsigned char *d = (unsigned char *)le_pd_data;
+    int i, full = pack(pd_tmp);
+    le_pd_full = (unsigned)full;
+    for (i = 0; i < LE_PD_SIZE; i++)
+        if (d[i] != pd_tmp[i])
+            break;
+    if (i == LE_PD_SIZE)
+        return;
+    for (i = 0; i < LE_PD_SIZE; i++)
+        d[i] = pd_tmp[i];
+}
+
+/* core: after a project's data is in RAM (a load, the boot's working copy,
+ * SysEx) or a new project (found 0, our block zeroed). Either way the
+ * engine starts again from its defaults (le_init: test builds get their
+ * presets back); a block of ours is then applied on top. */
+void le_pd_loaded(int found)
+{
+    const unsigned char *d = (const unsigned char *)le_pd_data;
+    int i, n;
+    le_pd_loads++;
+    if (found && d[0] == 1) {
+        le_init();                      /* ready (and the defaults known) ... */
+        live_init();                    /* ... then plain defaults, no test presets */
+        le_pd_found++;
+        n = d[1];
+        if (n > PD_MAX)
+            n = PD_MAX;
+        for (i = 0; i < n; i++) {
+            int k = d[2 + 3 * i], t = k >> 6, f = k & 63;
+            int v = (short)(d[3 + 3 * i] << 8 | d[4 + 3 * i]);
+            if (t < PD_TRACKS && f < PD_FIELDS)
+                field_set(t, f, v);
+        }
+    } else {
+        le_init();
+    }
+    le_pd_tick();                       /* the block now says what the engine holds */
+}
+
+/* ---- the Mod Menu (core_menu) ------------------------------------------- */
+unsigned seqp_n_select;                 /* the page's "s" counter: item.s's in 2.0a builds */
+
+static void menu_open(void *brain, void *ev, int track)
+{
+    (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
+    seqp_n_select++;
+    seqpage_open(0);
+}
+
+struct le_menu_entry { const char *name; void (*open)(void *, void *, int); };
+const struct le_menu_entry le_menu = { "EUCLID SEQUENCER", menu_open };
+
+/* ev_hold: a track key held while our page is open stays ours (the page
+ * takes every key; the Mod Menu would otherwise open over it). */
+int le_hold(void *brain, void *ev, int track)
+{
+    (void)brain; (void)ev; (void)track;
+    return seqpage_is_open();
+}
+
+/* ---- the project-data descriptor (core_projdata) ------------------------ */
+struct le_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
+const struct le_pd_desc le_pd = { 0x4c455543u /* 'LEUC' */, LE_PD_SIZE, le_pd_data, le_pd_loaded };

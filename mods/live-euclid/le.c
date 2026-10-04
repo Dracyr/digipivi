@@ -6,7 +6,9 @@
  *            live_tick; a track whose masks changed while stopped is re-armed,
  *            so the step the sequencer prepares at STOP uses the new pattern.
  *   The sequencer page (seqpage.c) edits the engine; it opens from the SOUND
- *   menu's SEQUENCER row (sound.s + item.s) or TRIG pressed twice (trigkey.c).
+ *   menu's SEQUENCER row (sound.s + item.s; core 2.0a builds) or the Mod Menu
+ *   (lepd.c; core 2.2 builds, LE_CORE22), or TRIG pressed twice (trigkey.c).
+ *   Core 2.2 builds also save the settings with the project (lepd.c).
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
  *            the generated pattern of the loop playing, stored note trigs it
@@ -31,10 +33,20 @@ static int le_seen_pattern;             /* the pattern buffer has been valid onc
 static signed char le_buf[LIVE_TRACKS][8];
 unsigned le_forced;                     /* forced fires, for tests */
 
-static void le_init(void)
+#ifdef LE_CORE22
+void le_pd_defaults(void);              /* lepd.c: project data (core 2.2) */
+void le_pd_tick(void);
+void le_init(void);                     /* also lepd.c's, on a project load */
+#else
+static
+#endif
+void le_init(void)
 {
     int t;
     live_init();
+#ifdef LE_CORE22
+    le_pd_defaults();
+#endif
     for (t = 0; t < LIVE_TRACKS; t++)
         le_lens[t] = 16;
 #if LE_TEST == 1
@@ -82,6 +94,9 @@ void le_tick(void *ctrl)
     (void)ctrl;
     if (!le_ready)
         le_init();
+#ifdef LE_CORE22
+    le_pd_tick();                       /* the project data follows the engine */
+#endif
     pat = *(const unsigned char **)PATDATA_PP_AT;
     if (!IN_DDR(pat))
         return;

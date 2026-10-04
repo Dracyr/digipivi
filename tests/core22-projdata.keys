@@ -1,0 +1,108 @@
+# leuclid on core-dn1 2.2 (live-euclid-c22test: track 1 = E(5,16) at boot).
+# Mod Menu (hold T1) > EUCLID SEQUENCER; GLOBAL DENS +2 (80 -> 96: E(6,16)).
+# SETTINGS (GLOBAL) > PROJECT > SAVE PROJECT AS > slot 002 > YES (saves with
+# our LEUC block). After a load, three NOs: the LOAD OK pop-up, PROJECT, SETTINGS. LOAD PROJECT 001 PRESETS (no block: the test preset again,
+# DENS 80), then LOAD PROJECT 002 (DENS 96 restored), then PLAY: E(6,16).
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+snap modmenu
+tap YES
+wait 300
+tap SYN1
+wait 200
+snap page-before
+turn C +2
+wait 300
+snap page-changed
+tap NO
+wait 300
+tap GLOBAL
+wait 500
+tap YES
+wait 500
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+snap save-name
+tap YES
+wait 1500
+snap saved
+tap UP 80 120
+wait 200
+tap YES
+wait 800
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+wait 200
+snap load-list-001
+tap YES
+wait 1500
+snap loaded-001
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 300
+snap page-after-001
+tap NO
+wait 300
+tap GLOBAL
+wait 500
+snap l2-g
+tap YES
+wait 500
+snap l2-y1
+tap YES
+wait 800
+snap l2-y2
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+tap DOWN 80 120
+wait 200
+snap load-list-002
+tap YES
+wait 1500
+snap loaded-002
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN1
+wait 300
+snap page-after-002
+tap NO
+wait 300
+snap closed
+tap PLAY
+wait 3500
+snap play
+tap STOP
+wait 500
+snap stopped
