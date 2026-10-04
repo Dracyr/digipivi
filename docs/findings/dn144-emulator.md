@@ -19,6 +19,8 @@ pattern buffer, the transport and the re-arm hold in practice.
 
 | trig-key LEDs (live-euclid 0.4 test, `tests/live-leds.keys`, `tools/ledsnap.py`, DNOS=1.44) | grid view: E(5,16) lights 1 5 8 11 14 with stored trig 7 half red; E(6,16) 1 4 7 9 12 15; page 2 repeats; track 4 and the keyboard view identical to stock 1.44; playhead white over the pattern. The same as 1.43, LED for LED ([dumps](leds/dn144/)) |
 | sequencer page (seqp 0.3 + leuclid 0.4, `tests/seqpage.keys`, `tests/seqpage-pitch.keys`) | the SOUND menu's SEQUENCER row, every section, encoders, NO, TRIG twice: every screen pixel-identical to 1.43's |
+| one mod, leuclid 0.5 test build (`tests/live-euclid-v05.keys`) [V] | settles (1250M); E(5,16) while playing, then GLOBAL DENS +2 on the page: track 1 fires E(6,16) from the next loop (steps 51 54 56 59 62, then 0 3 6) |
+| leuclid 0.5 release build (`dn144-live-euclid.syx`, core-dn1 2.0a) [V] | settles (1400M); the page renders without the debug row ([shots](seqpage/)); sha256 elemod `b994f580…18c7c4`, syx `d035f88d…aa186` |
 
 So the whole feature set runs on 1.44 in the emulator: the step-fire sites,
 the engine, pitch, the LED site (0x40048954), the SOUND-menu site

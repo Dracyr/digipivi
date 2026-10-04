@@ -5,9 +5,8 @@
  *            objects are built, and a virtual call then jumped to 0) ->
  *            live_tick; a track whose masks changed while stopped is re-armed,
  *            so the step the sequencer prepares at STOP uses the new pattern.
- *   ev_key:  temporary controls until the sequencer page exists:
- *            FUNC+RIGHT / FUNC+LEFT = main density +1/16 / -1/16 on the
- *            active track (one pulse on a 16-step pattern), and switch it on.
+ *   The sequencer page (seqpage.c) edits the engine; it opens from the SOUND
+ *   menu's SEQUENCER row (sound.s + item.s) or TRIG pressed twice (trigkey.c).
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
  *            the generated pattern of the loop playing, stored note trigs it
@@ -16,9 +15,6 @@
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
 #include "live.h"
-
-#define KEY_LEFT 17
-#define KEY_RIGHT 18
 
 typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
@@ -107,29 +103,6 @@ void le_tick(void *ctrl)
         for (t = 0; t < 4; t++)          /* the gate is in the synth-track fire */
             if (changed & (1u << t))
                 ((rearm_fn)REARM_AT)(t);
-}
-
-int le_key(void *brain, void *ev)
-{
-    int id = *(int *)((char *)ev + DN_KEY_ID_OFF);
-    unsigned flags = *(unsigned *)((char *)ev + DN_KEY_FLAGS_OFF);
-    void *project, *trk;
-    int t;
-    (void)brain;
-    if ((id != KEY_LEFT && id != KEY_RIGHT) || !(flags & 2))
-        return 0;
-    if (!(flags & 1) || (flags & 8) || !le_ready)
-        return 1;
-    project = *(void **)PROJECT_PP_AT;
-    trk = IN_DDR(project) && le_seen_pattern ? (void *)((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
-    if (!trk)
-        return 1;
-    t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
-    if (t < 0 || t >= 4)
-        return 1;
-    live_set(t, LP_DENS, live_get(t, LP_DENS) + (id == KEY_RIGHT ? 16 : -16));
-    live_set(t, LP_ON, 1);
-    return 1;
 }
 
 /* Interrupt level. A gated track firing a note trig on a step with no stored

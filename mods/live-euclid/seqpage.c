@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* seqpage-proto: a full-screen mod page in "overlay mode". The page knows
- * nothing about how it is opened: adapters (sound.s, settings.s, trigkey.c)
+/* seqpage: the SEQUENCER page, a full-screen page in "overlay mode". The page
+ * knows nothing about how it is opened: adapters (sound.s, trigkey.c)
  * only call seqpage_open(). While open:
  *   ev_draw clears the composed frame and draws the whole page;
  *   ev_key takes every key but PLAY/STOP/RECORD: TRIG..LFO pick the section,
@@ -17,12 +17,8 @@
 #ifndef ACTIVE_TRACK_AT
 #error ACTIVE_TRACK_AT (s32 active track 0..7) comes from mod.json
 #endif
-/* the engine is optional: weak, 0 without leuclid */
-extern int live_get(int t, int param) __attribute__((weak));
-extern int live_set(int t, int param, int value) __attribute__((weak));
-extern int live_get_part(int t, int part, int param) __attribute__((weak));
-extern int live_set_part(int t, int part, int param, int value) __attribute__((weak));
-#define ENGINE (live_get != 0 && live_set != 0 && live_get_part != 0 && live_set_part != 0)
+/* the engine is part of the same mod (live.c) */
+#define ENGINE 1
 
 #define KEY_PLAY_ 11
 #define KEY_STOP_ 12
@@ -231,7 +227,9 @@ void seqp_draw(void *bmp, void *ctrl)
     }
     for (i = 0; i < 6; i++)                            /* section tabs */
         FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);
-    /* evidence: selects, encoder events, last encoder and delta */
+#ifdef LE_TEST
+    /* evidence in test builds: opens, selects, encoder events, last encoder and delta */
     TEXTF(bmp, FONT5, 2, 4, -1, "%s o%u s%u e%u E%u d%d", ENGINE ? "live" : "demo", seqp_n_open, seqp_n_select, seqp_n_enc,
           seqp_last_enc, seqp_last_delta);
+#endif
 }
