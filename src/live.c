@@ -271,6 +271,17 @@ int live_note(int t, int step)
     return tr->notes[tr->parity & 1][step];
 }
 
+gen_mask live_current_mask(int t)
+{
+    const struct live_track *tr;
+    unsigned par;
+    if ((unsigned)t >= LIVE_TRACKS)
+        return 0;
+    tr = &live_tracks[t];
+    par = tr->parity & 1;
+    return ((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0];
+}
+
 int live_gate(int t, int step, int first)
 {
     struct live_track *tr;

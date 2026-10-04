@@ -9,6 +9,9 @@
  *            FUNC+RIGHT / FUNC+LEFT = main density +1/16 / -1/16 on the
  *            active track (one pulse on a 16-step pattern), and switch it on.
  *   le_notes_for: interrupt level, the notes a forced fire plays.
+ *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
+ *            the generated pattern of the loop playing, stored note trigs it
+ *            leaves silent dimmed (docs/findings/live-leds.md).
  * Addresses: src/dn1_144.h (code below 0x40050000 is the same in 1.43); RAM
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
@@ -19,6 +22,10 @@
 
 typedef void *(*proj_fn)(void *);
 typedef void (*rearm_fn)(int);
+typedef int (*stepflag_fn)(void *, int);
+typedef void *(*getter_fn)(void);
+typedef int (*ledid_fn)(int);
+typedef void (*ledset_fn)(void *, int, int, int);
 
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 
@@ -142,4 +149,35 @@ void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
         le_buf[t][i] = -1;              /* -1 = no note, as on an empty step */
     le_forced++;
     return le_buf[t];
+}
+
+/* UI task: the grid view's LED update (1.43 0x4004840e, 1.44 0x4004842c)
+ * calls this in place of its note-trig test, stepFlag(trk, step, 1), for
+ * each visible trig key (step = page * 16 + key) and draws a key red when it
+ * returns 1. The update runs every UI frame and the first LED set in a frame
+ * wins (the playhead is set before the keys), so a mask change shows on the
+ * next frame and nothing needs a redraw.
+ * Gated synth track: 1 where the generated pattern of the current loop has a
+ * trig; a stored note trig the pattern leaves silent is set half-red here;
+ * a stored lock trig stays the stock yellow unless the pattern fires there
+ * (it then plays as a note trig: red). Other tracks: the stock answer. */
+int le_led_trig(void *trk, int step)
+{
+    int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on;
+    const unsigned short *steps;
+    void *mgr;
+    if (!le_seen_pattern || !IN_DDR(trk))
+        return stored;
+    t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
+    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !live_tracks[t].p[LP_ON])
+        return stored;
+    on = (int)((live_current_mask(t) >> step) & 1);
+    steps = *(const unsigned short **)((char *)trk + DN_OBJ_DATA_OFF);   /* track_t */
+    if (IN_DDR(steps) && ((on && (steps[step] & DN_STEP_LOCKTRIG)) || (!on && stored))) {
+        mgr = ((getter_fn)LEDMGR_AT)();
+        if (IN_DDR(mgr))
+            ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(step & 15), DN_LED_MODE_ON,
+                                    on ? DN_LED_RED : DN_LED_RED_HALF);
+    }
+    return on;
 }

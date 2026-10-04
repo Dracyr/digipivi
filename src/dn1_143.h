@@ -2,7 +2,8 @@
  * Digitone mk1 MAIN OS 1.43: the values used for emulator tests (digiemu runs 1.43 only).
  * Main OS sha256 3831a477...7414. Evidence: docs/findings/dn1-144-sequencer.md.
  * Only what differs from src/dn1_144.h is listed; everything else in dn1_144.h
- * (offsets, and the code addresses 0x40016fc0..0x4004ffff) is the same in 1.43.
+ * (offsets, and the code addresses 0x40016fc0..0x40047325) is the same in 1.43.
+ * Code from 0x40047326 to 0x4004ffff moved (by +-0x1e/0x3a; live-leds.md).
  * RAM globals are 1.44 - 0x1000. Tags as in dn1_144.h.
  */
 #ifndef DN1_143_H
@@ -36,5 +37,9 @@
 #define DN143_GET_SMSTATES      0x4014a230u /* [D] */
 #define DN143_MEMCPY            0x400fb864u /* [V] (dst, src, n) */
 #define DN143_ENG_LOAD_SOUND    0x4009c266u /* [V] copies sound_struct+0xb2 (148 bytes, incl. mod slots) to SRAM */
+
+#define DN143_LEDMGR_GET        0x4014a2ccu /* [V] LedManager singleton getter */
+#define DN143_GRID_LEDS         0x4004840eu /* [V] PatternGridView LED update, every UI frame */
+#define DN143_GRID_LED_TRIGTEST 0x40048936u /* [V] jsr 0x40034ace in its trig-key loop (live-euclid site) */
 
 #endif /* DN1_143_H */

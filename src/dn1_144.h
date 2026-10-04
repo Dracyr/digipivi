@@ -81,6 +81,7 @@
 #define DN_STEP_RESET          0x4003666cu /* [D] step defaults on a new trig            */
 #define DN_TRACK_LENGTH        0x40035618u /* [D] int (Track*)                            */
 #define DN_TRACK_STEP_FLAG     0x40034a4au /* [D] bool (Track*, step, mask)               */
+#define DN_TRACK_HAS_TRIG      0x40034aceu /* [V] bool (Track*, step) = stepFlag(1); 0x40034ae4 = stepFlag(2) */
 #define DN_TRACK_COPY          0x4003718cu /* [D] bool (Track*)                           */
 #define DN_TRACK_PASTE         0x400385a6u /* [D] bool (Track*, 1)                        */
 #define DN_TRACK_CLEAR         0x4003879au /* [D] bool (Track*, 1)                        */
@@ -110,6 +111,26 @@
 #define DN_KEY_LFO             25
 #define DN_KEY_TRIG1           26          /* [V] trig n = 25+n                           */
 #define DN_KEY_T1              42          /* [V] T1..T4 = 42..45                         */
+
+/* ---- key LEDs (docs/findings/live-leds.md) --------------------------- */
+/* LedManager rebuilds the whole key-LED frame every UI frame (~30 Hz): it
+ * clears the claims, each visible view sets its LEDs (the first setter of an
+ * LED in a frame wins), then every unclaimed LED goes dark and only changes
+ * are sent to the panel MCU. */
+#define DN_LEDMGR_GET          0x4014a540u /* [D] LedManager* (void), StaticSingleton (1.43 0x4014a2cc [V]) */
+#define DN_LED_SET             0x40016e62u /* [V] void (LedManager*, led, mode, colour); same address in 1.43 */
+#define DN_LED_OF_KEY          0x40016f78u /* [V] int led id (trig key 0..15), same address in 1.43 */
+#define DN_GRID_LEDS           0x4004842cu /* [D] PatternGridView LED update (1.43 0x4004840e [V]) */
+#define DN_GRID_LED_TRIGTEST   0x40048954u /* [D] its per-key `jsr 0x40034ace` = stepFlag(trk, step, 1) (1.43 0x40048936 [V]) */
+#define DN_LED_MODE_OFF        1           /* [V] (colour forced to DN_LED_OFF)           */
+#define DN_LED_MODE_ON         2           /* [V] solid                                   */
+/* palette indices (41 RGB entries sent by the firmware, 0..31 per channel) [V] */
+#define DN_LED_OFF             2           /* (1,1,1)                                     */
+#define DN_LED_RED             3           /* (31,0,0) note trig                          */
+#define DN_LED_RED_HALF        4           /* (15,0,0)                                    */
+#define DN_LED_GREEN           9           /* (0,31,0)                                    */
+#define DN_LED_WHITE           20          /* (31,31,31) playhead                         */
+#define DN_LED_YELLOW          23          /* (31,31,0) lock trig                         */
 
 /* ---- sequencer -------------------------------------------------------- */
 #define DN_TRANSPORT_STATE     0x4138f208u /* [V] u32: 1 playing (digiemu transport_state) */

@@ -1,6 +1,6 @@
 {
  "id": "leuclids",
- "version": "0.3",
+ "version": "0.4",
  "title": "Live Euclid (shift-register test)",
  "category": "Tests",
  "author": "digi-euclid",
@@ -21,6 +21,7 @@
   "-DPATDATA_PP_AT=0x4138e214",
   "-DTRANSPORT_AT=0x4138e208",
   "-DREARM_AT=0x40094bc2",
+  "-DLEDMGR_AT=0x4014a2cc",
   "-DLE_TEST=2"
  ],
  "sites": [
@@ -41,6 +42,12 @@
    "stock": "43f308004280",
    "op": "jsr",
    "target": "le_notes"
+  },
+  {
+   "addr": "0x40048936",
+   "stock": "4eb940034ace",
+   "op": "jsr",
+   "target": "le_led_trig"
   }
  ],
  "ports": {
@@ -50,6 +57,7 @@
     "-DPATDATA_PP_AT=0x4138f214",
     "-DTRANSPORT_AT=0x4138f208",
     "-DREARM_AT=0x40094be2",
+    "-DLEDMGR_AT=0x4014a540",
     "-DLE_TEST=2"
    ],
    "sites": [
@@ -70,6 +78,12 @@
      "stock": "43f308004280",
      "op": "jsr",
      "target": "le_notes"
+    },
+    {
+     "addr": "0x40048954",
+     "stock": "4eb940034ace",
+     "op": "jsr",
+     "target": "le_led_trig"
     }
    ]
   }

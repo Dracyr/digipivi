@@ -94,6 +94,11 @@ unsigned live_tick(const int *track_len);
 /* Interrupt level. The note a generated trig on this step plays, or -1 for
  * the track's default note (pitch off). Call after live_gate for the step. */
 int live_note(int t, int step);
+/* Either thread. The pattern of the loop the gate is playing (or, stopped,
+ * will play next): bit s = step s. 0 for a bad track. Reads the parity once
+ * and that buffer's two words, which only live_tick (UI task) rewrites, and
+ * only the other buffer while this one plays. */
+gen_mask live_current_mask(int t);
 /* Interrupt level. Is track t gated? If so 1/0: does the step fire; else -1
  * (leave the stored trig alone). first = the first of the two reads of a step
  * (only it may flip the loop parity). */

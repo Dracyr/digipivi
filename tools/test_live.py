@@ -40,6 +40,8 @@ def load():
     g.live_gate.restype = ctypes.c_int
     g.live_note.argtypes = [ctypes.c_int] * 2
     g.live_note.restype = ctypes.c_int
+    g.live_current_mask.argtypes = [ctypes.c_int]
+    g.live_current_mask.restype = ctypes.c_ulonglong
     return g
 
 
@@ -133,6 +135,13 @@ def scenario(g, rnd, fails):
                 fails.append('track %d len %d p %s loop %d step %d: C %d/%d, want %d'
                              % (t, track_len, tr.p, loop, step, a, b, want[step]))
                 return
+            if step == 0:                     # the LEDs' view: the loop the gate is in
+                lm = g.live_current_mask(t)
+                wm = sum(1 << s for s in range(track_len) if want[s])
+                if lm != wm:
+                    fails.append('track %d len %d loop %d: current mask C %x, want %x'
+                                 % (t, track_len, loop, lm, wm))
+                    return
             note = g.live_note(t, step)
             wn = notes[step] if tr.p[L.PITCH] else -1
             if note != wn:

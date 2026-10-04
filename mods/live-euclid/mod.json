@@ -1,11 +1,11 @@
 {
  "id": "leuclid",
- "version": "0.3",
+ "version": "0.4",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Live Euclidean generator for the Digitone: each synth track is a full pv.wtf-style sequencer (main density/clustering/rotation, four parts in locked or boolean mode, a shift register) and can play its generated pattern in place of its stored trigs; stored trigs and their locks stay and apply where the pattern fires. Development build: temporary FUNC+LEFT/RIGHT control.",
+ "description": "Live Euclidean generator for the Digitone: each synth track is a full pv.wtf-style sequencer (main density/clustering/rotation, four parts in locked or boolean mode, a shift register) and can play its generated pattern in place of its stored trigs; stored trigs and their locks stay and apply where the pattern fires. On the grid (RECORD) the trig keys of a gated track show the generated pattern of the current loop; stored note trigs it leaves silent are dimmed. Development build: temporary FUNC+LEFT/RIGHT control.",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
@@ -20,7 +20,8 @@
   "-DPROJECT_PP_AT=0x419efde0",
   "-DPATDATA_PP_AT=0x4138e214",
   "-DTRANSPORT_AT=0x4138e208",
-  "-DREARM_AT=0x40094bc2"
+  "-DREARM_AT=0x40094bc2",
+  "-DLEDMGR_AT=0x4014a2cc"
  ],
  "sites": [
   {
@@ -40,6 +41,12 @@
    "stock": "43f308004280",
    "op": "jsr",
    "target": "le_notes"
+  },
+  {
+   "addr": "0x40048936",
+   "stock": "4eb940034ace",
+   "op": "jsr",
+   "target": "le_led_trig"
   }
  ],
  "ports": {
@@ -48,7 +55,8 @@
     "-DPROJECT_PP_AT=0x419f0de0",
     "-DPATDATA_PP_AT=0x4138f214",
     "-DTRANSPORT_AT=0x4138f208",
-    "-DREARM_AT=0x40094be2"
+    "-DREARM_AT=0x40094be2",
+    "-DLEDMGR_AT=0x4014a540"
    ],
    "sites": [
     {
@@ -68,6 +76,12 @@
      "stock": "43f308004280",
      "op": "jsr",
      "target": "le_notes"
+    },
+    {
+     "addr": "0x40048954",
+     "stock": "4eb940034ace",
+     "op": "jsr",
+     "target": "le_led_trig"
     }
    ]
   }
