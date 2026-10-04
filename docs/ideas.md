@@ -128,3 +128,23 @@ world to keep in mind.
 Both 1 and 2 need the same UI plumbing: a mod page drawn in `ev_draw`,
 taking the encoders (`ev_enc`) and keys (`ev_key`) while it is open, opened by
 a page-key repeat. Build that once and share it.
+
+## The sequencer page (PV, 2026-10-04)
+
+A new entry in the SOUND menu (FUNC+TRIG; e.g. "SEQUENCER") opens a mod page
+whose sections the six page keys switch, like pv.wtf's control groups
+(Global Controls, Parts, Shift Register (Pitch), Quantizer, Mutation,
+Pattern Visualization):
+
+| key | section | first cut |
+|---|---|---|
+| TRIG | Euclid (DN2 layout) | PL1 PL2 LEN EUC / RO1 RO2 TRO OP |
+| SYN1 | Global / Parts | density, clustering, rotation, length mode, part offsets |
+| SYN2 | Shift register | length, probability, as rhythm source, reseed |
+| FLTR | Pitch / Quantizer | mode, base, root, scale, 5ths, range, delta, rho |
+| AMP | Mutation | later |
+| LFO | View | every track's generated pattern |
+
+Open (PV): each synth track a full instance, or the 4 synth tracks as
+pv.wtf's 4 parts (global density/clustering with per-track offsets, boolean
+mode across tracks).
