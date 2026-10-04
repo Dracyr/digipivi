@@ -18,7 +18,7 @@ core=$PWD/out/$corename
 mkdir -p out
 [[ -f $core ]] || { (cd "$el" && python3 -m elekloader.sdk.build $coredir --stock "$stock"); cp "$el/$coredir/out/$corename" out/; }
 work=out/build/$name
-rm -rf "$work" && mkdir -p "$work" && cp -r "mods/$name/." "$work/" && cp src/*.h src/*.c "$work/"  # shared sources: list e.g. "gen.c" in mod.json
+rm -rf "$work" && mkdir -p "$work" && cp -rL "mods/$name/." "$work/" && cp src/*.h src/*.c "$work/"  # shared sources: list e.g. "gen.c" in mod.json
 (cd "$el" && python3 -m elekloader.sdk.build "$root/$work" --stock "$stock")
 mod=$(ls -t "$work"/out/*.elemod | head -1)
 cp "$mod" out/

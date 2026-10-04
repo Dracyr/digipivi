@@ -55,7 +55,9 @@
 #define DN_TR_MICROTIME        0x100 /* [D] s8[64], +-23                              */
 #define DN_TR_COND             0x140 /* [D] s8[64] trig condition, -1 = none (then prob 0x3c8) */
 #define DN_TR_NOTE_LOCK        0x1c0 /* [D] s8[64][8], per step 8 bytes (notes/chord) */
-#define DN_TR_DEF_VEL          0x3c0 /* [D] u8                                        */
+#define DN_TR_DEF_NOTE1        0x3c0 /* [V] u8 default note (60); live-euclid.md. Was labelled DEF_VEL */
+#define DN_TR_DEF_VEL          0x3c1 /* [V] u8 default velocity (100)                 */
+#define DN_TR_DEF_LEN          0x3c2 /* [V] u8 default length (14)                    */
 #define DN_TR_DEF_TRIGBITS     0x3c3 /* [D] u16 (unaligned), bits 9/10 = FLT.T/LFO.T defaults */
 #define DN_TR_LENGTH           0x3c5 /* [V] s16 (unaligned) per-track length          */
 #define DN_TR_SCALE            0x3c7 /* [D] s8 per-track scale index                  */

@@ -1,0 +1,107 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* live-euclid: the glue between src/live.c and the Digitone mk1 firmware.
+ *   ev_tick: each track's length from the firmware -> live_tick; a track whose
+ *            masks changed while stopped is re-armed, so the step the
+ *            sequencer prepares at STOP uses the new pattern.
+ *   ev_key:  temporary controls until the sequencer page exists:
+ *            FUNC+RIGHT / FUNC+LEFT = pulses +1 / -1 on the active track
+ *            (and switch it on).
+ *   le_notes_for: interrupt level, the notes a forced fire plays.
+ * Addresses: src/dn1_144.h (code below 0x40050000 is the same in 1.43); RAM
+ * globals and the step-fire code differ per OS and come from mod.json. */
+#include "dn1_144.h"
+#include "live.h"
+
+#define KEY_LEFT 17
+#define KEY_RIGHT 18
+
+typedef void *(*proj_fn)(void *);
+typedef void *(*pat_track_fn)(void *, int);
+typedef int (*track_len_fn)(void *);
+typedef void (*rearm_fn)(int);
+
+static int le_lens[LIVE_TRACKS];
+static int le_ready;
+static signed char le_buf[LIVE_TRACKS][8];
+unsigned le_forced;                     /* forced fires, for tests */
+
+static void le_init(void)
+{
+    int t;
+    live_init();
+    for (t = 0; t < LIVE_TRACKS; t++)
+        le_lens[t] = 16;
+#ifdef LE_TEST
+    /* the emulator test: track 1 plays E(5,16), as the prototype did */
+    live_set(0, LP_LEN, 16);
+    live_set(0, LP_K1, 5);
+    live_set(0, LP_K2, 0);
+    live_set(0, LP_ON, 1);
+#endif
+    le_ready = 1;
+}
+
+void le_tick(void *ctrl)
+{
+    void *project, *pat;
+    unsigned changed;
+    int t;
+    (void)ctrl;
+    if (!le_ready)
+        le_init();
+    project = *(void **)PROJECT_PP_AT;
+    if (!project)
+        return;
+    pat = ((proj_fn)DN_PROJ_CUR_PATTERN)(project);
+    if (!pat)
+        return;
+    for (t = 0; t < LIVE_TRACKS; t++) {
+        void *trk = ((pat_track_fn)DN_PATTERN_TRACK)(pat, t);
+        le_lens[t] = trk ? ((track_len_fn)DN_TRACK_LENGTH)(trk) : 16;
+    }
+    changed = live_tick(le_lens);
+    if (changed && *(volatile unsigned *)TRANSPORT_AT != 1)
+        for (t = 0; t < 4; t++)          /* the gate is in the synth-track fire */
+            if (changed & (1u << t))
+                ((rearm_fn)REARM_AT)(t);
+}
+
+int le_key(void *brain, void *ev)
+{
+    int id = *(int *)((char *)ev + DN_KEY_ID_OFF);
+    unsigned flags = *(unsigned *)((char *)ev + DN_KEY_FLAGS_OFF);
+    void *project, *trk;
+    int t;
+    (void)brain;
+    if ((id != KEY_LEFT && id != KEY_RIGHT) || !(flags & 2))
+        return 0;
+    if (!(flags & 1) || (flags & 8) || !le_ready)
+        return 1;
+    project = *(void **)PROJECT_PP_AT;
+    trk = project ? ((proj_fn)DN_PROJ_ACTIVE_TRACK)(project) : 0;
+    if (!trk)
+        return 1;
+    t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
+    if (t < 0 || t >= 4)
+        return 1;
+    live_set(t, LP_K1, live_get(t, LP_K1) + (id == KEY_RIGHT ? 1 : -1));
+    live_set(t, LP_ON, 1);
+    return 1;
+}
+
+/* Interrupt level. A gated track firing a note trig on a step with no stored
+ * note trig plays the track's default note (track_t + 0x3c0); a stored note
+ * trig keeps its own notes and locks. Returns our 8-note list, or 0. */
+void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
+{
+    int i;
+    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !(word & 1) || !live_tracks[t].p[LP_ON])
+        return 0;
+    if (((const unsigned short *)trk)[step] & 1)
+        return 0;
+    le_buf[t][0] = (signed char)trk[0x3c0];
+    for (i = 1; i < 8; i++)
+        le_buf[t][i] = -1;              /* -1 = no note, as on an empty step */
+    le_forced++;
+    return le_buf[t];
+}
