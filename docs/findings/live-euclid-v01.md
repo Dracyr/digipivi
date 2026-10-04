@@ -43,3 +43,14 @@
 - MIDI tracks (5-8): not gated.
 - 1.44: builds and lints; cannot be run (digiemu does not settle 1.44).
 - CPU: no timed fwcheck run yet.
+
+## 0.2: the part model (each track a full pv.wtf sequencer)
+
+- Same emulator test, preset now boolean mode / part 1 / density 80/256
+  (= 5 of 16), FUNC+RIGHT = density +16 (6 of 16): track 1 fires exactly as
+  0.1 (4 7 10 13 16, then 19 22 24 27 30 32 35); track 4 as stock. [V]
+- At STOP track 1's step 0 was prepared twice (stock: once): 0.2 reported
+  every loop wrap as a mask change, so the glue re-armed the track while
+  stopped. Now a wrap counts as a change only when the new mask differs
+  (an evolving shift register). Host-tested; the emulator re-check is
+  pending [O].

@@ -198,11 +198,15 @@ unsigned live_tick(const int *track_len)
             changed |= 1u << t;
         } else if ((unsigned)par != tr->seen) {
             /* the gate wrapped: what was next is now playing; prepare the one after */
+            gen_mask m, was;
             sr_copy(&tr->sr_cur, &tr->sr_next);
             advance(&tr->sr_next, &tr->sr_cur, n);
-            store(tr, par ^ 1, loop_mask(tr, &tr->sr_next, len));
+            m = loop_mask(tr, &tr->sr_next, len);
+            was = ((gen_mask)tr->mask[par ^ 1][1] << 32) | tr->mask[par ^ 1][0];
+            store(tr, par ^ 1, m);
             tr->seen = (unsigned)par;
-            changed |= 1u << t;
+            if (m != was)               /* only an evolving pattern needs a re-arm */
+                changed |= 1u << t;
         }
     }
     return changed;
