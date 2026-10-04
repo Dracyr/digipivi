@@ -148,3 +148,14 @@ Pattern Visualization):
 Open (PV): each synth track a full instance, or the 4 synth tracks as
 pv.wtf's 4 parts (global density/clustering with per-track offsets, boolean
 mode across tracks).
+
+## RAM diet (PV: later)
+
+Mods share elekloader's 128 KB DDR reserve (code is copied there at boot).
+At leuclid 0.2 + seqp 0.3: engine .run 12.2 KB + .bss 2.0 KB, page 2.6 KB +
+0.3 KB, core ~0.5 KB = 17.6 KB.
+- `-Os` instead of `-O2`: gen 4964 -> 2672, live 4432 -> 2188, parts 2004 ->
+  1254 bytes (11.4 -> 6.1 KB). The gate is a bit test; speed is not the issue.
+- State: `int p[]` -> 16-bit fields; synth tracks only (4, not 8); one
+  register copy plus a tick count instead of two copies.
+- Drop what nothing calls (gen_dn2 is reference-only).
