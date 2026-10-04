@@ -20,7 +20,7 @@ from emu.session import Session, run_script
 from unicorn.m68k_const import (UC_M68K_REG_A7, UC_M68K_REG_D1, UC_M68K_REG_D3, UC_M68K_REG_D4,
                                 UC_M68K_REG_D6, UC_M68K_REG_A2, UC_M68K_REG_A4)
 
-PAST_TEST, TEST, EVENT = 0x40094574, 0x40094570, 0x400947ea
+PAST_TEST, TEST, EVENT, ENTRY = 0x40094574, 0x40094570, 0x400947ea, 0x400944fe
 PATDATA_PP = 0x4138e214
 
 
@@ -58,6 +58,23 @@ def main():
         events.append((round(s.ms, 1), R(UC_M68K_REG_D4), R(UC_M68K_REG_D3), notes, vel, ln))
     s.at(EVENT, event)
 
+    entries = []
+    def entry(uc_, a, sz, d):
+        sp = R(UC_M68K_REG_A7)
+        t, _pt, _x, st = struct.unpack('>4I', rd(sp + 4, 16))
+        entries.append((round(s.ms, 1), t, st))
+    s.at(ENTRY, entry)
+
+    reads = []
+    if os.environ.get('WATCH'):                  # PCs reading track 0's step words (play start)
+        import unicorn
+        from unicorn.m68k_const import UC_M68K_REG_PC
+        pt0 = struct.unpack('>I', rd(PATDATA_PP, 4))[0]
+        def rw(uc_, acc, addr, size, value, ud):
+            if len(reads) < 4000:
+                reads.append((round(s.ms, 1), '%x' % R(UC_M68K_REG_PC), (addr - pt0) // 2))
+        uc.hook_add(unicorn.UC_HOOK_MEM_READ, rw, begin=pt0, end=pt0 + 127)
+
     def track(t):
         pt = struct.unpack('>I', rd(PATDATA_PP, 4))[0]
         td = pt + 976 * t
@@ -79,7 +96,7 @@ def main():
     s.close()
     with wave.open(os.path.join(out, 'audio.wav'), 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm)
-    json.dump({'marks': marks, 'track0': state, 'passed': passed, 'events': events, 'solo': solo},
+    json.dump({'marks': marks, 'track0': state, 'passed': passed, 'events': events, 'entries': entries, 'reads': reads, 'solo': solo},
               open(os.path.join(out, 'fires.json'), 'w'))
     print('halted:', s.halted, 'marks:', [(l, round(ms)) for l, ms in marks])
     bounds = [0.0] + [ms for _l, ms in marks] + [1e12]
@@ -90,6 +107,7 @@ def main():
         ev = [e for e in events if inseg(e[0]) and e[1] == 0]
         print('after %-10s passed per track %s' % (name, [sum(1 for x in p if x[1] == t) for t in range(4)]))
         print('   t0 steps %s' % [st for _m, t, st in p if t == 0])
+        print('   t0 entries (ms, step) %s' % [(round(m_), st) for m_, t, st in entries if t == 0 and inseg(m_)][:40])
         print('   t0 events (step, notes, vel, len) %s' % [(e[2], e[3], e[4], e[5]) for e in ev])
     for name, v in state.items():
         print('%s: words %s' % (name, ' '.join(v['words'][:16])))
