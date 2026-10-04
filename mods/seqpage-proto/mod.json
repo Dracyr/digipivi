@@ -1,25 +1,25 @@
 {
  "id": "seqp",
- "version": "0.2",
+ "version": "0.3",
  "title": "Sequencer page (prototype)",
  "category": "Tests",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Throwaway prototype: a full-screen mod page (overlay mode) opened by a SEQUENCER row in the SOUND menu (FUNC+TRIG), a SEQUENCER row in GLOBAL SETTINGS, or TRIG pressed twice; the page keys pick its section, the encoders change eight values, NO closes. Each opener is a separate adapter source. Not for release.",
+ "description": "Throwaway prototype: a full-screen mod page (overlay mode) opened by a SEQUENCER row in the SOUND menu (FUNC+TRIG) or TRIG pressed twice; the page keys pick its section, the encoders change eight values (EUCLID and GLOBAL bound to the leuclid engine when it is installed), NO closes. Each opener is a separate adapter source; the GLOBAL SETTINGS adapter (settings.s + ev_settings) is left out: it keeps digiemu's first boot from settling. Not for release.",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
   "seqpage.c",
   "item.s",
   "sound.s",
-  "settings.s",
   "trigkey.c"
  ],
  "cflags": [
   "-DFILLRECT_AT=0x400dd292",
   "-DTEXTF_AT=0x400dde68",
   "-DTEXTBOX_AT=0x400de0b8",
-  "-DFONT5_AT=0x402315c8"
+  "-DFONT5_AT=0x402315c8",
+  "-DACTIVE_TRACK_AT=0x41367ce0"
  ],
  "defsym": {
   "STR_CTOR": "0x4018ac7c",
@@ -39,7 +39,8 @@
     "-DFILLRECT_AT=0x400dd506",
     "-DTEXTF_AT=0x400de0dc",
     "-DTEXTBOX_AT=0x400de32c",
-    "-DFONT5_AT=0x402319c8"
+    "-DFONT5_AT=0x402319c8",
+    "-DACTIVE_TRACK_AT=0x41368ce0"
    ],
    "defsym": {
     "STR_CTOR": "0x4018afc8",
@@ -80,11 +81,6 @@
    "event": "ev_draw",
    "fn": "seqp_draw",
    "order": 90
-  },
-  {
-   "event": "ev_settings",
-   "fn": "seqp_settings",
-   "order": 60
   }
  ],
  "requires": [
@@ -93,8 +89,13 @@
  "resources": {
   "names": [
    "ui:SOUND SEQUENCER",
-   "settings:SEQUENCER",
    "ui:TRIG page:TRIG"
   ]
- }
+ },
+ "weak": [
+  "live_get",
+  "live_set",
+  "live_get_part",
+  "live_set_part"
+ ]
 }

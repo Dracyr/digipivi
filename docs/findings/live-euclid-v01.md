@@ -52,5 +52,5 @@
 - At STOP track 1's step 0 was prepared twice (stock: once): 0.2 reported
   every loop wrap as a mask change, so the glue re-armed the track while
   stopped. Now a wrap counts as a change only when the new mask differs
-  (an evolving shift register). Host-tested; the emulator re-check is
-  pending [O].
+  (an evolving shift register). [V] Emulator re-check: step 0 prepared
+  once at STOP, as stock; both play segments unchanged.

@@ -1,6 +1,6 @@
 # A SOUND-menu entry and a full-screen mod page (DN mk1, OS 1.43, ported to 1.44)
 
-Status: **in progress (checkpoint)**. Tags: **[V]** verified two ways,
+Status: **prototype works on 1.43 in digiemu** (SOUND-menu row, page, sections, encoders, NO, TRIG-twice); 1.44 built and linted, addresses ported by signature [D]. Tags: **[V]** verified two ways,
 **[D]** read once in disassembly (or ported by signature), **[O]** open.
 
 ## 1. The SOUND menu (FUNC+TRIG)
@@ -86,13 +86,118 @@ site/subscription from mod.json:
 | (b) GLOBAL SETTINGS row "SEQUENCER" | `settings.s` + `item.s` | `ev_settings`; `settings:SEQUENCER` | no site of its own, as digihealth |
 | (c) TRIG on the TRIG page | `trigkey.c` | an `ev_key` after the page's | heuristic: two TRIG presses in a row, no other key pressed between them |
 
+**Default build (0.3): adapters (a) and (c).** (b) is left out of
+mod.json because it keeps digiemu's first boot from settling (section 6);
+`settings.s` stays in the folder.
+
 `item.s` holds the row (label "SEQUENCER", select → `seqpage_open(0)`, the
 stock "..." drawer, a no-op change). Sections EUCLID / GLOBAL / SHIFT REG /
 PITCH / MUTATE / VIEW on TRIG..LFO; eight slots named after `src/live.h`
-(EUCLID: PL1 RO1 PL2 RO2 / OP TRO LEN ON = LP_K1, LP_R1, LP_K2, LP_R2,
-LP_OP, LP_TRO, LP_LEN, LP_ON); values are the prototype's own 0..127
-until the page is wired to `live_set`/`live_get`. Bottom row: debug
-counters (opens, selects, encoder events, last encoder and delta).
+for EUCLID and GLOBAL, **bound to the leuclid engine** (`live_get/live_set`,
+`live_get_part/live_set_part`, weak imports, so the page also builds and
+runs alone, then showing "demo" values) on the active synth track
+(s32 at 1.43 0x41367ce0 / 1.44 0x41368ce0; MIDI tracks show track 1):
 
-Builds: `TARGET=dn143 scripts/build-mod.sh seqpage-proto` and `TARGET=dn1`
-(1.44): both lint OK with core 2.0a (RAM 2444 bytes).
+| section | A | B | C | D | E | F | G | H |
+|---|---|---|---|---|---|---|---|---|
+| EUCLID (DN2 layout over parts 1-2) | PL1 = part 1 LPP_DENS ×8 | RO1 = part 1 LPP_ROT | PL2 = part 2 LPP_DENS ×8 | RO2 = part 2 LPP_ROT | OP = part 2 LPP_LOGIC | TRO = LP_ROT | LEN = LP_LEN | ON = LP_ON |
+| GLOBAL | MODE = LP_MODE | LSTN = LP_LISTEN | DENS = LP_DENS ×8 | CLU = LP_CLU ×8 | ROT = LP_ROT | LEN = LP_LEN | ON = LP_ON | – |
+
+PL1/PL2 are the parts' **density offsets against the main density**
+(the simple choice; not converted to pulses), shown raw (−256..256); ×8
+= one detent moves 8/256. The engine clamps. One step per detent:
+the page accumulates the encoder counts and takes 4 counts as one step
+(digiemu's count; hardware [O]). SHIFT REG / PITCH / MUTATE / VIEW are
+placeholders (the page's own 0..127). Bottom row: debug counters
+("live"/"demo", opens, selects, encoder events, last encoder and delta).
+
+Builds: `TARGET=dn143 scripts/build-mod.sh seqpage-proto out/leuclid-0.2.elemod`
+and `TARGET=dn1 ... out/leuclid-0.2-os1.44.elemod` (1.44): both lint OK as
+core 2.0a > leuclid 0.2 > seqp 0.3; seqp alone also lints (imports weak).
+
+## 5. Evidence (1.43, digiemu)
+
+Build `out/dn143-seqpage-leuclid.syx` (core 2.0a > leuclid 0.2 > seqp 0.3,
+adapters (a)+(c)): fwcheck **settled at 1350M** (`out/check-seqp3`; `run`
+FAIL is only stock's documented 0x12a read). `tools/runkeys.py` on that
+folder with `tests/seqpage-nosettings.keys`; PNGs in `seqpage/`. (An
+earlier run on 0.2 without the engine, settled at 1750M, gave the same
+screens with the page's own values.)
+
+| snap | shows | tag |
+|---|---|---|
+| ![](seqpage/menu-bottom.png) | FUNC+TRIG, DOWN ×16: **SEQUENCER is the last SOUND row**, stock "..." on the right | [V] the site ran; the stock menu draws the row |
+| ![](seqpage/page-euclid.png) | YES on it: the page, EUCLID, track T1, `live o1 s1`: the row's select called `seqpage_open` once, the engine is linked | [V] |
+| ![](seqpage/page-euclid-enc.png) | A +3, C +5, H +2, H −1: PL1 24, PL2 40 (3 and 5 steps ×8), ON 1 then 0 (the engine clamps 0..1); `e4 E8 d-4` | [V] see 5.1 |
+| page-global / page-shiftreg / page-pitch / page-mutate / page-view .png | SYN1 / SYN2 / FLTR / AMP / LFO pick the section; the title, "n/6" and the tab underline follow | [V] |
+| page-global-enc.png | GLOBAL shows the engine's values (MODE 1, DENS 64, CLU 128); B +4: LSTN 3 (clamped 0..3) | [V] |
+| page-updown.png | DOWN, UP while open: nothing changes | [V] taken |
+| ![](seqpage/closed-menu.png) | NO: back to the SOUND menu, same row selected | [V] |
+| closed-main.png | a second NO closes the menu as stock does (the closing NO's release was taken) | [V] |
+| ![](seqpage/trig-twice.png) | adapter (c): TRIG, TRIG on the main page opens the page (`o2`), EUCLID values kept | [V] |
+| trig-closed.png | NO closes it | [V] |
+
+### 5.1 Encoders reach ev_enc while the page is open [V]
+
+`ev+12` is the encoder 1..8 (A..H: `E8` after H) and `ev+16` the signed
+delta. In digiemu one `turn X n` arrives as **one event with delta 4·n**
+(A +3 → 12 counts, H −1 → −4; digiemu sends 4 counts per detent,
+`encoder_counts = 4` in devices/digitone.toml, and the driver passes the
+counts through). The page accumulates and takes 4 counts as one step.
+Hardware scaling (counts vs detents, acceleration) is [O].
+
+### 5.2 The stock view under the page
+
+The page takes every key but PLAY/STOP/RECORD and every encoder, so the
+SOUND menu got no input while it was open: after NO it shows the same
+selected row as before (closed-menu.png) [V by screen]. It is still
+composed under the page every frame (`drawAll` runs before `ev_draw`)
+[D: core_draw]. A RAM diff of the menu object over the open period and
+a draw-count probe are [O] (probe written: scratch `seqpage/pseq.py`).
+
+## 6. Adapter (b), GLOBAL SETTINGS: breaks first boot in digiemu [V, cause O]
+
+The full build (all three adapters) **never settles**: twice, the same
+3000M instructions, 14433 frames, 5009 "overlays". The frames alternate
+between the main page and "INITIALIZING +DRIVE..." forever (probe from
+its pre-settle snapshot: 5-8 of ~20 frames per second, unchanged over 20
+emulated seconds). The same build without `settings.s` and its
+`ev_settings` subscription settles. During that time none of the mod's
+code runs except the no-op `ev_tick`/`ev_draw` handlers (call hooks).
+core's `ev_settings` site 0x40072a34 is in the SETTINGS menu's
+item **rebuild** 0x400725d4 (1.43): it clears the items (vtable slot 9),
+re-adds PROJECT, SONG, PATTERN, SOUNDS, MIDI CONFIG, SYSEX DUMP, AUDIO
+ROUTING, GLOBAL FX/MIX, CONTROL, … and restores the selection; it is
+called from the menu's ctor (0x40072f16) and from a std::function
+(0x40072a50), i.e. on some notification [D]. From the stuck build's
+pre-settle snapshot, 3 s of hooks saw no rebuild, no `addItem` and no
+`MenuItem` ctor call, so it is not a rebuild loop; what the row changed
+earlier in boot is [O]. digihealth adds its SYSTEM INFO row the same way;
+whether digihealth settles in digiemu was not tried [O]. Until then the
+SOUND-menu adapter is the one to use.
+
+## Open
+
+- [O] Why the GLOBAL SETTINGS row keeps first boot from settling (section 6).
+- [O] RAM diff of the SOUND menu object over an open page, and the menu's
+  draw count while covered (probe `seqpage/pseq.py`, scratch, not run).
+- [O] Encoder counts per detent and acceleration on hardware.
+- [O] Adapter (c) is a heuristic (two TRIG presses in a row, no FUNC); it
+  does not know which page is on screen. A check of the top view
+  (ViewController stack, by vtable) would make it exact.
+- [O] Option B (a real View) not built; see section 3.
+- [O] 1.44 at run time (digiemu runs 1.43 only); 1.44 values: site
+  0x4007dee2, STR_CTOR 0x4018afc8, DRAWDOTS 0x4007c100, fillRect 0x400dd506,
+  textf 0x400de0dc, text box 0x400de32c, FONT5 0x402319c8, active track
+  0x41368ce0 [D].
+
+## Reproduce
+
+```bash
+TARGET=dn143 scripts/build-mod.sh seqpage-proto out/leuclid-0.2.elemod
+cp out/dn143-seqpage-proto.syx out/dn143-seqpage-leuclid.syx
+(cd ref/digiemumac && .venv/bin/python -m emu.fwcheck $PWD/../../out/dn143-seqpage-leuclid.syx \
+   --out $PWD/../../out/check-seqp3 --no-timing)
+ref/digiemumac/.venv/bin/python tools/runkeys.py out/check-seqp3/work/build/dn1-*/ /tmp/x tests/seqpage-nosettings.keys
+TARGET=dn1 scripts/build-mod.sh seqpage-proto out/leuclid-0.2-os1.44.elemod   # 1.44
+```

@@ -12,6 +12,17 @@
  * TEXTBOX_AT, FONT5_AT). Slot names follow src/live.h (LP_*). */
 
 #include "seqpage.h"
+#include "live.h"
+
+#ifndef ACTIVE_TRACK_AT
+#error ACTIVE_TRACK_AT (s32 active track 0..7) comes from mod.json
+#endif
+/* the engine is optional: weak, 0 without leuclid */
+extern int live_get(int t, int param) __attribute__((weak));
+extern int live_set(int t, int param, int value) __attribute__((weak));
+extern int live_get_part(int t, int part, int param) __attribute__((weak));
+extern int live_set_part(int t, int part, int param, int value) __attribute__((weak));
+#define ENGINE (live_get != 0 && live_set != 0 && live_get_part != 0 && live_set_part != 0)
 
 #define KEY_PLAY_ 11
 #define KEY_STOP_ 12
@@ -34,16 +45,35 @@ typedef void (*textbox_t)(void *bmp, const void *font, int x, int y, int align, 
 static const char *const sec_name[6] = {
     "EUCLID", "GLOBAL", "SHIFT REG", "PITCH", "MUTATE", "VIEW"
 };
+/* EUCLID and GLOBAL are bound to the live engine (src/live.h) when the
+ * leuclid mod is present (weak imports; 0 when it is not). EUCLID is the DN2
+ * layout over parts 1-2 of the track's pv.wtf instance:
+ *   PL1/PL2 = part 1/2 density offset (LPP_DENS, against the main density),
+ *   RO1/RO2 = part rotation, OP = part 2's logic, TRO = main rotation,
+ *   LEN = LP_LEN, ON = LP_ON.  GLOBAL = the track's main values.
+ * Other sections: placeholders (the page's own 0..127). */
+enum { S_LOCAL, S_MAIN, S_PART };
+struct slot { const char *name; unsigned char kind, part, param, mult; };
+static const struct slot bound[2][8] = {
+    {{"PL1", S_PART, 0, LPP_DENS, 8}, {"RO1", S_PART, 0, LPP_ROT, 1},
+     {"PL2", S_PART, 1, LPP_DENS, 8}, {"RO2", S_PART, 1, LPP_ROT, 1},
+     {"OP", S_PART, 1, LPP_LOGIC, 1}, {"TRO", S_MAIN, 0, LP_ROT, 1},
+     {"LEN", S_MAIN, 0, LP_LEN, 1},   {"ON", S_MAIN, 0, LP_ON, 1}},
+    {{"MODE", S_MAIN, 0, LP_MODE, 1}, {"LSTN", S_MAIN, 0, LP_LISTEN, 1},
+     {"DENS", S_MAIN, 0, LP_DENS, 8}, {"CLU", S_MAIN, 0, LP_CLU, 8},
+     {"ROT", S_MAIN, 0, LP_ROT, 1},   {"LEN", S_MAIN, 0, LP_LEN, 1},
+     {"ON", S_MAIN, 0, LP_ON, 1},     {"-", S_LOCAL, 0, 0, 1}},
+};
 static const char *const slot_name[6][8] = {
     {"PL1", "RO1", "PL2", "RO2", "OP", "TRO", "LEN", "ON"},
-    {"DENS", "CLU1", "CLU2", "ROT", "LMOD", "OFS2", "OFS3", "OFS4"},
+    {"MODE", "LSTN", "DENS", "CLU", "ROT", "LEN", "ON", "-"},
     {"SRC2", "LEN", "PROB", "SEED", "GATE", "-", "-", "-"},
     {"MODE", "BASE", "ROOT", "SCAL", "5THS", "RNGE", "DLTA", "RHO"},
     {"-", "-", "-", "-", "-", "-", "-", "-"},
     {"TRK", "-", "-", "-", "-", "-", "-", "-"},
 };
 
-static int open_, section, value[6][8];
+static int open_, section, value[6][8], acc[8];
 static int swallow_no_release, keys_seen, dirty;
 /* evidence counters, shown on the page's bottom row */
 extern unsigned seqp_n_select;     /* item.s (menu adapters) */
@@ -100,20 +130,60 @@ int seqp_key(void *brain, void *ev)
     return 1;
 }
 
+static int track(void)
+{
+    int t = *(volatile int *)ACTIVE_TRACK_AT;
+    return (t >= 0 && t < 4) ? t : 0;      /* synth tracks only */
+}
+
+static const struct slot *slot_of(int i)
+{
+    if (section < 2 && ENGINE && bound[section][i].kind != S_LOCAL)
+        return &bound[section][i];
+    return 0;
+}
+
+static int slot_get(int i)
+{
+    const struct slot *b = slot_of(i);
+    if (!b)
+        return value[section][i];
+    if (b->kind == S_PART)
+        return live_get_part(track(), b->part, b->param);
+    return live_get(track(), b->param);
+}
+
+static void slot_add(int i, int steps)
+{
+    const struct slot *b = slot_of(i);
+    int v;
+    if (!b) {
+        v = value[section][i] + steps;
+        value[section][i] = v < 0 ? 0 : v > 127 ? 127 : v;
+        return;
+    }
+    v = slot_get(i) + steps * b->mult;
+    if (b->kind == S_PART)
+        live_set_part(track(), b->part, b->param, v);   /* clamps */
+    else
+        live_set(track(), b->param, v);
+}
+
 int seqp_enc(void *brain, void *ev)
 {
     int n = *(int *)((char *)ev + 12);
     int d = *(int *)((char *)ev + 16);
-    int *v;
     (void)brain;
     if (!open_)
         return 0;
     seqp_n_enc++; seqp_last_enc = n; seqp_last_delta = d;
     if (n >= 1 && n <= 8) {
-        v = &value[section][n - 1];
-        *v += d;
-        if (*v < 0) *v = 0;
-        if (*v > 127) *v = 127;
+        /* digiemu sends 4 counts per detent: one step per 4 counts */
+        acc[n - 1] += d;
+        d = acc[n - 1] / 4;
+        acc[n - 1] -= 4 * d;
+        if (d)
+            slot_add(n - 1, d);
     }
     dirty = 1;
     return 1;
@@ -136,18 +206,18 @@ void seqp_draw(void *bmp, void *ctrl)
     FILLRECT(bmp, 0, 0, 127, 63, 0);                   /* the whole frame is ours */
     FILLRECT(bmp, 0, 54, 127, 63, 1);                  /* title bar */
     FILLRECT(bmp, 1, 55, 126, 62, 0);
-    TEXTF(bmp, FONT5, 3, 57, -1, "SEQ");
+    TEXTF(bmp, FONT5, 3, 57, -1, "T%d", track() + 1);
     TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "%s", sec_name[section]);
     TEXTF(bmp, FONT5, 110, 57, -1, "%d/6", section + 1);
     for (i = 0; i < 8; i++) {
         x = 16 + 32 * (i & 3);
         yl = (i < 4) ? 44 : 24;
         TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXX", "%s", slot_name[section][i]);
-        TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%d", value[section][i]);
+        TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXX", "%d", slot_get(i));
     }
     for (i = 0; i < 6; i++)                            /* section tabs */
         FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);
     /* evidence: selects, encoder events, last encoder and delta */
-    TEXTF(bmp, FONT5, 2, 4, -1, "o%u s%u e%u E%u d%d", seqp_n_open, seqp_n_select, seqp_n_enc,
+    TEXTF(bmp, FONT5, 2, 4, -1, "%s o%u s%u e%u E%u d%d", ENGINE ? "live" : "demo", seqp_n_open, seqp_n_select, seqp_n_enc,
           seqp_last_enc, seqp_last_delta);
 }
