@@ -1,0 +1,85 @@
+# Ideas (not scheduled; record only)
+
+## Generators produce rhythm and pitch
+
+A generator returns a step mask **and** a note per generated trig. Euclid only
+makes the mask; pitch then comes from the step's existing note lock (freeze
+keeps locks on steps that stay on) or the track's default note.
+
+- DN2 indexes a generated trig's note and locks by its ordinal ("the n-th
+  Euclid trig"), not by step, so pitch follows the pulse under rotation
+  [D]. Worth copying for a live layer.
+- Freeze mode: write a note lock per generated trig. Needs the note-lock
+  storage and setter (Digitakt: note lock s8[64] at track_t+0x280 [D];
+  Digitone: being located).
+- Pitch sources:
+  - shift register (Turing-style): see "PV's designs" below.
+  - note list cycled by pulse ordinal;
+  - random in scale, chord arpeggio.
+- The shift register's top bit is also a gate stream: a third mask that
+  combines with gen1/gen2 through the same OR/XOR/AND/SUB.
+- A mutating register needs live mode: the step-fire hook (live Euclid) plus
+  a second hook where the sequencer reads the firing trig's note [O].
+- Use our own scale table; do not rely on a stock quantiser.
+
+## Controller modulation layer (Digitone)
+
+PV: breath/aftertouch routing is part of the Sound, so the same sounds must
+be used across patterns, which is acceptable. A mod screen per track can then
+read and write the stock routing of the current sound: no mod storage, no
+pattern-change handling. Pending: dn1-144-sequencer.md "Controller
+modulation" (slots, destinations vs LFO, setter, persistence check).
+
+## Density modulation
+
+Needs the live layer: replace the sequencer's trig-bit test with our mask,
+then density is a number in RAM that breath/mod wheel/macros can drive.
+
+## PV's designs: pv.wtf
+
+Sources: the post "Dancing around the rhythm space with Euclid"
+(https://pv.wtf/posts/euclidean-rhythms, 2025-12-22) and its sequencer
+(https://pv.wtf/playground/euclidean-sequencer, readable JS). What it has,
+and what each would take here:
+
+| feature (pv.wtf) | what it does | on the Digitone mk1 |
+|---|---|---|
+| Euclid (Bjorklund) | `euclideanRhythm(k, n)` | have it; **different start than DN2** (below) |
+| anti-Euclidean start/end | cluster hits at the start (or mirrored, the end) | pure function: port to C |
+| interpolation | move one hit one step at a time from rhythm A towards B (`t` 0..1); "clustering" morphs start-cluster -> Euclid -> end-cluster | pure function: port; a 4th generator parameter |
+| fold/cluster experiments, Numeric Repetitor (Noise Engineering's 16-step primes x factor, optional AND mask) | more rhythm sources | pure functions |
+| 4 parts, global or per-part length, density as an offset from one main density | perform by turning one knob | maps to tracks; density offset is mod state |
+| rotate, invert, force hit/rest | per part | invert = XOR all; force = override mask |
+| boolean mode | parts as layers combined with OR/XOR/AND/SUB | same as DN2's ops; SR as a layer too |
+| shift register | `srLength` bits; each tick the out bit re-enters as is (p = 1, lock), inverted (p = 0), or random (0.5), with bias between; the pattern view compensates rotation | small integer code; needs a PRNG (xorshift, seeded) |
+| contour SR (pitch) | bit 0 = trigger; the low `intervalBits` bits -> 0..1 -> an interval -4..+4 scale degrees, chosen from a distribution shaped by delta (walk <-> hop) and rho (fall <-> rise); then wrap/fold/clamp into a range, anchor back to centre every N beats; scale, modal shift, circle of fifths, root, base note | integer port with a precomputed interval table per (delta, rho) step; our own scale tables |
+| Strange-R | autoregressive melody: +delta walk, -delta hop (alternating direction), rho trend; per-note-class rho/delta | float-heavy: fixed point |
+| phrase looper | capture loops x/y/z of the pitch contour, play each back with a probability, rho walks an offset through the scale | **this is the "looper" in the brief**; needs live mode |
+
+Notes for the port:
+- The ColdFire here has no FPU (the firmware carries soft-float routines),
+  so use integers / fixed point; the distribution tables can be built at
+  parameter-change time, not per step.
+- **Euclid start position.** pv.wtf's Bjorklund and DN2's
+  `((i - rot)*k) mod n < k` give the same rhythms but different rotations:
+  46 of 152 (k, n) with n <= 16 differ, all rotations (E(5,8): DN2
+  `x.x.xx.x`, pv.wtf `x.xx.xx.`). [V] (pv.wtf's JS run in node against
+  tools/euclid_ref.py.) The interpolation/anti-Euclid modes are defined from
+  Bjorklund's output, so porting them means either carrying Bjorklund for
+  those modes or redefining their targets from the DN2 form. PV to choose.
+  - Why they differ [V]: DN2's rule puts pulse j at step ceil(j*n/k), the same
+    closed form for every length, so the long gap always comes first
+    (E(7,8) `x.xxxxxx`). Bjorklund's order falls out of its group merging
+    (E(7,8) `xxxxxxx.`). The rotation between them has no rule: E(2,7) 3,
+    E(3,7) 4, E(4,7) 0; only k = n-1 is regular (n-2). Over all 496 pairs
+    with 0 < k < n <= 32, "pv.wtf = DN2 mirrored" holds for 169 and an offset
+    from the inverse of k mod n for 44. Neither is hand-picked; converting
+    means carrying both algorithms.
+  - **Decision (PV): the DN2 rule everywhere.** It is one multiply and one
+    modulo per step, with no buffers, so it can also run per step in a live
+    layer. The anti-Euclid start/end rhythms build their positions directly
+    (no Bjorklund), and interpolation pairs the onsets of any two rhythms, so
+    only the Euclid endpoint changes; some morph midpoints land on other
+    rotations than pv.wtf's.
+- Frozen vs live: rhythm morphs and a locked SR freeze fine; a mutating SR,
+  Strange-R and the looper only make sense live (a new value each loop).
