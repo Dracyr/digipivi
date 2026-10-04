@@ -54,10 +54,13 @@ static const char *const sec_name[6] = {
  * SHIFT REG: SRC1-4 = which parts read the register (LPP_SRC, boolean mode),
  *   LEN / PROB (x8: 0 invert, 128 random, 256 lock) / SEED = the register,
  *   LSTN = the part heard.
+ * PITCH: PTCH (generated trigs play the register's melody), MODE (absolute /
+ *   intervals), SCAL, ROOT, BASE, RNGE, DLTA (walk <-> hop), RHO (fall <-> rise).
+ *   Modal, fifths, interval bits, window and anchor: a second page later.
  * Other sections: placeholders (the page's own 0..127). */
 enum { S_LOCAL, S_MAIN, S_PART };
 struct slot { const char *name; unsigned char kind, part, param, mult; };
-static const struct slot bound[3][8] = {
+static const struct slot bound[4][8] = {
     {{"PL1", S_PART, 0, LPP_DENS, 8}, {"RO1", S_PART, 0, LPP_ROT, 1},
      {"PL2", S_PART, 1, LPP_DENS, 8}, {"RO2", S_PART, 1, LPP_ROT, 1},
      {"OP", S_PART, 1, LPP_LOGIC, 1}, {"TRO", S_MAIN, 0, LP_ROT, 1},
@@ -70,12 +73,16 @@ static const struct slot bound[3][8] = {
      {"SRC3", S_PART, 2, LPP_SRC, 1}, {"SRC4", S_PART, 3, LPP_SRC, 1},
      {"LEN", S_MAIN, 0, LP_SR_LEN, 1}, {"PROB", S_MAIN, 0, LP_SR_PROB, 8},
      {"SEED", S_MAIN, 0, LP_SR_SEED, 1}, {"LSTN", S_MAIN, 0, LP_LISTEN, 1}},
+    {{"PTCH", S_MAIN, 0, LP_PITCH, 1}, {"MODE", S_MAIN, 0, LP_P_MODE, 1},
+     {"SCAL", S_MAIN, 0, LP_P_SCALE, 1}, {"ROOT", S_MAIN, 0, LP_P_ROOT, 1},
+     {"BASE", S_MAIN, 0, LP_P_BASE, 1}, {"RNGE", S_MAIN, 0, LP_P_RANGE, 1},
+     {"DLTA", S_MAIN, 0, LP_P_DELTA, 1}, {"RHO", S_MAIN, 0, LP_P_RHO, 1}},
 };
 static const char *const slot_name[6][8] = {
     {"PL1", "RO1", "PL2", "RO2", "OP", "TRO", "LEN", "ON"},
     {"MODE", "LSTN", "DENS", "CLU", "ROT", "LEN", "ON", "-"},
     {"SRC1", "SRC2", "SRC3", "SRC4", "LEN", "PROB", "SEED", "LSTN"},
-    {"MODE", "BASE", "ROOT", "SCAL", "5THS", "RNGE", "DLTA", "RHO"},
+    {"PTCH", "MODE", "SCAL", "ROOT", "BASE", "RNGE", "DLTA", "RHO"},
     {"-", "-", "-", "-", "-", "-", "-", "-"},
     {"TRK", "-", "-", "-", "-", "-", "-", "-"},
 };
@@ -145,7 +152,7 @@ static int track(void)
 
 static const struct slot *slot_of(int i)
 {
-    if (section < 3 && ENGINE && bound[section][i].kind != S_LOCAL)
+    if (section < 4 && ENGINE && bound[section][i].kind != S_LOCAL)
         return &bound[section][i];
     return 0;
 }
