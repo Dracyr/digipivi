@@ -1,34 +1,100 @@
 {
  "id": "seqp",
- "version": "0.1",
+ "version": "0.2",
  "title": "Sequencer page (prototype)",
  "category": "Tests",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "Throwaway prototype: a SEQUENCER row at the end of the SOUND menu (FUNC+TRIG), or TRIG pressed twice, opens a full-screen mod page; the page keys pick its section, the encoders change eight values, NO closes. Not for release.",
+ "description": "Throwaway prototype: a full-screen mod page (overlay mode) opened by a SEQUENCER row in the SOUND menu (FUNC+TRIG), a SEQUENCER row in GLOBAL SETTINGS, or TRIG pressed twice; the page keys pick its section, the encoders change eight values, NO closes. Each opener is a separate adapter source. Not for release.",
  "device": "digitone-mk1",
  "os": "1.43",
- "sources": ["seqp.c", "seqp.s"],
- "cflags": ["-DFILLRECT_AT=0x400dd292", "-DTEXTF_AT=0x400dde68", "-DTEXTBOX_AT=0x400de0b8", "-DFONT5_AT=0x402315c8"],
- "defsym": {"STR_CTOR": "0x4018ac7c", "DRAWDOTS": "0x4007c0e0"},
+ "sources": [
+  "seqpage.c",
+  "item.s",
+  "sound.s",
+  "settings.s",
+  "trigkey.c"
+ ],
+ "cflags": [
+  "-DFILLRECT_AT=0x400dd292",
+  "-DTEXTF_AT=0x400dde68",
+  "-DTEXTBOX_AT=0x400de0b8",
+  "-DFONT5_AT=0x402315c8"
+ ],
+ "defsym": {
+  "STR_CTOR": "0x4018ac7c",
+  "DRAWDOTS": "0x4007c0e0"
+ },
  "sites": [
-  {"addr": "0x4007dec2", "stock": "4cef7cfc0018", "op": "jsr", "target": "seqp_menu_hook"}
+  {
+   "addr": "0x4007dec2",
+   "stock": "4cef7cfc0018",
+   "op": "jsr",
+   "target": "seqp_sound_hook"
+  }
  ],
  "ports": {
   "1.44": {
-   "cflags": ["-DFILLRECT_AT=0x400dd506", "-DTEXTF_AT=0x400de0dc", "-DTEXTBOX_AT=0x400de32c", "-DFONT5_AT=0x402319c8"],
-   "defsym": {"STR_CTOR": "0x4018afc8", "DRAWDOTS": "0x4007c100"},
+   "cflags": [
+    "-DFILLRECT_AT=0x400dd506",
+    "-DTEXTF_AT=0x400de0dc",
+    "-DTEXTBOX_AT=0x400de32c",
+    "-DFONT5_AT=0x402319c8"
+   ],
+   "defsym": {
+    "STR_CTOR": "0x4018afc8",
+    "DRAWDOTS": "0x4007c100"
+   },
    "sites": [
-    {"addr": "0x4007dee2", "stock": "4cef7cfc0018", "op": "jsr", "target": "seqp_menu_hook"}
+    {
+     "addr": "0x4007dee2",
+     "stock": "4cef7cfc0018",
+     "op": "jsr",
+     "target": "seqp_sound_hook"
+    }
    ]
   }
  },
  "subscribe": [
-  {"event": "ev_key", "fn": "seqp_key", "order": 40},
-  {"event": "ev_enc", "fn": "seqp_enc", "order": 40},
-  {"event": "ev_tick", "fn": "seqp_tick", "order": 60},
-  {"event": "ev_draw", "fn": "seqp_draw", "order": 90}
+  {
+   "event": "ev_key",
+   "fn": "seqp_key",
+   "order": 40
+  },
+  {
+   "event": "ev_key",
+   "fn": "seqp_trig_key",
+   "order": 45
+  },
+  {
+   "event": "ev_enc",
+   "fn": "seqp_enc",
+   "order": 40
+  },
+  {
+   "event": "ev_tick",
+   "fn": "seqp_tick",
+   "order": 60
+  },
+  {
+   "event": "ev_draw",
+   "fn": "seqp_draw",
+   "order": 90
+  },
+  {
+   "event": "ev_settings",
+   "fn": "seqp_settings",
+   "order": 60
+  }
  ],
- "requires": ["core"],
- "resources": {"names": ["ui:SOUND SEQUENCER", "ui:TRIG page:TRIG"]}
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "names": [
+   "ui:SOUND SEQUENCER",
+   "settings:SEQUENCER",
+   "ui:TRIG page:TRIG"
+  ]
+ }
 }

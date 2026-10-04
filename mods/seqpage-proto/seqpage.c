@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* seqpage-proto: a full-screen mod page in "overlay mode".
- * Opened by the SEQUENCER row of the SOUND menu (seqp.s) or by TRIG pressed
- * twice in a row. While open:
+/* seqpage-proto: a full-screen mod page in "overlay mode". The page knows
+ * nothing about how it is opened: adapters (sound.s, settings.s, trigkey.c)
+ * only call seqpage_open(). While open:
  *   ev_draw clears the composed frame and draws the whole page;
  *   ev_key takes every key but PLAY/STOP/RECORD: TRIG..LFO pick the section,
  *     NO closes (and its release is taken too);
@@ -10,6 +10,8 @@
  * Nothing is drawn and no redraw is forced before the first key event.
  * Addresses per OS come from mod.json cflags (FILLRECT_AT, TEXTF_AT,
  * TEXTBOX_AT, FONT5_AT). Slot names follow src/live.h (LP_*). */
+
+#include "seqpage.h"
 
 #define KEY_PLAY_ 11
 #define KEY_STOP_ 12
@@ -42,18 +44,31 @@ static const char *const slot_name[6][8] = {
 };
 
 static int open_, section, value[6][8];
-static int swallow_no_release, prev_trig, keys_seen, dirty;
+static int swallow_no_release, keys_seen, dirty;
 /* evidence counters, shown on the page's bottom row */
-unsigned seqp_n_select, seqp_n_enc, seqp_last_enc, seqp_n_key;
+extern unsigned seqp_n_select;     /* item.s (menu adapters) */
+unsigned seqp_n_open, seqp_n_enc, seqp_last_enc, seqp_n_key;
 int seqp_last_delta;
-void *seqp_menu;
 
-void seqp_open(void *menu)          /* the SOUND menu row's select */
+void seqpage_open(int sec)
 {
-    seqp_menu = menu;
-    seqp_n_select++;
+    if (sec >= 0 && sec < 6)
+        section = sec;
+    seqp_n_open++;
     open_ = 1;
     dirty = 1;
+    keys_seen = 1;          /* opened by a user action: redraws may start */
+}
+
+void seqpage_close(void)
+{
+    open_ = 0;
+    dirty = 1;
+}
+
+int seqpage_is_open(void)
+{
+    return open_;
 }
 
 int seqp_key(void *brain, void *ev)
@@ -65,21 +80,9 @@ int seqp_key(void *brain, void *ev)
     keys_seen = 1;
     if (!open_) {
         if (swallow_no_release && id == KEY_NO_ && !(flags & 1)) {
-            swallow_no_release = 0;
+            swallow_no_release = 0;     /* the closing NO's release */
             return 1;
         }
-        if (!press)
-            return 0;
-        /* TRIG twice in a row (no FUNC, no other key between): open */
-        if (id == KEY_TRIG_ && !(flags & 2)) {
-            if (prev_trig) {
-                prev_trig = 0; open_ = 1; dirty = 1;
-                return 1;
-            }
-            prev_trig = 1;
-            return 0;
-        }
-        prev_trig = 0;
         return 0;
     }
     seqp_n_key++;
@@ -87,7 +90,8 @@ int seqp_key(void *brain, void *ev)
         return 0;
     if (press) {
         if (id == KEY_NO_) {
-            open_ = 0; swallow_no_release = 1; prev_trig = 0;
+            seqpage_close();
+            swallow_no_release = 1;
         } else if (id >= KEY_TRIG_ && id <= KEY_LFO_) {
             section = id - KEY_TRIG_;
         }
@@ -144,6 +148,6 @@ void seqp_draw(void *bmp, void *ctrl)
     for (i = 0; i < 6; i++)                            /* section tabs */
         FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);
     /* evidence: selects, encoder events, last encoder and delta */
-    TEXTF(bmp, FONT5, 2, 4, -1, "s%u e%u E%u d%d", seqp_n_select, seqp_n_enc,
+    TEXTF(bmp, FONT5, 2, 4, -1, "o%u s%u e%u E%u d%d", seqp_n_open, seqp_n_select, seqp_n_enc,
           seqp_last_enc, seqp_last_delta);
 }

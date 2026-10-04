@@ -63,3 +63,40 @@ snap trig-twice
 tap NO
 wait 300
 snap trig-closed
+tap NO
+wait 300
+press FUNC
+tap GLOBAL
+release FUNC
+wait 400
+snap settings-top
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+tap DOWN 80 120
+wait 300
+snap settings-bottom
+tap YES
+wait 300
+snap settings-page
+tap FLTR
+snap settings-page-pitch
+tap NO
+wait 300
+snap settings-closed

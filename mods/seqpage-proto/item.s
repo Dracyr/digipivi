@@ -1,21 +1,11 @@
 | SPDX-License-Identifier: GPL-2.0-or-later
-| seqpage-proto: a SEQUENCER row at the end of the SOUND menu (FUNC+TRIG).
-| Site (mod.json): the SOUND menu's item builder (1.43 0x4007d4f0, 1.44
-| 0x4007d510), its register restore after the last addItem (AFTERTOUCH):
-|   movem.l 24(sp),d2-d7/a2-a6     (6 bytes) -> jsr seqp_menu_hook
-| a4 = the menu there. The next instructions are lea 132(sp),sp ; rts.
-| Addresses per OS come from defsym: STR_CTOR, DRAWDOTS.
+| seqpage-proto: the "SEQUENCER" menu row, shared by the menu adapters
+| (sound.s, settings.s). Four callbacks in the MenuItem conventions
+| core_additem expects; select only calls seqpage_open(0).
+| STR_CTOR and DRAWDOTS (the stock "..." drawer of the SOUND menu's
+| controller rows) come from defsym per OS.
 
         .section .run, "ax"
-
-        .globl  seqp_menu_hook
-seqp_menu_hook:
-        pea     seqp_row
-        move.l  %a4, -(%sp)             | the menu
-        jsr     core_additem
-        addq.l  #8, %sp
-        movem.l 28(%sp), %d2-%d7/%a2-%a6 | the displaced restore (+4: our return)
-        rts
 
 | label() -> std::string through a0 (the stock labels' convention)
 seqp_label:
@@ -34,9 +24,9 @@ seqp_label:
 
 | select(payload, item): payload holds the menu (core_additem)
 seqp_select:
-        movea.l 4(%sp), %a0
-        move.l  (%a0), -(%sp)
-        jsr     seqp_open
+        addq.l  #1, seqp_n_select
+        clr.l   -(%sp)                  | section 0
+        jsr     seqpage_open
         addq.l  #4, %sp
         rts
 
@@ -46,7 +36,13 @@ seqp_change:
 
         .section .rodata
         .balign 4
+        .globl  seqp_row
 seqp_row:
         .long   seqp_label, seqp_select, DRAWDOTS, seqp_change
 str_label:
         .asciz  "SEQUENCER"
+
+        .section .bss
+        .balign 4
+        .globl  seqp_n_select
+seqp_n_select:  .skip 4
