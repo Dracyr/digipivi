@@ -169,3 +169,22 @@ quantizer parts (modal shift, fifths, interval bits, window, anchor) are
 deferred: the engine keeps them at pv.wtf's defaults (0, 0, 6 bits, wrap,
 none). If they never get a page, drop them in the RAM diet (and a coarser
 delta/rho grid shrinks the 5.2 KB interval table).
+
+## Release checklist (for loading with elekloader)
+
+Already true: format-2 mods, one .elemod per OS (1.43 / 1.44 via `ports`),
+`requires: core`, GPL-2.0-or-later, sites never overlap core's; lint and
+link clean with core 2.0a on 1.43 and 1.44, and together with digihealth 1.1
+on 1.43 (33.5 KB RAM). No upstreaming needed: users install a .elemod from
+file in the loader (or `elekloader.patch --mod`); only a listing in the
+loader's web shop would need a PR to elekloader's web/catalog.json, pinned
+to a release by sha256.
+
+Before a first release:
+- drop the dev controls (FUNC+LEFT/RIGHT; they clash with stock trig shift)
+  and their `ui:` claims; drop `conflicts: leproto`;
+- seqp: category Tests -> Sequencer; decide one mod (engine + page) or two;
+- ship only leuclid/seqp (not -test/-srtest/-pitchtest, seqp-bisect, probes);
+- a README: install, recovery (FUNC at power-on, send stock .syx), limits
+  (settings not saved across power-off), sha256 per .elemod;
+- publish the sources with any shared .elemod (GPL).
