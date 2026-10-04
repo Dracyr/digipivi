@@ -81,6 +81,8 @@ Notes for the port:
     (no Bjorklund), and interpolation pairs the onsets of any two rhythms, so
     only the Euclid endpoint changes; some morph midpoints land on other
     rotations than pv.wtf's.
+- Pitch (absolute and contour/intervals modes, quantizer) is ported and verified against
+  PV's JS: docs/findings/pitch.md, src/pitch.c.
 - Frozen vs live: rhythm morphs and a locked SR freeze fine; a mutating SR,
   Strange-R and the looper only make sense live (a new value each loop).
 
