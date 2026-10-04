@@ -1,0 +1,7 @@
+# Phase 0 smoke on the Digitone mk1: main screen, then play two seconds.
+wait 1000
+snap main
+tap PLAY
+wait 2000
+snap playing
+tap STOP
