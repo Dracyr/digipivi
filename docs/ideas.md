@@ -83,3 +83,34 @@ Notes for the port:
     rotations than pv.wtf's.
 - Frozen vs live: rhythm morphs and a locked SR freeze fine; a mutating SR,
   Strange-R and the looper only make sense live (a new value each loop).
+
+## Euclid parameters as first-class citizens (PV, Digitone)
+
+Goal: PL1/RO1/PL2/RO2/OP/TRO behave like stock parameters (p-lockable,
+modulated by LFO and controllers, MIDI CC), so there is no separate mod-only
+world to keep in mind.
+
+- **Not as real stock parameters.** The 79 logical parameters per track are a
+  fixed descriptor table; values live in the kit's sound_struct; p-locks
+  have a slot per parameter; LFO/controller modulation is applied by the
+  engine on the second CPU, which knows nothing about the sequencer. Adding
+  entries changes the stored formats (projects break on stock) and the
+  engine would modulate values nothing reads.
+- **Inside the mod, one evaluation path per parameter**, shaped like stock:
+  `effective = clamp(base + lock(step) + sum(depth * source))`, evaluated in
+  the live layer (step-fire hook, located: dn1-144-sequencer.md 2.4). The
+  page shows base and effective; the routing screen mirrors the stock
+  MODULATION SETUP layout (4 slots, dest + depth).
+  - base: Euclid page; persistence open.
+  - lock: stock gesture (hold trig + turn encoder); storage below.
+  - breath / mod wheel / aftertouch: live per-track words (found).
+  - LFO: read the LFO's current output if exposed in RAM [O].
+  - MIDI CC: hook the CC input path [O].
+- Research to do:
+  1. **P-lock slot 80.** Locks are `s16 @ +t*10319 + s*160 + p*2` with p < 79:
+     160 bytes = 80 slots per step, so slot 79 may be unused and saved with
+     the pattern. A free persistent per-step lock (one s16: a density lock,
+     or two packed bytes) [O].
+  2. LFO output values in RAM (main CPU or engine SRAM) [O].
+  3. MIDI CC input dispatch, for CCs to Euclid parameters [O].
+  4. Spare persistent bytes in track_t or the kit for base settings [O].
