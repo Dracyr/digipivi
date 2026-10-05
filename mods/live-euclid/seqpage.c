@@ -503,14 +503,15 @@ static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0)
 static void draw_pattern(void *bmp)
 {
     gen_mask rows[PARTS_N];
+    const gen_mask *r;                  /* walked, not rows[i]: see live.c ROWS */
     struct gen_sr sr;
     int t = track(), len = live_tracks[t].len, step = live_view(t, playing(), &sr), w = 1, x0 = 0, n, i;
     len = len < 1 ? 1 : len > 64 ? 64 : len;
     n = live_part_rows(t, rows);
     if (n) {
         int p = n <= 2 ? 12 : n == 3 ? 8 : 6, top = n == 1 ? 20 : 30;
-        for (i = 0; i < n; i++)
-            w = cells(bmp, rows[i], len, top - p * i - (p - 3), top - p * i, &x0);
+        for (r = rows; r < rows + n; r++, top -= p)
+            w = cells(bmp, *r, len, top - (p - 3), top, &x0);
     } else {
         int lens[PARTS_N], pulses[PARTS_N], k, at = 0, loop = 0;
         w = cells(bmp, live_display_mask(t), len, 11, 20, &x0);

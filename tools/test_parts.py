@@ -41,6 +41,7 @@ def load():
                                ctypes.POINTER(ctypes.c_int)]
     g.parts_rows.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int,
                              ctypes.POINTER(M)]
+    g.parts_rows.restype = M
     g.parts_lengths.argtypes = [ctypes.POINTER(CCfg), ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
     return g
 
@@ -105,7 +106,9 @@ def main():
             fails.append('random #%d mode %d L %d: C %#x Python %#x' % (n, mode, L, got, want))
         # the page's BOOL rows: each part's own pattern
         rows = (M * 4)()
-        g.parts_rows(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L, rows)
+        got2 = g.parts_rows(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L, rows)
+        if got2 != want:
+            fails.append('rows #%d: pattern C %#x Python %#x' % (n, got2, want))
         wr = [mask(outs[i], L) if lens[i] else 0 for i in range(4)]
         if list(rows) != wr:
             fails.append('rows #%d mode %d L %d: C %s Python %s' % (n, mode, L, list(rows), wr))

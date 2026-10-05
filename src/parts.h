@@ -57,10 +57,10 @@ void parts_lengths(const struct parts_cfg *c, int n, int *lens);
  * SR parts are silent). trk = the track's stored note trigs (bit s = step
  * s). */
 gen_mask parts_pattern(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n);
-/* Each part's own pattern over n steps (boolean mode: after its logic with
- * the part before; locked: within its own length), as parts_pattern
- * builds them: in boolean mode rows[listen] is the pattern. */
-void parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows);
+/* parts_pattern, and (rows not 0) each part's own pattern over n steps
+ * (boolean mode: after its logic with the part before; locked: within its
+ * own length): in boolean mode rows[listen] is the pattern. */
+gen_mask parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows);
 /* Each part's length and Euclid pulses over n steps (the counts
  * parts_pattern uses before rotation, logic, invert and forced steps). */
 void parts_counts(const struct parts_cfg *c, int n, int *lens, int *pulses);

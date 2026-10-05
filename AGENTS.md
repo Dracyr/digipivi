@@ -58,9 +58,15 @@ scripts/fetch-refs.sh
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch)
+# with the ColdFire size checks, outside `devenv shell` (it has no host gcc):
+PATH="$PATH:$PWD/.devenv/profile/bin" ELEKLOADER_CROSS=m68k-unknown-linux-gnu- make test
 TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
 TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
 ```
+
+`scripts/build-mod.sh` refuses `mvz`/`mvs` from an address register (gcc
+emits it for small indexes; Unicorn's JIT dies on it with SIGILL): if it
+trips, index with constant offsets or walk a pointer (live.c `ROWS`).
 
 Emulator: one digiemu run at a time (wait with
 `pgrep -f '^\S*python\S* -m emu'`); a mod must leave idle UI ticks cheap,

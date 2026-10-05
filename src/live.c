@@ -406,35 +406,32 @@ static void cfg_add(struct parts_cfg *c, int field, int off)
 
 /* One loop's mask for a track of track_len steps: a pattern of n steps
  * (LEN or the track's) repeated over the track; each repeat reads the
- * register and the stored trigs of its own steps (bits: 2 * 64 entries). */
+ * register and the stored trigs of its own steps (bits: 2 * 64 entries).
+ * rows (or 0): each part's pattern over the loop, in the same pass. */
 static gen_mask loop_mask(const struct parts_cfg *c, const unsigned *bits, int srlen, gen_mask trk,
-                          int n, int track_len)
+                          int n, int track_len, gen_mask *rows)
 {
-    gen_mask r = 0;
+    gen_mask r = 0, f = track_len >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << track_len) - 1, q[PARTS_N], *o;
+    const gen_mask *p;
     int i;
-    for (i = 0; i < track_len; i += n)
-        r |= parts_pattern(c, bits + i, srlen, trk >> i, n) << i;
-    return track_len >= 64 ? r : r & (((gen_mask)1 << track_len) - 1);
+    for (o = rows; o && o < rows + PARTS_N; o++)
+        *o = 0;
+    for (i = 0; i < track_len; i += n) {
+        r |= parts_rows(c, bits + i, srlen, trk >> i, n, rows ? q : 0) << i;
+        for (o = rows, p = q; o && o < rows + PARTS_N; o++, p++)
+            *o |= (*p << i) & f;
+    }
+    return r & f;
 }
 
 /* The page's BOOL rows (live_part_rows): per track and buffer, each part's
  * pattern as loop_mask builds it, with the kit's offsets (not the locks).
  * Built in boolean mode only. */
 static gen_mask rows[LIVE_TRACKS][2][PARTS_N];
-
-static void loop_rows(const struct parts_cfg *c, const unsigned *bits, int srlen, gen_mask trk,
-                      int n, int track_len, gen_mask *out)
-{
-    gen_mask r[PARTS_N], f = track_len >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << track_len) - 1;
-    int i, k;
-    for (k = 0; k < PARTS_N; k++)
-        out[k] = 0;
-    for (i = 0; i < track_len; i += n) {
-        parts_rows(c, bits + i, srlen, trk >> i, n, r);
-        for (k = 0; k < PARTS_N; k++)
-            out[k] |= (r[k] << i) & f;
-    }
-}
+/* Buffer b of track t's rows. Its own constant offsets, not rows[t][b]: gcc
+ * narrows that index with mvz.w from an address register, which digiemu's
+ * Unicorn dies on (scripts/build-mod.sh refuses it). */
+#define ROWS(t, b) ((b) ? rows[t][1] : rows[t][0])
 
 /* The cfg moved by offsets off[] (UI task only: one static copy). */
 static const struct parts_cfg *moved_cfg(const struct live_track *tr, const short *off)
@@ -449,25 +446,26 @@ static const struct parts_cfg *moved_cfg(const struct live_track *tr, const shor
 }
 
 /* The mask with the cfg moved by offsets off[]. */
-static gen_mask moved_mask(const struct live_track *tr, const short *off, const unsigned *bits, int n, int len)
+static gen_mask moved_mask(const struct live_track *tr, const short *off, const unsigned *bits, int n, int len,
+                           gen_mask *rows)
 {
-    return loop_mask(moved_cfg(tr, off), bits, tr->p[LP_SR_LEN], tr->stored, n, len);
+    return loop_mask(moved_cfg(tr, off), bits, tr->p[LP_SR_LEN], tr->stored, n, len, rows);
 }
 
 /* One loop's effective mask: the pattern moved by the kit's offsets, and on
  * each step with a lock, that step's bit of the pattern moved by the step's
  * values (its locks, the kit's offsets for the slots it does not lock).
  * One pattern per distinct set of values (a step whose values equal the
- * kit's takes the base bit). */
+ * kit's takes the base bit). rows (or 0): the base pattern's rows. */
 #define LIVE_VARIANTS 16
-static gen_mask effective_mask(const struct live_track *tr, const unsigned *bits, int len)
+static gen_mask effective_mask(const struct live_track *tr, const unsigned *bits, int len, gen_mask *rows)
 {
     static short vv[LIVE_VARIANTS][LIVE_KN];
     static gen_mask vm[LIVE_VARIANTS];
     int n = loop_n(tr, len), nv = 0, s, k, i;
     gen_mask m, b;
     short off[LIVE_KN];
-    m = moved_mask(tr, tr->koff, bits, n, len);
+    m = moved_mask(tr, tr->koff, bits, n, len, rows);
     if (!tr->nlocked)
         return m;
     for (s = 0; s < len; s++) {
@@ -486,7 +484,7 @@ static gen_mask effective_mask(const struct live_track *tr, const unsigned *bits
                 break;
         }
         if (i == nv) {
-            b = moved_mask(tr, off, bits, n, len);
+            b = moved_mask(tr, off, bits, n, len, 0);
             if (nv < LIVE_VARIANTS) {   /* more distinct values than that: no cache */
                 for (k = 0; k < LIVE_KN; k++)
                     vv[nv][k] = off[k];
@@ -555,12 +553,12 @@ static void put_mask(struct live_track *tr, int buf, gen_mask m)
 
 /* From the live register on: the rest of the gate's loop (buffer par; its
  * steps played keep their bits and notes) and the next loop (par ^ 1). */
-static void rebuild(struct live_track *tr, int par)
+static void rebuild(int t, struct live_track *tr, int par)
 {
     static unsigned bits[2 * GEN_MAX_STEPS];    /* UI task only; past the loop: 0 */
     struct gen_sr s;
     struct pitch_contour c;
-    int len = tr->len, from = tr->now + 1, i, x;
+    int len = tr->len, from = tr->now + 1, i, x, boolean = tr->cfg.mode == PARTS_BOOLEAN;
     gen_mask keep, m;
     sr_copy(&s, &tr->sr_now);
     pc_copy(&c, &tr->pc_now);
@@ -578,21 +576,15 @@ static void rebuild(struct live_track *tr, int par)
             tr->notes[par][i] = (unsigned char)x;
     }
     keep = from >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << from) - 1;
-    m = ((((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0]) & keep) | (effective_mask(tr, bits, len) & ~keep);
+    m = ((((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0]) & keep) | (effective_mask(tr, bits, len, boolean ? ROWS(t, par) : 0) & ~keep);
     put_mask(tr, par, m);
-    if (tr->cfg.mode == PARTS_BOOLEAN)
-        loop_rows(moved_cfg(tr, tr->koff), bits, tr->p[LP_SR_LEN], tr->stored, loop_n(tr, len), len,
-                  rows[tr - live_tracks][par]);
     for (i = 0; i < len; i++) {
         x = run_step(tr, &s, &c, i);
         bits[i] = s.bits;
         if (x >= 0)
             tr->notes[par ^ 1][i] = (unsigned char)x;
     }
-    put_mask(tr, par ^ 1, effective_mask(tr, bits, len));
-    if (tr->cfg.mode == PARTS_BOOLEAN)
-        loop_rows(moved_cfg(tr, tr->koff), bits, tr->p[LP_SR_LEN], tr->stored, loop_n(tr, len), len,
-                  rows[tr - live_tracks][par ^ 1]);
+    put_mask(tr, par ^ 1, effective_mask(tr, bits, len, boolean ? ROWS(t, !par) : 0));
 }
 
 unsigned live_tick(const int *track_len)
@@ -613,7 +605,7 @@ unsigned live_tick(const int *track_len)
         par = (int)(tr->parity & 1);
         was0 = tr->mask[par ^ 1][0];
         was1 = tr->mask[par ^ 1][1];
-        rebuild(tr, par);
+        rebuild(t, tr, par);
         tr->dirty = 0;
         /* a change: re-arm; a wrap alone: only if the next loop differs (an evolving
          * register), so a steady pattern costs the stopped sequencer nothing */
@@ -704,9 +696,10 @@ gen_mask live_display_mask(int t)
 int live_part_rows(int t, gen_mask *out)
 {
     struct live_track *tr;
-    gen_mask past;
+    gen_mask past, *o;
+    const gen_mask *nx, *cu;
     unsigned par;
-    int k, n;
+    int n;
     if ((unsigned)t >= LIVE_TRACKS)
         return 0;
     tr = &live_tracks[t];
@@ -717,8 +710,10 @@ int live_part_rows(int t, gen_mask *out)
     n = clampi(moved_cfg(tr, tr->koff)->listen, 0, PARTS_N - 1) + 1;
     past = tr->dirty || tr->now < 0 ? 0                  /* as live_display_mask */
          : tr->now >= 63 ? ~(gen_mask)0 : ((gen_mask)1 << (tr->now + 1)) - 1;
-    for (k = 0; k < n; k++)
-        out[k] = (rows[t][par ^ 1][k] & past) | (rows[t][par][k] & ~past);
+    nx = ROWS(t, !par);
+    cu = ROWS(t, par);
+    for (o = out; o < out + n; o++)
+        *o = (*nx++ & past) | (*cu++ & ~past);
     return n;
 }
 

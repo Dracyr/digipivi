@@ -156,14 +156,15 @@ gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t)
 
     r = a;
     made = 0;
+    for (i = 0; i < ca; i++)
+        cur[i] = sa[i];                 /* r's hits in order, kept as they move */
     while (made < nmoves) {
         moved = 0;
         for (i = 0; i < ca; i++) {
             int idx = order[i], c, d, np;
             if (made >= nmoves)
                 break;
-            onsets(r, n, cur);         /* the idx-th hit as it stands now */
-            c = cur[idx];
+            c = cur[idx];              /* the idx-th hit as it stands now */
             d = wrap(sb[idx] - c, n);
             if (d) {
                 np = c + (d > 0 ? 1 : -1);
@@ -176,6 +177,19 @@ gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t)
                     r |= BIT(np);
                     made++;
                     moved = 1;
+                    /* a step to a free neighbour keeps the order, except across
+                     * the end: the last hit becomes the first, or the first the last */
+                    if (np == 0 && c == n - 1) {
+                        for (j = ca - 1; j > 0; j--)
+                            cur[j] = cur[j - 1];
+                        cur[0] = 0;
+                    } else if (np == n - 1 && c == 0) {
+                        for (j = 0; j < ca - 1; j++)
+                            cur[j] = cur[j + 1];
+                        cur[ca - 1] = (signed char)(n - 1);
+                    } else {
+                        cur[idx] = (signed char)np;
+                    }
                 }
             }
         }

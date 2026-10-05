@@ -185,6 +185,34 @@ leuclid 0.9 (1.44): .run 36709, .bss 7076 bytes, 5 sites (0.8: 33016,
 `dn144-live-euclid.syx`
 `b5bc685c9f68d1b7952520a86c092693df75210605798be0648c944c2a3ffb88`.
 
+## Emulator crash and CLUS lag (BOOL4 + PLAY)
+
+PV: digiemu 0.3.0 (the app) died with SIGILL after BOOL4 and PLAY, and
+turning CLUS was laggy. Both from the 0.9 pattern-view build; fixed.
+
+- **Crash [V]** (`tests/bool4-play09.keys`, release; our runner died too,
+  exit 132). A block trace in a crash-proof ring (mmap) ended in
+  `live_part_rows`, in a block holding `mvz.w %a0,%d1`: gcc narrows a small
+  index (`rows[t][par]`, the BOOL row loop) with MVZ from an address
+  register. Legal ColdFire, but Unicorn's JIT dies on it; the build before
+  the view had none. Rewritten (`ROWS()`, pointer walks), and
+  `scripts/build-mod.sh` now refuses any `mvz`/`mvs` from an address
+  register (objdump of every object; it found all 12). The run then
+  completes; fwcheck: only stock's 0x12a read.
+- **Lag [V]**: per-call cost in executed code bytes (hooked `live_tick`,
+  `seqp_draw`) during six CLUS detents in BOOL4: a UI tick up to **79 MB**
+  (~25M instructions). Flat profile: `gen_interp` (the clustering morph)
+  rebuilt every hit's position (64-bit bit tests over n) for every single
+  move: O(passes x hits x n). It now keeps the sorted hits as they move (a
+  step to a free neighbour keeps the order; across the end it rotates):
+  same result on all 551,008 morph inputs (n 1-64, every k, CLUS 0-256,
+  against the old code), worst tick **5.3 MB**. The BOOL rows came from a
+  second pass over the parts; now from the mask's own pass
+  (`parts_rows` returns the pattern and fills the rows): worst tick
+  **2.7 MB**, ~30x below the first build; a frame's draw is ~0.9 MB.
+  livecheck `lock09`: 325 steps, 0 differ. `view-bool4*.png` re-shot (part 4
+  ANDs the live register: its row depends on the moment).
+
 ## Reproduce
 
 ```bash
@@ -196,6 +224,7 @@ export DNOS=1.44; PY=ref/digiemumac/.venv/bin/python
 R=$D/$(echo out/check-p09r/work/build/dn1-*) T=$D/$(echo out/check-p09t/work/build/dn1-*) P=$D/$(echo out/check-p09p/work/build/dn1-*)
 $PY tools/runkeys.py $R out/p09c/seqpage tests/seqpage09.keys
 $PY tools/runkeys.py $R out/p10c/view tests/euclid-view09.keys
+$PY tools/runkeys.py $R out/p10c/bool4 tests/bool4-play09.keys
 $PY tools/ledsnap.py $R tests/seqpage09.keys out/p09c/seqpage-leds
 $PY tools/livecheck.py $R tests/lock09.keys 1 --png out/p09c/lock
 $PY tools/ledsnap.py $T tests/page-rec09.keys out/p09c/pagerec

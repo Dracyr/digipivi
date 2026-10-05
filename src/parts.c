@@ -128,30 +128,27 @@ static void build(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_
     }
 }
 
-void parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows)
+gen_mask parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows)
 {
-    int lens[PARTS_N], i;
+    int lens[PARTS_N], i, off = 0;
+    gen_mask out[PARTS_N], r = 0, *o = rows ? rows : out;
     if (n <= 0 || n > GEN_MAX_STEPS) {
         for (i = 0; i < PARTS_N; i++)
-            rows[i] = 0;
-        return;
+            o[i] = 0;
+        return 0;
     }
-    build(c, sr, srlen, trk, n, lens, rows);
+    build(c, sr, srlen, trk, n, lens, o);
+    if (c->mode == PARTS_BOOLEAN)
+        return o[clampi(c->listen, 0, PARTS_N - 1)];
+    for (i = 0; i < PARTS_N; i++) {            /* the parts one after another */
+        if (lens[i])
+            r |= (o[i] & full(lens[i])) << off;
+        off += lens[i];
+    }
+    return r & full(n);
 }
 
 gen_mask parts_pattern(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n)
 {
-    int lens[PARTS_N], i, off = 0;
-    gen_mask out[PARTS_N], r = 0;
-    if (n <= 0 || n > GEN_MAX_STEPS)
-        return 0;
-    build(c, sr, srlen, trk, n, lens, out);
-    if (c->mode == PARTS_BOOLEAN)
-        return out[clampi(c->listen, 0, PARTS_N - 1)];
-    for (i = 0; i < PARTS_N; i++) {            /* the parts one after another */
-        if (lens[i])
-            r |= (out[i] & full(lens[i])) << off;
-        off += lens[i];
-    }
-    return r & full(n);
+    return parts_rows(c, sr, srlen, trk, n, 0);
 }

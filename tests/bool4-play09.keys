@@ -1,0 +1,55 @@
+# leuclid 0.9 (release): BOOL4 playing, CLUS turned on EUCLID and on PART 4
+# (PV: a crash and lag after BOOL4 + PLAY).
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 500
+turn D +3
+wait 500
+snap bool4
+tap PLAY
+wait 1500
+snap play1
+turn C -1 60
+turn C -1 60
+turn C -1 60
+turn C -1 60
+turn C -1 60
+turn C -1 60
+wait 300
+snap clus-down
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+wait 300
+snap clus-up
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+snap part4
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+wait 300
+snap part4-clus
+tap TRIG
+wait 1000
+snap back
+tap STOP
+wait 300
