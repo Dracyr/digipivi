@@ -20,7 +20,7 @@
 
 /* track parameters */
 enum live_param {
-    LP_ON,       /* 0/1: the track plays the generated pattern (with its trigs: LP_TRIG) */
+    LP_ON,       /* 0/1: the track plays the generated pattern in place of its stored trigs */
     LP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track.
                   * 0.8: not on the page and not loaded from saves (test presets only) */
     LP_MODE,     /* PARTS_LOCKED (0.8 default) / PARTS_BOOLEAN (0.7 and before) */
@@ -47,21 +47,7 @@ enum live_param {
     LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     LP_P_WINDOW, /* intervals: enum pitch_window */
     LP_P_ANCHOR, /* intervals: back to the centre every N loops, 0 never */
-    LP_TRIG,     /* enum live_trig: how the generated pattern meets the stored note trigs */
     LP_COUNT
-};
-
-/* LP_TRIG: the gate's last stage, after parts, logic, LISTEN and the locks.
- * stored = the step word's note-trig bit (bit 0) as the gate reads it, so a
- * trig recorded while playing counts from its next read; gen = the
- * generated pattern's bit. The register ticks once per track step whatever
- * the mode. */
-enum live_trig {
-    LIVE_TRIG_REPL,     /* gen (0.6 and before: the stored trigs are replaced) */
-    LIVE_TRIG_OR,       /* stored | gen */
-    LIVE_TRIG_AND,      /* stored & gen */
-    LIVE_TRIG_XOR,      /* stored ^ gen */
-    LIVE_TRIG_COUNT
 };
 
 /* LP_PITCH (page: PTCH). The engine computes the same notes for TRIG and
@@ -86,28 +72,11 @@ enum live_part_param {
     LPP_COUNT
 };
 
-/* Offsets ("kit slots", docs/findings/plocks.md): LIVE_KN per track, each
- * an offset added to one engine field (its target), in whole steps of that
- * target's unit (live_target_unit), except LP_LISTEN, where a value v > 0
- * means "hear part v" (1-4) and 0 or less means the page's part, so 0 is
- * still "no change". The Sound's parameter slot value applies
- * to the whole track, a p-lock on a step replaces it for that step's gate
- * only ("this step's gate": the step fires iff the pattern built with the
- * step's values has a hit there). 0 everywhere = no change. */
-#define LIVE_KN 3
-#define LIVE_NOLOCK (-128)
-/* A target is a field in lepd.c's numbering: a live_param below LP_TRIG
- * (its own number), or LIVE_FIELD_PARTS + part * LPP_COUNT + a
- * live_part_param; LP_TRIG (0.7) is field LIVE_FIELD_TRIG, after the parts,
- * so 0.6's numbers (and saves) stay valid. Only the part model's fields can be
- * targets (they shape the mask): LP_DENS, LP_CLU, LP_ROT, LP_LISTEN, and
- * each part's LPP_DENS, LPP_LEN, LPP_CLU, LPP_ROT. Defaults (PV): DENS,
- * CLU, LISTEN. Part densities scale with the main density and part
- * clusterings add to the main one, so a DENS or CLU offset moves every part. */
-#define LIVE_FIELD_PARTS 23                 /* = LP_TRIG: the live_params of 0.6 */
+/* A field in lepd.c's numbering: a live_param (its own number), or
+ * LIVE_FIELD_PARTS + part * LPP_COUNT + a live_part_param. */
+#define LIVE_FIELD_PARTS LP_COUNT
 #define LIVE_FIELD_PART(part, param) (LIVE_FIELD_PARTS + (part) * LPP_COUNT + (param))
-#define LIVE_FIELD_TRIG LIVE_FIELD_PART(PARTS_N, 0)    /* 55 */
-#define LIVE_FIELDS (LIVE_FIELD_TRIG + 1)
+#define LIVE_FIELDS LIVE_FIELD_PART(PARTS_N, 0)
 
 struct live_track {
     int p[LP_COUNT];
@@ -125,10 +94,6 @@ struct live_track {
     volatile unsigned last;     /* gate: the last step it saw (a wrap = a smaller step) */
     unsigned seen;              /* tick: the parity it last acted on */
     int dirty;                  /* tick: parameters changed, rebuild both buffers */
-    short koff[LIVE_KN];        /* the kit's offsets (whole steps) */
-    signed char lock[LIVE_KN][64];  /* per-step locks (whole steps), LIVE_NOLOCK = none */
-    unsigned char target[LIVE_KN];  /* which field each offset moves */
-    unsigned char nlocked;      /* steps with any lock (a shortcut for build) */
     gen_mask stored;            /* the track's stored note trigs (live_set_stored): source TRK */
     unsigned char note;         /* the track's NOTE (live_set_note) */
     signed char kscale;         /* its keyboard SCALE: -1 chromatic, 0..34 (live_set_kbd) */
@@ -136,8 +101,8 @@ struct live_track {
 };
 
 extern struct live_track live_tracks[LIVE_TRACKS];
-/* Bumped by every live_init, live_set*, live_force (not by offsets/locks
- * or live_set_note): lets the glue skip work while nothing changed. */
+/* Bumped by every live_init, live_set*, live_force (not by
+ * live_set_note): lets the glue skip work while nothing changed. */
 extern unsigned live_gen;
 
 /* The track's default note (the firmware's NOTE, track_t + 0x3c0) sets the
@@ -176,7 +141,7 @@ gen_mask live_display_mask(int t);
 int live_snapshot(int t, gen_mask *m, signed char *notes);
 /* UI task, boolean mode: parts 1..LISTEN+1's own patterns (each after its
  * logic with the one before; the last is the one heard), mixed as
- * live_display_mask (the kit's offsets, not the locks). -> how many (0 in
+ * live_display_mask. -> how many (0 in
  * locked mode). out: PARTS_N entries. */
 int live_part_rows(int t, gen_mask *out);
 /* UI task, for the page. The hits in the next loop: the whole loop built
@@ -197,13 +162,6 @@ int live_get(int t, int param);
 int live_set(int t, int param, int value);                 /* clamps; returns the value kept */
 int live_get_part(int t, int part, int param);
 int live_set_part(int t, int part, int param, int value);  /* clamps; returns the value kept */
-/* Offsets (see LIVE_KN). Each returns the value kept and marks the track
- * dirty only when something changed, so the glue may call them every tick.
- * live_set_target: 0 when the field cannot be a target (nothing changes). */
-int live_set_target(int t, int k, int field);
-int live_target_unit(int field);                     /* engine units per offset step, 0 = not a target */
-int live_set_offset(int t, int k, int v);            /* -127..127 */
-int live_set_lock(int t, int k, int step, int v);    /* -127..127 or LIVE_NOLOCK */
 /* A forced step within a part: 1 on, 0 off, -1 none. */
 void live_force(int t, int part, int step, int state);
 /* The register is live (0.9, Turing-style): it ticks once per track step as
@@ -228,13 +186,10 @@ gen_mask live_current_mask(int t);
  * step, 0..len-1; or -1 (stopped, off, or no step yet) with sr = the
  * register at the current loop's start. For the page's view. */
 int live_view(int t, int playing, struct gen_sr *sr);
-/* Either thread. The gate's last stage (LP_TRIG) for track t: gen and
- * stored are 0/1. The LEDs use it too, so they show what the gate plays. */
-int live_combine(int t, int gen, int stored);
-/* Interrupt level. Is track t gated? If so 1/0: does the step fire; else -1
- * (leave the stored trig alone). first = the first of the two reads of a step
- * (only it may flip the loop parity); stored = the step word as read now
- * (bit 0: a stored note trig; the rest is ignored). */
-int live_gate(int t, int step, int first, unsigned stored);
+/* Interrupt level. Is track t gated? If so 1/0: does the step fire (the
+ * generated pattern's bit; the stored trig does not count); else -1 (leave
+ * the stored trig alone). first = the first of the two reads of a step (only
+ * it may flip the loop parity). */
+int live_gate(int t, int step, int first);
 
 #endif /* LIVE_H */

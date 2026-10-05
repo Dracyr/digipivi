@@ -7,9 +7,9 @@ Per scenario: track and part parameters and forced steps set at random,
 live_tick at every step (the UI task runs far more often than steps), the
 gate's two reads per step, loop wraps, and knob turns in the middle of a loop.
 Each scenario also has a stored trig pattern (the step words the gate reads),
-which changes while playing (live recording), and a TRIG mode (LP_TRIG).
-Also 0.8's seed (taken at the first ON) and NOTE (root/base), and lepd.c's
-project data on the host (version 2; 0.6/0.7 blocks load as they played).
+which changes while playing (live recording): parts with source TRK play it.
+Also the seed (taken at the first ON), NOTE (root/base) and the keyboard,
+and lepd.c's project data on the host.
 Also cross-compiles live.c + parts.c + gen.c for the ColdFire.
 """
 import ctypes
@@ -40,22 +40,14 @@ def load():
     g.live_force.argtypes = [ctypes.c_int] * 4
     g.live_tick.argtypes = [ctypes.POINTER(ctypes.c_int)]
     g.live_tick.restype = ctypes.c_uint
-    g.live_gate.argtypes = [ctypes.c_int] * 3 + [ctypes.c_uint]
+    g.live_gate.argtypes = [ctypes.c_int] * 3
     g.live_gate.restype = ctypes.c_int
-    g.live_combine.argtypes = [ctypes.c_int] * 3
-    g.live_combine.restype = ctypes.c_int
     g.live_set_note.argtypes = [ctypes.c_int] * 2
     g.live_set_kbd.argtypes = [ctypes.c_int] * 3
     g.live_get.argtypes = [ctypes.c_int] * 2
     g.live_get.restype = ctypes.c_int
     g.live_note.argtypes = [ctypes.c_int] * 2
     g.live_note.restype = ctypes.c_int
-    g.live_set_target.argtypes = [ctypes.c_int] * 3
-    g.live_set_target.restype = ctypes.c_int
-    g.live_set_offset.argtypes = [ctypes.c_int] * 3
-    g.live_set_offset.restype = ctypes.c_int
-    g.live_set_lock.argtypes = [ctypes.c_int] * 4
-    g.live_set_lock.restype = ctypes.c_int
     g.live_current_mask.argtypes = [ctypes.c_int]
     g.live_current_mask.restype = ctypes.c_ulonglong
     g.live_set_stored.argtypes = [ctypes.c_int, ctypes.c_ulonglong]
@@ -121,39 +113,14 @@ def scenario(g, rnd, fails):
         if i == L.P_SCALE:
             tr.apply_key()
 
-    def offset(k, v):
-        tr.koff[k] = g.live_set_offset(t, k, v)
-
-    def lock(k, s, v):
-        tr.locks[k][s] = g.live_set_lock(t, k, s, v)
-
-    def random_offsets():
-        r = rnd.random()
-        if r < 0.3:
-            k = rnd.randint(0, L.KN - 1)
-            f = rnd.choice([L.DENS, L.CLU, L.ROT, L.LISTEN] + [L.part_field(pt, q) for pt in range(4)
-                                                      for q in (L.PDENS, L.PLEN, L.PCLU, L.PROT)])
-            assert g.live_set_target(t, k, f) == f
-            tr.target[k] = f
-        elif r < 0.6:
-            offset(rnd.randint(0, L.KN - 1), rnd.choice([0, rnd.randint(-127, 127), rnd.randint(-20, 20),
-                                                         rnd.randint(0, 4)]))
-        else:
-            k = rnd.randint(0, L.KN - 1)
-            v = rnd.choice([L.NOLOCK, 0, rnd.randint(-127, 127), rnd.randint(-16, 16), rnd.randint(0, 4)])
-            lock(k, rnd.randint(0, track_len - 1), v)
-
     def random_knob():
-        if rnd.random() < 0.3:
-            random_offsets()
-            return
         if rnd.random() < 0.25 and tr.p[L.PITCH]:
             random_pitch()
             return
         if rnd.random() < 0.4:
-            i = rnd.choice([L.MODE, L.LISTEN, L.DENS, L.CLU, L.ROT, L.TRIG])
+            i = rnd.choice([L.MODE, L.LISTEN, L.DENS, L.CLU, L.ROT])
             setp(i, {L.MODE: rnd.randint(0, 1), L.LISTEN: rnd.randint(0, 3), L.DENS: rnd.randint(0, 256),
-                     L.CLU: rnd.randint(0, 256), L.ROT: rnd.randint(-40, 40), L.TRIG: rnd.randint(-1, 4)}[i])
+                     L.CLU: rnd.randint(0, 256), L.ROT: rnd.randint(-40, 40)}[i])
         else:
             i = rnd.choice(list(PART_FIELDS))
             setpart(rnd.randint(0, 3), i, {L.EN: rnd.randint(0, 1), L.PDENS: rnd.randint(-256, 256),
@@ -164,12 +131,9 @@ def scenario(g, rnd, fails):
     setp(L.ON, 1)
     if rnd.random() < 0.5:                    # 0.8's default is LOCKED: boolean half the time
         setp(L.MODE, 1)
-    if rnd.random() < 0.8:
-        setp(L.TRIG, rnd.randint(0, 3))
-    # the stored note trigs (bit 0 of each step word; other bits are noise the gate must ignore)
+    # the stored note trigs (bit 0 of each step word), for parts with source TRK
     dens = rnd.choice([0.0, 0.1, 0.25, 0.5, 0.9])
     stored = [1 if rnd.random() < dens else 0 for _ in range(64)]
-    noise = [rnd.randint(0, 0xffff) & ~1 for _ in range(64)]
 
     def push_stored():                        # the glue reads the step words every UI tick
         g.live_set_stored(t, sum(b << s for s, b in enumerate(stored)))
@@ -181,9 +145,6 @@ def scenario(g, rnd, fails):
         random_knob()
     for _ in range(rnd.randint(0, 4)):
         force(rnd.randint(0, 3), rnd.randint(0, 63), rnd.choice([1, 0, -1]))
-    if rnd.random() < 0.6:
-        for _ in range(rnd.randint(1, 12)):
-            random_offsets()
     if rnd.random() < 0.6:
         setp(L.PITCH, rnd.choice([L.PITCH_TRIG, L.PITCH_REPL]))
         for _ in range(rnd.randint(0, 6)):
@@ -246,13 +207,11 @@ def scenario(g, rnd, fails):
                 g.live_tick(lens)
                 rerun(step)
             want = lp['want']
-            word = stored[step] | noise[step]
-            a = g.live_gate(t, step, 1, word)
-            b = g.live_gate(t, step, 0, word)
-            w = L.combine(tr.p[L.TRIG], want[step], stored[step])
-            if a != w or b != a:
-                fails.append('track %d len %d p %s loop %d step %d: C %d/%d, want %d (gen %d stored %d)'
-                             % (t, track_len, tr.p, loop, step, a, b, w, want[step], stored[step]))
+            a = g.live_gate(t, step, 1)
+            b = g.live_gate(t, step, 0)
+            if a != want[step] or b != a:
+                fails.append('track %d len %d p %s loop %d step %d: C %d/%d, want %d'
+                             % (t, track_len, tr.p, loop, step, a, b, want[step]))
                 return
             if step == 0:                     # the LEDs' view: the loop the gate is in
                 lm = g.live_current_mask(t)
@@ -274,7 +233,7 @@ def scenario(g, rnd, fails):
                 if tr.p[L.MODE] == 1:         # BOOL: the page's rows, the next loop's
                     nbits = tr.run(*lp['end'], 0, track_len)[0]
                     wr = [sum(1 << s for s in range(track_len) if row[s]) for row in tr.plain_rows(nbits, track_len)]
-                    if list(rows)[:nr] != wr or (all(x == L.NOLOCK for k in tr.locks for x in k) and wr[-1] != nm):
+                    if list(rows)[:nr] != wr or wr[-1] != nm:
                         fails.append('track %d len %d loop %d: rows C %s, want %s'
                                      % (t, track_len, loop, [hex(x) for x in list(rows)[:nr]], [hex(x) for x in wr]))
                         return
@@ -304,7 +263,7 @@ def scenario(g, rnd, fails):
                 g.live_tick(lens)
         sr, contour = lp['end']
     other = (t + 1) % 8
-    if g.live_gate(other, 0, 1, 1) != -1:
+    if g.live_gate(other, 0, 1) != -1:
         fails.append('ungated track %d did not return -1' % other)
 
 
@@ -334,120 +293,6 @@ def cross_size():
             sum(b for _, _, b in total), ', '.join(sorted(und - defined)) or 'none')
     except (OSError, subprocess.CalledProcessError) as e:
         return 'ColdFire build failed: %s' % e
-
-
-def check_dirty(g, fails):
-    """The glue writes every lock and offset every tick: only a change may rebuild."""
-    lens = (ctypes.c_int * 8)(*([16] * 8))
-    g.live_init()
-    g.live_set(0, L.ON, 1)
-    g.live_tick(lens)
-    for k in range(L.KN):
-        g.live_set_offset(0, k, 0)
-        for st in range(64):
-            g.live_set_lock(0, k, st, L.NOLOCK)
-    if g.live_tick(lens):
-        fails.append('unchanged offsets/locks marked the track dirty')
-    g.live_set_lock(0, 0, 3, 5)
-    if g.live_tick(lens) != 1:
-        fails.append('a new lock did not rebuild')
-    g.live_set_lock(0, 0, 3, 5)
-    if g.live_tick(lens):
-        fails.append('the same lock again rebuilt')
-    if g.live_set_target(0, 0, L.P_BASE) != 0:
-        fails.append('a pitch field was taken as a target')
-
-
-def check_moves_parts(g, rnd, fails):
-    """A DENS / CLU offset d is the main value moved by 2d: every part follows
-    (part densities scale with the main one, clusterings add to it)."""
-    lens = (ctypes.c_int * 8)(*([16] * 8))
-    for _ in range(300):
-        n = rnd.choice([8, 16, 24, 32, 64])
-        lens[0] = n
-        g.live_init()
-        g.live_set(0, L.ON, 1)
-        g.live_set(0, L.MODE, rnd.randint(0, 1))
-        g.live_set(0, L.LISTEN, rnd.randint(0, 3))
-        dens, clu = rnd.randint(20, 236), rnd.randint(20, 236)
-        g.live_set(0, L.DENS, dens)
-        g.live_set(0, L.CLU, clu)
-        for k in range(4):
-            g.live_set_part(0, k, L.PDENS, rnd.randint(-256, 256))
-            g.live_set_part(0, k, L.PCLU, rnd.randint(-256, 256))
-            g.live_set_part(0, k, L.LOGIC, rnd.randint(0, 6))
-        which, d = rnd.choice([(L.DENS, 0), (L.CLU, 1)]), rnd.randint(-10, 10)
-        g.live_set_offset(0, which[1], d)
-        g.live_tick(lens)
-        a = g.live_current_mask(0)
-        g.live_set_offset(0, which[1], 0)
-        g.live_set(0, which[0], (dens if which[0] == L.DENS else clu) + 2 * d)
-        g.live_tick(lens)
-        b = g.live_current_mask(0)
-        if a != b:
-            fails.append('offset %d on %d is not the main value moved: %x vs %x' % (d, which[0], a, b))
-            return
-
-
-def check_trig(g, rnd, fails):
-    """LP_TRIG: each mode against bit operations on the generated mask, over
-    evolving shift-register loops with locks and LISTEN; the register (so
-    the masks and the notes) must not depend on the mode."""
-    for trial in range(60):
-        n = rnd.choice([16, 16, 32, 64, rnd.randint(2, 64)])
-        lens = (ctypes.c_int * 8)(*([16] * 8))
-        lens[0] = n
-        stored0 = rnd.getrandbits(64) & rnd.getrandbits(64)
-        lock_steps = [(rnd.randint(0, 2), rnd.randint(0, n - 1), rnd.randint(-30, 30)) for _ in range(rnd.randint(0, 5))]
-        listen = rnd.randint(0, 3)
-        seen = []
-        for mode in range(4):
-            g.live_init()
-            g.live_set(0, L.MODE, 1)          # boolean: part 2 from the register
-            g.live_set(0, L.ON, 1)
-            g.live_set(0, L.LISTEN, listen)
-            g.live_set_part(0, 1, L.SRC, 1)
-            g.live_set(0, L.SR_PROB, 128)
-            g.live_set(0, L.SR_SEED, 1000 + trial)
-            g.live_set(0, L.PITCH, 1)
-            for k, st, v in lock_steps:
-                g.live_set_lock(0, k, st, v)
-            if g.live_set(0, L.TRIG, mode) != mode:
-                fails.append('TRIG %d not kept' % mode)
-                return
-            g.live_tick(lens)
-            stored = stored0
-            masks, notes = [], []
-            for loop in range(6):
-                for step in range(n):
-                    if loop == 3 and step == n // 2:
-                        stored ^= random.Random(trial).getrandbits(64)   # recorded mid-loop (same for every mode)
-                    sb = (stored >> step) & 1
-                    got = g.live_gate(0, step, 1, sb | 0xfffe)
-                    if step == 0:                 # after the gate's first read: the loop it plays
-                        masks.append(g.live_current_mask(0))
-                    gb = (masks[-1] >> step) & 1
-                    want = {L.REPL: gb, L.OR: gb | sb, L.AND: gb & sb, L.XOR: gb ^ sb}[mode]
-                    if got != want or g.live_gate(0, step, 0, sb) != got:
-                        fails.append('TRIG %s n %d loop %d step %d: C %d want %d'
-                                     % (L.TRIG_NAMES[mode], n, loop, step, got, want))
-                        return
-                    if g.live_combine(0, gb, sb) != want:
-                        fails.append('live_combine disagrees with the gate')
-                        return
-                    notes.append(g.live_note(0, step))
-                    g.live_tick(lens)
-            seen.append((masks, notes))
-        if any(x != seen[0] for x in seen):
-            fails.append('the register or notes depend on TRIG (trial %d)' % trial)
-            return
-    g.live_init()
-    if g.live_get(0, L.TRIG) != L.REPL:
-        fails.append('TRIG does not default to REPL')
-    if g.live_set(0, L.TRIG, 9) != L.XOR or g.live_set(0, L.TRIG, -3) != L.REPL:
-        fails.append('TRIG does not clamp to 0..3')
-    if g.live_set_target(0, 0, L.TRIG_FIELD) != 0 or g.live_set_target(0, 0, L.TRIG) != 0:
-        fails.append('TRIG was taken as a lock target')
 
 
 ENTROPY = ctypes.CFUNCTYPE(ctypes.c_uint)
@@ -501,7 +346,7 @@ def check_seed_note(g, fails):
     tr.p[L.ON] = tr.p[L.PITCH] = 1
     tr.p[L.SR_SEED] = want
     _, notes, _, _, _ = tr.run(L.new_sr(tr.p, 1), (0, 0), 0, 16)
-    got = [(g.live_gate(1, st, 1, 0), g.live_note(1, st))[1] for st in range(16)]
+    got = [(g.live_gate(1, st, 1), g.live_note(1, st))[1] for st in range(16)]
     if got != notes:
         fails.append('notes after the seed roll: %s, model %s' % (got, notes))
     if g.live_set(1, L.SR_SEED, 0) != 1 or g.live_set(1, L.SR_SEED, 99999) != 32767:
@@ -551,10 +396,8 @@ int seqpage_is_open(void) { return 0; }
 
 
 def check_lepd(fails):
-    """lepd.c on the host. 0.8 and 0.9 write version 2 (sparse against their defaults), never LEN,
-    ROOT or BASE; a rolled seed round-trips. A version-1 block (0.6/0.7) loads from 0.7's
-    defaults: no MODE entry = BOOLEAN, no SEED entry = 1 + t, TRIG REPL; its LEN/ROOT/BASE
-    entries are ignored. 0.6's reader (fields < 55) would skip TRIG."""
+    """lepd.c on the host: version 3, sparse against the defaults, never LEN, ROOT or BASE; a
+    rolled seed round-trips and a load does not roll again; any other version is not read."""
     d = tempfile.mkdtemp()
     stub = os.path.join(d, 'stub.c')
     open(stub, 'w').write(LEPD_STUB)
@@ -565,8 +408,6 @@ def check_lepd(fails):
     h = ctypes.CDLL(out)
     h.live_get.restype = ctypes.c_int
     h.live_get_part.restype = ctypes.c_int
-    h.live_current_mask.restype = ctypes.c_ulonglong
-    h.live_current_mask.argtypes = [ctypes.c_int]
     data = (ctypes.c_ubyte * 128).in_dll(h, 'le_pd_data')
     val = [777777]
     cb = ENTROPY(lambda: val[0])
@@ -583,84 +424,32 @@ def check_lepd(fails):
 
     h.le_init()
     h.le_pd_tick()
-    if entries() != (2, []):
+    if entries() != (3, []):
         fails.append('lepd: a fresh engine packs %r' % (entries(),))
-    h.live_set(2, L.TRIG, L.XOR)
     h.live_set(0, L.DENS, 96)
     h.live_set(1, L.ON, 1)                      # takes a seed
     h.live_set(3, L.MODE, 1)
-    h.live_set(0, L.LEN, 16)                    # never saved (0.8)
+    h.live_set_part(2, 1, L.PDENS, -40)
+    h.live_set(0, L.LEN, 16)                    # never saved
     h.live_set_note(0, 63)                      # root/base: never saved
     seed = L.entropy_seed(val[0])
     h.le_pd_tick()
     ver, ent = entries()
-    want = {(0 << 6 | L.DENS, 96), (1 << 6 | L.ON, 1), (1 << 6 | L.SR_SEED, seed),
-            (3 << 6 | L.MODE, 1)}               # 0.9: TRIG (field 55) is never saved
-    if ver != 2 or set(ent) != want:
-        fails.append('lepd: block v%d %r, want v2 %r' % (ver, ent, sorted(want)))
+    want = {(0 << 6 | L.DENS, 96), (1 << 6 | L.ON, 1), (1 << 6 | L.SR_SEED, seed), (3 << 6 | L.MODE, 1),
+            (2 << 6 | L.part_field(1, L.PDENS), 0xffd8)}
+    if ver != 3 or set(ent) != want:
+        fails.append('lepd: block v%d %r, want v3 %r' % (ver, ent, sorted(want)))
     val[0] = 5                                  # a load must not roll again
     h.live_init()
     h.le_pd_loaded(1)
-    if (h.live_get(2, L.TRIG) != L.REPL or h.live_get(0, L.DENS) != 96 or h.live_get(0, L.TRIG) != L.REPL
-            or h.live_get(1, L.SR_SEED) != seed or h.live_get(1, L.ON) != 1 or h.live_get(3, L.MODE) != 1
-            or h.live_get(0, L.MODE) != 0 or h.live_get(0, L.LEN) != 0 or h.live_get(2, L.SR_SEED) != 0):
-        fails.append('lepd: a v2 round trip did not restore (seed %d)' % h.live_get(1, L.SR_SEED))
-    # a 0.6 block: DENS t0 = 80, part 2 (index 1) density offset t1 = -40, SRC of part 2 on t3,
-    # plus 0.7-era entries 0.8 ignores: LEN t0 = 8, ROOT t0 = 3, BASE t0 = 36
-    blk = [1, 6, 0 << 6 | L.DENS, 0, 80, 1 << 6 | L.part_field(1, L.PDENS), 0xff, 0xd8,
-           3 << 6 | L.part_field(1, L.SRC), 0, 1, 0 << 6 | L.LEN, 0, 8, 0 << 6 | L.P_ROOT, 0, 3,
-           0 << 6 | L.P_BASE, 0, 36]
-    load(blk)
-    if (h.live_get(0, L.DENS) != 80 or h.live_get_part(1, 1, L.PDENS) != -40 or h.live_get_part(3, 1, L.SRC) != 1
-            or any(h.live_get(t, L.TRIG) for t in range(4))):
-        fails.append('lepd: a 0.6 block did not load as 0.6 meant it')
-    if any(h.live_get(t, L.MODE) != 1 or h.live_get(t, L.SR_SEED) != 1 + t or h.live_get(t, L.P_SCALE) != 4
-           for t in range(4)):
-        fails.append('lepd: a v1 block without MODE/SEED/SCALE is not BOOLEAN / seed 1 + t / pentatonic')
-    if h.live_get(0, L.LEN) != 0 or h.live_get(0, L.P_ROOT) != 0 or h.live_get(0, L.P_BASE) != 60:
-        fails.append('lepd: v1 LEN/ROOT/BASE entries were applied')
-    # a 0.7 block with TRIG XOR on t1: loads as REPL (0.9: a part source TRK instead)
-    load([1, 1, 1 << 6 | L.TRIG_FIELD, 0, 3])
-    if h.live_get(1, L.TRIG) != L.REPL:
-        fails.append('lepd: a saved TRIG was applied')
-    # a 0.7 block: track 1 ON with DENS 80, MODE locked on t2: plays as 0.7 played it (boolean, seed 1)
-    load([1, 3, 0 << 6 | L.ON, 0, 1, 0 << 6 | L.DENS, 0, 80, 2 << 6 | L.MODE, 0, 0])
-    if h.live_get(0, L.SR_SEED) != 1 or h.live_get(2, L.MODE) != 0 or h.live_get(1, L.MODE) != 1:
-        fails.append('lepd: a 0.7 block with ON rolled a seed or lost MODE')
-    lens = (ctypes.c_int * 8)(*([16] * 8))
-    h.live_tick(lens)
-    tr = L.Track(0, v07=True)
-    tr.p[L.DENS] = 80
-    wm = sum(1 << s for s, v in enumerate(tr.loop(L.new_sr(tr.p, 0), (0, 0), 16)[0]) if v)
-    if h.live_current_mask(0) != wm:
-        fails.append('lepd: a 0.7 block plays %x, 0.7 played %x' % (h.live_current_mask(0), wm))
-    # 0.9: a saved track ROT moves into every part's ROT (no track ROT on the page), same pattern:
-    # SPLT2 with ROT 3 and part 2 ROT -1 on t0; BOOL2 (part 2 XOR) with ROT -2 on t1
-    blk = [2, 7, 0 << 6 | L.DENS, 0, 100, 0 << 6 | L.ROT, 0, 3, 0 << 6 | L.part_field(1, L.EN), 0, 1,
-           0 << 6 | L.part_field(1, L.PROT), 0xff, 0xff, 1 << 6 | L.MODE, 0, 1, 1 << 6 | L.ROT, 0xff, 0xfe,
-           1 << 6 | L.part_field(1, L.LOGIC), 0, 3]
-    load(blk)
-    h.live_tick(lens)
-    for t, rot, prot in ((0, 3, [3, 2, 3, 3]), (1, -2, [-2, -2, -2, -2])):
-        tr = L.Track(t)
-        tr.p[L.DENS] = 100 if t == 0 else tr.p[L.DENS]
-        tr.p[L.ROT] = rot
-        if t == 0:
-            tr.parts[1].enabled, tr.parts[1].rotation = True, -1
-        else:
-            tr.p[L.MODE], tr.parts[1].logic = 1, 3
-        wm = sum(1 << s for s, v in enumerate(tr.loop(L.new_sr(tr.p, t), (0, 0), 16)[0]) if v)
-        got = [h.live_get_part(t, k, L.PROT) for k in range(4)]
-        if h.live_get(t, L.ROT) != 0 or got != prot or h.live_current_mask(t) != wm:
-            fails.append('lepd: track %d ROT %d: ROT %d parts %s plays %x, want 0 %s %x'
-                         % (t, rot, h.live_get(t, L.ROT), got, h.live_current_mask(t), prot, wm))
-    # a v2 block without MODE: locked; an unknown version: the defaults
-    load([2, 1, 0 << 6 | L.ON, 0, 1])
-    if h.live_get(0, L.MODE) != 0 or h.live_get(0, L.ON) != 1 or h.live_get(0, L.P_SCALE) != 8:
-        fails.append('lepd: a v2 block without MODE/SCALE is not LOCKED/KBD')
-    load([3, 1, 0 << 6 | L.DENS, 0, 99])
-    if h.live_get(0, L.DENS) != 64:
-        fails.append('lepd: a v3 block was applied')
+    if (h.live_get(0, L.DENS) != 96 or h.live_get(1, L.SR_SEED) != seed or h.live_get(1, L.ON) != 1
+            or h.live_get(3, L.MODE) != 1 or h.live_get_part(2, 1, L.PDENS) != -40 or h.live_get(0, L.MODE) != 0
+            or h.live_get(0, L.LEN) != 0 or h.live_get(2, L.SR_SEED) != 0):
+        fails.append('lepd: a v3 round trip did not restore (seed %d)' % h.live_get(1, L.SR_SEED))
+    for v in (1, 2, 4):                         # not ours: the defaults
+        load([v, 1, 0 << 6 | L.DENS, 0, 99])
+        if h.live_get(0, L.DENS) != 64:
+            fails.append('lepd: a v%d block was applied' % v)
     h.live_set_entropy(ENTROPY(0))
 
 
@@ -668,9 +457,6 @@ def main():
     g = load()
     rnd = random.Random(int(os.environ.get('TEST_LIVE_SEED', '2')))
     fails = []
-    check_dirty(g, fails)
-    check_moves_parts(g, rnd, fails)
-    check_trig(g, rnd, fails)
     check_trk(g, fails)
     check_seed_note(g, fails)
     check_lepd(fails)

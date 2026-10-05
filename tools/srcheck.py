@@ -35,6 +35,7 @@ With --png DIR every snap is written as a panel PNG.
 import glob, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import livecheck as LC  # noqa: E402
 import live_ref as L
 import pitch_ref as Q
 from emu import fwcompare as fc, panel
@@ -48,7 +49,7 @@ PASSED_143 = 0x40094574 + (0x20 if _D144 else 0)
 GATE_143 = 0x40094560 + (0x20 if _D144 else 0)             # every step's first read (le_gate)
 EVENT_143 = 0x400947ea + (0x20 if _D144 else 0)          # the event is built: notes at a2 + 0x18
 PATDATA_PP_143 = 0x4138e214 + (0x1000 if _D144 else 0)
-LT_PQ = 216                                               # struct live_track: pq (m68k)
+LT_PQ = 216                                               # struct live_track: pq; read from le_layout
 
 
 def symbols(folder):
@@ -122,6 +123,7 @@ if __name__ == '__main__':
     s = sc.session(folder)
     uc = s.m.uc
     rd = lambda a, n: bytes(uc.mem_read(a, n))
+    LT_PQ = LC.layout(rd, sym)[4]   # the build's own layout (livecheck.layout)
     pat = struct.unpack('>I', rd(PATDATA_PP_143, 4))[0]
     fires = []
 

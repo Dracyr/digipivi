@@ -8,10 +8,10 @@ state is not in the settings; tools/srcheck.py checks it): at each of the track'
 0x40094580) the tool reads the engine's settings for that track from RAM
 (live_tracks[t].p[] and .cfg's parts, symbol from the .syx.map.json) and the
 stored step word, builds tools/live_ref.py's pattern for them and checks
-fired == combine(TRIG, generated bit, stored bit) (fired: 0x40094594).
+fired == the generated bit (fired: 0x40094594).
 Steps right after a settings change (the engine rebuilds at its next UI
 tick) are counted apart, not as mismatches. Prints per snap segment the
-settings (MODE, DENS, CLU, ROT, part density offsets, enabled parts, TRIG,
+settings (MODE, DENS, CLU, ROT, part density offsets, enabled parts,
 SEED), the fired steps with the note each played (0x4009480a) and the result. Step 0 of the first loop (prepared at
 PLAY, before the masks) is left out.
 
@@ -31,15 +31,15 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a   # OS 1.44
 # struct live_track / parts_part as the build lays them out: read from the mod's le_layout
 # (layout()); these are gcc 12's, for a build without it
-LT_SIZE, LT_CFG, PART_SIZE, LT_STORED = 0x27e, 96, 28, 0x272
+LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ = 0x27e, 96, 28, 0x272, 216
 
 
 def layout(rd, sym):
-    """Set LT_SIZE, LT_CFG, PART_SIZE, LT_STORED from the mod's le_layout (u16[4])."""
-    global LT_SIZE, LT_CFG, PART_SIZE, LT_STORED
+    """Set LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ from the mod's le_layout (u16[5])."""
+    global LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ
     if 'le_layout' in sym:
-        LT_SIZE, LT_CFG, PART_SIZE, LT_STORED = struct.unpack('>4H', rd(sym['le_layout'], 8))
-    return LT_SIZE, LT_CFG, PART_SIZE, LT_STORED
+        LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ = struct.unpack('>5H', rd(sym['le_layout'], 10))
+    return LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ
 
 
 def symbols(folder):
@@ -52,7 +52,7 @@ def symbols(folder):
 
 def state(raw):
     """live_track bytes -> (p list, parts as (enabled, logic, invert, sr, dens, len, clu, rot, fon, foff))"""
-    p = list(struct.unpack('>24i', raw[:96]))
+    p = list(struct.unpack('>%di' % L.NP, raw[:4 * L.NP]))
     parts = []
     for i in range(4):
         o = LT_CFG + 8 + PART_SIZE * i
@@ -73,19 +73,19 @@ def model(st, track_len):
 
 def describe(st):
     p, parts, _ = st
-    return ('MODE %s DENS %d CLU %d ROT %d TRIG %s SEED %d ON %d | parts dens %s clu %s en %s src %s'
-            % ('BOOL' if p[L.MODE] else 'LOCK', p[L.DENS], p[L.CLU], p[L.ROT], L.TRIG_NAMES[p[L.TRIG] & 3],
+    return ('MODE %s DENS %d CLU %d ROT %d SEED %d ON %d | parts dens %s clu %s en %s src %s'
+            % ('BOOL' if p[L.MODE] else 'LOCK', p[L.DENS], p[L.CLU], p[L.ROT],
                p[L.SR_SEED], p[L.ON], [v[4] for v in parts], [v[6] for v in parts], [v[0] for v in parts],
                [v[3] for v in parts]))
 
 
 PNG = None
-if '--png' in sys.argv:                 # --png DIR: every snap as a panel PNG
-    i = sys.argv.index('--png')
-    PNG = sys.argv[i + 1]
-    del sys.argv[i:i + 2]
 
 if __name__ == '__main__':
+    if '--png' in sys.argv:             # --png DIR: every snap as a panel PNG
+        i = sys.argv.index('--png')
+        PNG = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
     folder, script = sys.argv[1:3]
     track = int(sys.argv[3]) - 1 if len(sys.argv) > 3 else 0
     TRACK = track
@@ -149,7 +149,7 @@ if __name__ == '__main__':
                 continue        # a live register (0.9): its state is not in the settings; srcheck.py's
             if stt not in cache:
                 cache[stt] = model(stt, track_len)
-            exp = L.combine(stt[0][L.TRIG] & 3, cache[stt][st_], word & 1)
+            exp = cache[stt][st_]
             if fired != exp:
                 if changed:
                     trans += 1
