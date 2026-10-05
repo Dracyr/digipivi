@@ -1,0 +1,51 @@
+# leuclid 0.9 (release): the pattern under the knobs (EUCLID and PART pages,
+# no section tabs), EUCLID's E-H = part 1-4 DENS, FUNC + E-H = their CLUS.
+# tools/livecheck.py (track 1) and tools/runkeys.py.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 500
+snap euclid
+turn E +1 60
+turn E +1 60
+turn E +1 60
+turn E +1 60
+wait 500
+snap e-dens
+press FUNC
+wait 200
+turn F -1 60
+turn F -1 60
+turn F -1 60
+turn F -1 60
+wait 200
+release FUNC
+wait 500
+snap f-clus
+tap FLTR
+wait 300
+snap part1
+tap FLTR
+wait 300
+snap part2
+tap PLAY
+wait 2500
+snap part2-play
+tap TRIG
+wait 300
+turn D +3
+wait 500
+snap bool4
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+snap bool-part2
+wait 2000
+tap STOP
+wait 300

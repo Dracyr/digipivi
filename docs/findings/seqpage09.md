@@ -229,6 +229,20 @@ vectors with a clustering above Euclid (930) to `parts_ref.py`; C pv.wtf's
 end side alone fails 12261 `test_gen` checks. Emulator (`tests/clus09.keys`,
 livecheck, release): CLUS 144-224 while playing, 66 steps, 0 differ.
 
+## The pattern under the knobs; E-H on EUCLID
+
+PV: no section tabs at the bottom; the pattern moved down into that room
+(y 0..13: playhead at the bottom, cells above; SPLT bounds as ticks, no
+part numbers), so it fits under the PART pages' second row too, where the
+page's part is drawn inverted (SPLT its segment, BOOL its row: a band, its
+hits gaps). EUCLID's E-H turn part 1-4's DENS offset, with FUNC held their
+CLUS offset (a part in play with a Euclid source; no text: the pattern
+shows it). **[V]** `tests/partsview09.keys` (livecheck, release): E four
+detents, part 1 DENS 0 -> 32 ([EUCLID](seqpage09/parts-e-dens.png)); FUNC
++ F, part 2 clusters to the start ([f-clus](seqpage09/parts-f-clus.png),
+[part 2 playing](seqpage09/parts-part2-play.png)); [part 1](seqpage09/parts-part1.png),
+[a BOOL row](seqpage09/parts-bool-part2.png); 54 steps, 0 differ.
+
 ## Freeze: FUNC + EUCL off
 
 PV: the DN2 freezes the Euclidean pattern into normal trigs with FUNC held
@@ -303,6 +317,7 @@ $PY tools/runkeys.py $R out/p10c/view tests/euclid-view09.keys
 $PY tools/runkeys.py $R out/p10c/bool4 tests/bool4-play09.keys
 $PY tools/livecheck.py $R tests/clus09.keys 1 --png out/p10c/clus
 $PY tools/freezecheck.py $R tests/freeze09.keys --track 1
+$PY tools/livecheck.py $R tests/partsview09.keys 1
 $PY tools/ledsnap.py $R tests/seqpage09.keys out/p09c/seqpage-leds
 $PY tools/livecheck.py $R tests/lock09.keys 1 --png out/p09c/lock
 $PY tools/ledsnap.py $T tests/page-rec09.keys out/p09c/pagerec

@@ -64,7 +64,8 @@ static const char *const sec_name[6] = {
 /* The page (leuclid 0.8, PV's layout; docs/findings/seqpage08.md), bound to
  * the live engine (src/live.h) of the active synth track. Every setting
  * appears once:
- *   EUCLID (TRIG):    EUCL DENS CLUS MODE, the pattern below (0.9: EUCL, the
+ *   EUCLID (TRIG):    EUCL DENS CLUS MODE, E-H part 1-4's DENS (FUNC: CLUS),
+ *                     no text: the pattern below shows them (0.9: EUCL, the
  *                     track's ON, a switch as stock's, its name ON/OFF for a
  *                     second after a turn; DENS shows the loop's hits, e.g.
  *                     5/16; MODE is the split: SPLT1-4 parts one after
@@ -94,7 +95,7 @@ static const char *const sec_name[6] = {
  * SHIFT REG and VIEW draw the register's bits (newest left) at the step
  * playing; VIEW also the loop's generated trigs, the playhead and the note.
  * MUTATE: a placeholder (the page's own 0..127). */
-enum { S_LOCAL, S_MAIN, S_PART, S_RANGE, S_NONE, S_INFO, S_SPLIT };
+enum { S_LOCAL, S_MAIN, S_PART, S_RANGE, S_NONE, S_INFO, S_SPLIT, S_PARTK };
 enum { F_NUM, F_SIGNED, F_TEXT, F_NOTE, F_KBD, F_SWITCH, F_HITS, F_PULSES, F_CLUS };
 enum { A_ANY, A_LOCKED, A_BOOLEAN, A_BOOL24, A_EUC };
 struct slot {
@@ -125,10 +126,11 @@ static const struct slot bound[4][8] = {
      {"DENS", S_MAIN, LP_DENS, 8, F_HITS, A_ANY, 0, 0},
      {"CLUS", S_MAIN, LP_CLU, 8, F_CLUS, A_ANY, 0, 0},
      {"MODE", S_SPLIT, 0, 1, TXT(t_split)},
-     NONE_,                             /* E-H: the pattern (draw_pattern) */
-     NONE_,
-     NONE_,
-     NONE_},
+     /* E-H: part 1-4's DENS, with FUNC its CLUS (no text: the pattern shows it) */
+     {"", S_PARTK, 0, 8, F_NUM, A_ANY, 0, 0},
+     {"", S_PARTK, 1, 8, F_NUM, A_ANY, 0, 0},
+     {"", S_PARTK, 2, 8, F_NUM, A_ANY, 0, 0},
+     {"", S_PARTK, 3, 8, F_NUM, A_ANY, 0, 0}},
     {{"P.MODE", S_MAIN, LP_P_MODE, 1, TXT(t_pmode)},
      {"LEN", S_MAIN, LP_SR_LEN, 1, F_NUM, A_ANY, 0, 0},
      {"PROB", S_MAIN, LP_SR_PROB, 8, F_NUM, A_ANY, 0, 0},
@@ -382,6 +384,12 @@ static void slot_add(int i, int steps)
         value[section][i] = v < 0 ? 0 : v > 127 ? 127 : v;
         return;
     }
+    if (b->kind == S_PARTK) {           /* a part in play, its Euclid source (BOOL: SRC EUC) */
+        int t = track(), k = b->param, prm = func_held ? LPP_CLU : LPP_DENS;
+        if (k < nparts() && (live_get(t, LP_MODE) != PARTS_BOOLEAN || live_get_part(t, k, LPP_SRC) == PARTS_SRC_EUC))
+            live_set_part(t, k, prm, live_get_part(t, k, prm) + steps * b->mult);
+        return;
+    }
     if (!applies(b) || b->kind == S_INFO)
         return;
     if (b->fmt == F_SWITCH && func_held && steps < 0 && raw_get(b)) {
@@ -471,7 +479,7 @@ void seqp_tick(void *ctrl)
         freeze_t = -1;                  /* the page, track or section moved on */
         dirty = 1;
     }
-    if (open_ && (section == S_EUCLID || section == S_SHIFT || section == S_VIEW)) {
+    if (open_ && (section == S_EUCLID || section == S_SHIFT || section == S_PARTS || section == S_VIEW)) {
         const struct live_track *tr = &live_tracks[track()];
         unsigned at = playing() ? tr->last ^ tr->parity << 8 : ~0u;
         if (at != shown_step) {         /* the register moved: redraw (only while open) */
@@ -531,55 +539,63 @@ static void draw_view(void *bmp)
 }
 
 /* The loop's steps in a row, VIEW's geometry: hit cells y0..y1, a 0 its
- * floor. -> the cell width; *x0 the first cell's left. */
-static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0)
+ * floor; steps s0..s1-1 inverted (a band y0..y1, a hit a gap in it: the
+ * part a PART page is on). -> the cell width; *x0 the first cell's left. */
+static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0, int s0, int s1)
 {
     int w = 128 / len, i;
     w = w > 8 ? 8 : w;
     *x0 = 64 - w * len / 2;
+    if (s0 < s1)
+        FILLRECT(bmp, *x0 + w * s0, y0, *x0 + w * (s1 < len ? s1 : len) - 1, y1, 1);
     for (i = 0; i < len; i++) {
-        int x = *x0 + w * i;
-        FILLRECT(bmp, x, y0, x + (w > 2 ? w - 2 : w - 1), (m >> i & 1) ? y1 : y0, 1);
+        int x = *x0 + w * i, x1 = x + (w > 2 ? w - 2 : w - 1), on = (int)(m >> i & 1);
+        if (i >= s0 && i < s1) {
+            if (on)
+                FILLRECT(bmp, x, y0, x1, y1, 0);
+        } else {
+            FILLRECT(bmp, x, y0, x1, on ? y1 : y0, 1);
+        }
     }
     return w;
 }
 
-/* EUCLID's E-H: the loop as it plays (live_display_mask) and the playhead
- * under it. SPLT: the parts' bounds as ticks through the row, their numbers
- * above (room permitting); BOOL: a row per part, 1 at the top, the last
- * the one heard. */
-static void draw_pattern(void *bmp)
+/* The pattern, under the knobs of EUCLID and PART (y 0..13): the loop as
+ * it plays (live_display_mask) and the playhead at the bottom. SPLT: the
+ * parts' bounds as ticks through the row; BOOL: a row per part, 1 at the
+ * top, the last the one heard. A PART page's part (sel; -1 none) is drawn
+ * inverted. */
+static void draw_pattern(void *bmp, int sel)
 {
     gen_mask rows[PARTS_N];
     const gen_mask *r;
     struct gen_sr sr;
-    int t = track(), len = live_tracks[t].len, step = live_view(t, playing(), &sr), w = 1, x0 = 0, n, i;
+    int t = track(), len = live_tracks[t].len, step = live_view(t, playing(), &sr), w = 1, x0 = 0, n;
     len = len < 1 ? 1 : len > 64 ? 64 : len;
     n = live_part_rows(t, rows);
     if (n) {
-        int p = n <= 2 ? 12 : n == 3 ? 8 : 6, top = n == 1 ? 20 : 30;
-        for (r = rows; r < rows + n; r++, top -= p)
-            w = cells(bmp, *r, len, top - (p - 3), top, &x0);
+        int p = n == 1 ? 11 : n == 2 ? 5 : n == 3 ? 4 : 3, top = 13, k = 0;
+        for (r = rows; r < rows + n; r++, top -= p, k++)
+            w = cells(bmp, *r, len, top - (p - 2), top, &x0, 0, k == sel ? len : 0);
     } else {
-        int lens[PARTS_N], pulses[PARTS_N], k, at = 0, loop = 0;
-        w = cells(bmp, live_display_mask(t), len, 11, 20, &x0);
+        int lens[PARTS_N], pulses[PARTS_N], k, at = 0, loop = 0, s0 = 0, s1 = 0;
         live_part_counts(t, lens, pulses);
-        for (k = 0; k < PARTS_N; k++)
-            loop += lens[k];
-        for (k = 0; k < PARTS_N && loop; k++) {     /* the bounds, in every repeat of the loop */
+        for (k = 0; k < PARTS_N; k++) {
+            if (k == sel)
+                s0 = at, s1 = at + lens[k];
+            at += lens[k];
+        }
+        loop = at;
+        w = cells(bmp, live_display_mask(t), len, 4, 11, &x0, s0, s1);
+        for (k = 0, at = 0; k < PARTS_N && loop; k++) {   /* the bounds, in every repeat of the loop */
             int s;
-            if (!lens[k])
-                continue;
-            for (s = at; k && s < len; s += loop)
-                FILLRECT(bmp, x0 + w * s - 1, 9, x0 + w * s - 1, 22, 1);
-            if (nparts() > 1 && lens[k] * w >= 6 && at < len)
-                TEXTF(bmp, FONT5, x0 + w * at + (w * (lens[k] < len - at ? lens[k] : len - at)) / 2 - 2, 24, -1,
-                      "%d", k + 1);
+            for (s = at; k && lens[k] && s < len; s += loop)
+                FILLRECT(bmp, x0 + w * s - 1, 3, x0 + w * s - 1, 13, 1);
             at += lens[k];
         }
     }
     if (step >= 0)
-        FILLRECT(bmp, x0 + w * step, 6, x0 + w * step + (w > 2 ? w - 2 : w - 1), 7, 1);
+        FILLRECT(bmp, x0 + w * step, 0, x0 + w * step + (w > 2 ? w - 2 : w - 1), 1, 1);
 }
 
 /* CLUS: a slider 25 x 9 from y up, centred on x: the bars at its ends
@@ -642,8 +658,8 @@ void seqp_draw(void *bmp, void *ctrl)
     else if (section == S_EUCLID && freeze_t >= 0) {
         TEXTBOX(bmp, FONT5, 64, 22, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "FREEZE TO TRIGS?");
         TEXTBOX(bmp, FONT5, 64, 10, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "YES / NO");
-    } else if (section == S_EUCLID)
-        draw_pattern(bmp);
+    } else if (section == S_EUCLID || section == S_PARTS)
+        draw_pattern(bmp, section == S_PARTS ? part : -1);
     for (i = 0; i < 8 && section != S_VIEW; i++) {
         const struct slot *b = slot_of(i);
         int v = slot_get(i);
@@ -684,8 +700,6 @@ void seqp_draw(void *bmp, void *ctrl)
         else
             TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%d", v);
     }
-    for (i = 0; i < 6; i++)                            /* section tabs */
-        FILLRECT(bmp, 4 + 20 * i, 0, 20 + 20 * i, 1, i == section);
 #ifdef LE_TEST
     /* evidence in test builds: opens, selects, encoder events, last encoder and delta */
     TEXTF(bmp, FONT5, 2, 4, -1, "%s o%u s%u e%u E%u d%d", ENGINE ? "live" : "demo", seqp_n_open, seqp_n_select, seqp_n_enc,
