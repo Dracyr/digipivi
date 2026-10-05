@@ -9,3 +9,6 @@ sections/
 snapshots/
 /ref
 __pycache__/
+/.devenv
+/.devenv.flake.nix
+/.direnv

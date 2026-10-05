@@ -1,0 +1,4 @@
+inputs:
+  nixpkgs:
+    # Pinned: this rev has the m68k cross toolchain in the binary cache for aarch64-darwin.
+    url: github:NixOS/nixpkgs/73e728ddb6b7a12d18808f510813a13ee1fe4cce
