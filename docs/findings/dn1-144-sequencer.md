@@ -85,7 +85,7 @@ Pattern+0x10 and every Track+0x10 point into it at the offsets below.
 | 0x0c0 | s8[64] | lock, −1 = none (length?) | [D] |
 | 0x100 | s8[64] | micro timing ±23 (setter `0x40035a30` takes 64±23) | [D] |
 | 0x140 | s8[64] | **trig condition**, −1 = none (then probability 0x3c8) | [D] the step fire branches on it |
-| 0x180 | s8[64] | only on track type 1 (setter `0x40035754`, 0..127) | [O] |
+| 0x180 | s8[64] | **sound lock**, −1 = none; synth tracks only (setter `0x40035754`, 0..127) | [V] dn1-pattern-storage.md |
 | 0x1c0 | s8[64][8] | 8 bytes per step: byte 0 from default 0x3c0 on a new trig, bytes 1-7 cleared (notes / chord?) | [O] |
 | 0x3c0..0x3c2 | u8 | defaults (0x3c0 velocity?) | [D] |
 | 0x3c3 | u16, unaligned | bit 9 / bit 10 = default FLT.T / LFO.T | [D] |
@@ -403,7 +403,7 @@ pattern_t+0x16119), no parameter-page API.
   bend at run time (its page reads a RAM shadow, not the SRAM array).
 - **[O]** Whether a real MIDI CC 2 lands in 0x80004638 the same way (no MIDI
   input in digiemu); the stock page reading the word is the evidence.
-- **[O]** track_t arrays 0x080/0x0c0/0x180/0x1c0 and the defaults
+- **[O]** track_t arrays 0x080/0x0c0/0x1c0 (0x180: sound lock, dn1-pattern-storage.md) and the defaults
   0x3c0..0x3cf; step bit 0x0010.
 - **[O]** The `setTrig` toggle from `ev_key` (the Digitakt probe p8) has not
   been run on the DN; the routines are the same kind and were [V] by grid
