@@ -1,0 +1,74 @@
+# leuclid 0.9 (release build): EUCLID's pattern view and the CLUS slider.
+# EUCL on, CLUS start/end/Euclid, SPLT4 > SPLT2 > SPLT1 (the parts' bounds),
+# a part's CLUS (main + offset), BOOL4 with four different parts (rows),
+# playing (the playhead), SPLT3 playing. PNGs: tools/runkeys.py.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+snap off
+wait 300
+turn A +1
+wait 1500
+snap splt4
+turn C -40 100
+wait 500
+snap clus-start
+turn C +80 100
+wait 500
+snap clus-end
+turn C -40 100
+wait 500
+turn D -2
+wait 500
+snap splt2
+turn D -1
+wait 500
+snap splt1
+tap FLTR
+wait 300
+turn C +24 100
+wait 500
+snap part-clus
+tap TRIG
+wait 300
+turn D +7
+wait 500
+snap bool4-same
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+turn A +4
+wait 300
+turn F +2
+wait 300
+tap FLTR
+wait 300
+turn D +2
+wait 300
+turn F +3
+wait 300
+tap FLTR
+wait 300
+turn G +1
+wait 300
+turn F +1
+wait 300
+snap part4
+tap TRIG
+wait 300
+snap bool4
+tap PLAY
+wait 1500
+snap bool4-play1
+wait 700
+snap bool4-play2
+turn D -5
+wait 500
+snap splt3-play
+tap STOP
+wait 300

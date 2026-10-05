@@ -3,9 +3,8 @@
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/livecheck.py FOLDER SCRIPT [TRACK]
 
-For settings with no shift-register source, or a locked register (PROB
-256) whose length divides the track's, so every loop reads it the same (the
-model is then a pure function of the settings and the seed): at each of the track's gate evaluations (1.44
+For settings with no shift-register part (0.9: the register is live, its
+state is not in the settings; tools/srcheck.py checks it): at each of the track's gate evaluations (1.44
 0x40094580) the tool reads the engine's settings for that track from RAM
 (live_tracks[t].p[] and .cfg's parts, symbol from the .syx.map.json) and the
 stored step word, builds tools/live_ref.py's pattern for them and checks
@@ -30,7 +29,8 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a   # OS 1.44
-LT_SIZE, LT_CFG, PART_SIZE = 0x28a, 96, 28       # struct live_track / parts_part (m68k, 0.8)
+LT_SIZE, LT_CFG, PART_SIZE = 0x27e, 96, 28       # struct live_track / parts_part (m68k, 0.9)
+LT_STORED = 0x272                                # 0.9: live_track.stored (the TRK source's mask)
 
 
 def symbols(folder):
@@ -48,21 +48,22 @@ def state(raw):
     for i in range(4):
         o = LT_CFG + 8 + PART_SIZE * i
         parts.append(struct.unpack('>4b4h2Q', raw[o:o + PART_SIZE]))
-    return tuple(p), tuple(parts)
+    return tuple(p), tuple(parts), struct.unpack('>Q', raw[LT_STORED:LT_STORED + 8])[0]
 
 
 def model(st, track_len):
-    p, parts = st
+    p, parts, stored = st
     tr = L.Track(0)
     tr.p = list(p)
+    tr.stored = [stored >> s & 1 for s in range(64)]     # 0.9: a part with source TRK
     for pt, v in zip(tr.parts, parts):
-        pt.enabled, pt.logic, pt.invert, pt.sr = bool(v[0]), v[1], bool(v[2]), bool(v[3])
+        pt.enabled, pt.logic, pt.invert, pt.sr = bool(v[0]), v[1], bool(v[2]), v[3]
         pt.density, pt.length, pt.clustering, pt.rotation, pt.force_on, pt.force_off = v[4:]
-    return tr.loop_pattern(L.new_sr(tr.p, TRACK), track_len)
+    return tr.loop_pattern([0] * track_len, track_len)   # no SR part here: see the skip below
 
 
 def describe(st):
-    p, parts = st
+    p, parts, _ = st
     return ('MODE %s DENS %d CLU %d ROT %d TRIG %s SEED %d ON %d | parts dens %s en %s src %s'
             % ('BOOL' if p[L.MODE] else 'LOCK', p[L.DENS], p[L.CLU], p[L.ROT], L.TRIG_NAMES[p[L.TRIG] & 3],
                p[L.SR_SEED], p[L.ON], [v[4] for v in parts], [v[0] for v in parts], [v[3] for v in parts]))
@@ -133,9 +134,8 @@ if __name__ == '__main__':
                     continue
             if stt[0][L.ON] == 0:
                 continue
-            if (any(v[3] for v in stt[1]) and stt[0][L.MODE] == P.BOOLEAN
-                    and not (stt[0][L.SR_PROB] == 256 and track_len % stt[0][L.SR_LEN] == 0)):
-                continue        # a register that changes from loop to loop: srcheck.py's
+            if any(v[3] == P.SRC_SR for v in stt[1]) and stt[0][L.MODE] == P.BOOLEAN:
+                continue        # a live register (0.9): its state is not in the settings; srcheck.py's
             if stt not in cache:
                 cache[stt] = model(stt, track_len)
             exp = L.combine(stt[0][L.TRIG] & 3, cache[stt][st_], word & 1)

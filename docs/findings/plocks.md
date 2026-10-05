@@ -1,5 +1,10 @@
 # P-lockable Euclid parameters on core-dn1 2.2 (leuclid 0.6, DN OS 1.44)
 
+> **0.9: dropped** (PV): the AMP 3/3 page, the three parameter slots and
+> plock.c are gone; the engine's offsets and locks stay, unused. A later
+> way to lock from the SEQUENCER page itself (a held trig) would use the
+> lock table described here; see seqpage09.md.
+
 Status: built and verified in digiemu 0.3.0 on OS 1.44. Tags: [V] verified
 twice (two independent checks), [D] read once, [O] open. Evidence PNGs (only
 emulator screens) in [plocks/](plocks/).

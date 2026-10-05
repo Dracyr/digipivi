@@ -35,8 +35,12 @@ def load():
     subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
                            os.path.join(SRC, 'parts.c'), os.path.join(SRC, 'gen.c')])
     g = ctypes.CDLL(out)
-    g.parts_pattern.argtypes = [ctypes.POINTER(CCfg), M, ctypes.c_int]
+    g.parts_pattern.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int]
     g.parts_pattern.restype = M
+    g.parts_counts.argtypes = [ctypes.POINTER(CCfg), ctypes.c_int, ctypes.POINTER(ctypes.c_int),
+                               ctypes.POINTER(ctypes.c_int)]
+    g.parts_rows.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int,
+                             ctypes.POINTER(M)]
     g.parts_lengths.argtypes = [ctypes.POINTER(CCfg), ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
     return g
 
@@ -59,6 +63,7 @@ def mask(bits, n=64):
 def main():
     g = load()
     fails = []
+    skipped = 0
     vs = json.load(open(os.path.join(here, '..', 'tests', 'pvwtf_parts_vectors.json')))['vectors']
     for n, v in enumerate(vs):
         mode = P.BOOLEAN if v['mode'] == 'boolean' else P.LOCKED
@@ -71,8 +76,11 @@ def main():
             off = sum(1 << int(i) for i, f in p['forcedBeats'].items() if f == 'off')
             parts.append(P.Part(p['enabled'], p['density'], p['length'], p['clustering'], p['rotation'],
                                 P.LOGIC.index(p['logic']), p['invert'], p['source'] == 'shift-reg', on, off))
+        if mode == P.BOOLEAN and any(p.sr for p in parts):
+            skipped += 1                # pv.wtf's snapshot register; the mod's is live (0.9)
+            continue
         c = ccfg(mode, int(v['globalDensity']), int(v['globalClustering']), v['globalRotation'], v['listen'], parts)
-        got = g.parts_pattern(ctypes.byref(c), mask(sr_pat), L)
+        got = g.parts_pattern(ctypes.byref(c), None, 0, 0, L)
         if got != mask((int(x) for x in v['gates']), L):
             fails.append('pv vector #%d (%s, L=%d)' % (n, v['mode'], L))
     # random configurations beyond the vectors' ranges, against the Python port
@@ -81,21 +89,36 @@ def main():
         mode, L = rnd.randint(0, 1), rnd.randint(1, 64)
         parts = [P.Part(i == 0 or rnd.random() < 0.8, rnd.randint(-256, 256), rnd.randint(-1280, 1280),
                         rnd.randint(-256, 256), rnd.randint(-80, 80), rnd.randint(0, 6), rnd.random() < 0.2,
-                        rnd.random() < 0.3, rnd.getrandbits(64) & rnd.getrandbits(64) & rnd.getrandbits(64),
+                        rnd.choice([0, 0, 0, 1, 2]), rnd.getrandbits(64) & rnd.getrandbits(64) & rnd.getrandbits(64),
                         rnd.getrandbits(64) & rnd.getrandbits(64) & rnd.getrandbits(64)) for i in range(4)]
         for p in parts:
             p.force_off &= ~p.force_on
         gd, gc, gr, listen = rnd.randint(0, 256), rnd.randint(0, 256), rnd.randint(-80, 80), rnd.randint(0, 3)
-        sr_pat = [rnd.randint(0, 1) for _ in range(L)]
-        lens, outs = P.compute(mode, L, gd, gc, gr, parts, sr_pat)
+        sr_len = rnd.randint(1, 32)
+        sr_steps = [rnd.getrandbits(32) for _ in range(L)]      # the live register as each step plays
+        trk_pat = [rnd.randint(0, 1) for _ in range(L)]
+        lens, outs = P.compute(mode, L, gd, gc, gr, parts, None, trk_pat, sr_steps, sr_len)
         want = mask(P.gates(mode, L, lens, outs, listen), L)
         c = ccfg(mode, gd, gc, gr, listen, parts)
-        got = g.parts_pattern(ctypes.byref(c), mask(sr_pat), L)
+        got = g.parts_pattern(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L)
         if got != want:
             fails.append('random #%d mode %d L %d: C %#x Python %#x' % (n, mode, L, got, want))
+        # the page's BOOL rows: each part's own pattern
+        rows = (M * 4)()
+        g.parts_rows(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L, rows)
+        wr = [mask(outs[i], L) if lens[i] else 0 for i in range(4)]
+        if list(rows) != wr:
+            fails.append('rows #%d mode %d L %d: C %s Python %s' % (n, mode, L, list(rows), wr))
+        # the counts the page shows: each part's length and Euclid pulses
+        cl, cp = (ctypes.c_int * 4)(), (ctypes.c_int * 4)()
+        g.parts_counts(ctypes.byref(c), L, cl, cp)
+        wp = [P.part_values(gd, gc, gr, parts[i], lens[i])[0] if lens[i] else 0 for i in range(4)]
+        if list(cl) != lens or list(cp) != wp:
+            fails.append('counts #%d: C %s %s, Python %s %s' % (n, list(cl), list(cp), lens, wp))
     for f in fails[:10]:
         print('FAIL', f)
-    print('%s: %d failures (%d pv.wtf vectors, 6000 random)' % ('FAILED' if fails else 'OK', len(fails), len(vs)))
+    print('%s: %d failures (%d pv.wtf vectors, %d with a boolean SR part left to parts_ref.py; 6000 random)'
+          % ('FAILED' if fails else 'OK', len(fails), len(vs), skipped))
     return 1 if fails else 0
 
 

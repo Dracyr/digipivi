@@ -1,0 +1,113 @@
+# leuclid 0.9 (release build): MODE as a split (SPLT1-4, BOOL1-4), FLTR
+# steps the active parts only, SRC TRK (DENS/CLU then -), the register strip (SHIFT
+# REG) and VIEW, stopped and playing, PAGE stepping the parts (and doing
+# nothing elsewhere), and stock keys (KEYBOARD, GLOBAL) closing the page at
+# the first press. PNGs: tools/runkeys.py.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+snap euclid
+wait 500
+turn E -2
+wait 500
+snap split2
+tap FLTR
+wait 300
+snap split2-part1
+tap FLTR
+wait 300
+snap split2-part2
+tap FLTR
+wait 300
+snap split2-part1-again
+tap TRIG
+wait 300
+wait 500
+turn E +4
+wait 500
+snap split-bool2
+tap FLTR
+wait 300
+snap bool2-part
+wait 500
+turn G +2
+wait 500
+snap bool2-part-trk
+wait 500
+turn G -2
+wait 500
+tap TRIG
+wait 300
+wait 500
+turn E +2
+wait 500
+snap split-bool4
+wait 500
+turn E -4
+wait 500
+snap split4-back
+wait 500
+turn A +1
+wait 500
+snap euclid-on
+tap SYN1
+wait 300
+snap shiftreg-stopped
+tap LFO
+wait 300
+snap view-stopped
+tap SYN2
+wait 300
+snap quantizer
+tap LFO
+wait 300
+tap PLAY
+wait 2000
+snap view-play1
+wait 700
+snap view-play2
+tap SYN1
+wait 300
+snap shiftreg-play1
+wait 700
+snap shiftreg-play2
+tap KEYBOARD
+wait 500
+snap keyboard-pass
+tap NO
+wait 400
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+snap reopened
+tap PAGE
+wait 500
+snap page-euclid
+tap FLTR
+wait 300
+snap page-part1
+tap PAGE
+wait 300
+snap page-part2
+tap PAGE
+wait 300
+tap PAGE
+wait 300
+tap PAGE
+wait 300
+snap page-part1-again
+tap GLOBAL
+wait 500
+snap global-pass
+tap NO
+wait 400
+tap STOP
+wait 500
+snap stopped

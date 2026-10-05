@@ -1,0 +1,20 @@
+# leuclid 0.9 (release build): EUCLID A, the track's ON as a stock-style
+# switch named EUCL; a turn shows ON/OFF as its name for about a second.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+snap off
+turn A +1
+wait 300
+snap on-just-turned
+wait 1500
+snap on
+turn A -1
+wait 300
+snap off-just-turned
+wait 1500
+snap off-again

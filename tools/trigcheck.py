@@ -31,7 +31,7 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A2, UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a       # OS 1.44
-LT_SIZE, LT_P_TRIG = 0x28a, 4 * L.TRIG                           # struct live_track (m68k, 0.8)
+LT_SIZE, LT_P_TRIG = 0x27e, 4 * L.TRIG                           # struct live_track (m68k, 0.9)
 
 
 def symbols(folder):
@@ -56,8 +56,7 @@ def model(preset, track_len, loops):
         tr.p[L.P_SCALE] = 4             # the preset's pentatonic
     sr, contour, out = L.new_sr(tr.p), (0, 0), []
     for _ in range(loops):
-        pat = tr.loop_pattern(sr, track_len)
-        notes, sr, contour = tr.loop_notes(sr, contour, track_len)   # NOTE 60: the factory track's
+        pat, notes, sr, contour = tr.loop(sr, contour, track_len)   # NOTE 60: the factory track's
         out.append((pat, notes if tr.p[L.PITCH] else None))
     return out
 

@@ -25,20 +25,26 @@ mk1), built as an elekloader format-2 mod on top of `core`.
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-Live Euclid: `mods/live-euclid` is leuclid 0.8 for core-dn1 2.2 (project
-data, Mod Menu, p-lockable DENS/CLU/PART on AMP 3/3:
-docs/findings/plocks.md; per-track TRIG combine REPL/OR/AND/XOR with the
-stored trigs: docs/findings/trig-combine.md; PV's page layout, LOCKED
-default, NOTE/keyboard key and scale, FIFT, a saved per-track seed, project
-data version 2: docs/findings/seqpage08.md). `python3 scripts/mk-test-mods.py` generates the
-test variants (2.2) and `mods/live-euclid-c20` (leuclid 0.8-c20 = 0.8's
+Live Euclid: `mods/live-euclid` is leuclid 0.9 for core-dn1 2.2 (project
+data, Mod Menu; PV's page layout, NOTE/keyboard key and scale, FIFT, a
+saved per-track seed, project data version 2: docs/findings/seqpage08.md;
+0.9: MODE SPLT1-4/BOOL1-4, a part source TRK (the track's own trigs) in
+place of 0.7's TRIG combine (docs/findings/trig-combine.md), DENS as
+hits/pulses, ON as a switch, CLUS as a slider, no track ROT (parts'), EUCLID's pattern view (SPLT bounds, BOOL rows), PTCH OFF/TRIG/REPL, KBD root from the
+keyboard, stock keys pass through (PAGE with the page open), section-key
+LEDs, generated trigs blue, VIEW and the register strip, the arp plays
+generated trigs, a live Turing-style register (SR parts diverge from
+pv.wtf's loop snapshot): docs/findings/seqpage09.md. 0.6-0.8's
+p-lockable DENS/CLU/PART on AMP 3/3 (docs/findings/plocks.md) are dropped
+in 0.9; the engine's offsets and locks stay, unused). `python3 scripts/mk-test-mods.py` generates the
+test variants (2.2) and `mods/live-euclid-c20` (leuclid 0.9-c20 = 0.9's
 engine and page, unsaved; core 2.0a, the SOUND-menu opener). `scripts/build-mod.sh` builds Digitone mods on core
 2.2 by default; `CORE=2.0a` (automatic for `*-c20`) for the fallback.
 
 ## Setup
 
 ```bash
-# cross compiler (Debian/Ubuntu)
+# cross compiler: devenv (Mac or Linux; `devenv shell`, or direnv), or on Debian/Ubuntu:
 apt install binutils-m68k-linux-gnu gcc-m68k-linux-gnu
 # references (not vendored), and the stock OS from elektron.se, into ./ref and ./firmware
 scripts/fetch-refs.sh
@@ -52,8 +58,8 @@ scripts/fetch-refs.sh
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch)
-TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.8 on core 2.2 -> out/dn144-live-euclid.syx
-TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.8-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
+TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
 ```
 
 Emulator: one digiemu run at a time (wait with
@@ -61,7 +67,7 @@ Emulator: one digiemu run at a time (wait with
 or fwcheck's first-boot settle (which skips idle time) runs out of budget
 (docs/findings/plocks.md, "Idle cost").
 
-Emulator tools for 0.8 (DNOS=1.44, a settled fwcheck work folder):
+Emulator tools for 0.8/0.9 (DNOS=1.44, a settled fwcheck work folder):
 `tools/livecheck.py` (every step of a track vs the model of the engine's
 settings read from RAM, plus notes), `tools/srcheck.py --pitch` (the
 pitch-test preset; the quantizer read from RAM per note, `poke` lines in the

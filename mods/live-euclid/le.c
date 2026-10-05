@@ -14,8 +14,11 @@
  *   The sequencer page (seqpage.c) edits the engine; it opens from the SOUND
  *   menu's SEQUENCER row (sound.s + item.s; core 2.0a builds) or the Mod Menu
  *   (lepd.c; core 2.2 builds, LE_CORE22), or TRIG pressed twice (trigkey.c).
- *   Core 2.2 builds also save the settings with the project (lepd.c) and
- *   take DENS/CLU/ROT offsets from the kit and its p-locks (plock.c).
+ *   Core 2.2 builds also save the settings with the project (lepd.c).
+ *   ev_tick also hands each synth track's stored note trigs (step word bit
+ *   0) to the engine (live_set_stored): parts with source TRK play them.
+ *   (0.6-0.8's kit offsets and p-locks, plock.c, are gone in 0.9; the
+ *   engine's offsets and locks stay unused.)
  *   le_notes_for: interrupt level, the notes a forced fire plays.
  *   le_led_trig: UI task, the trig-key LEDs of a gated track (grid view):
  *            what fires in the loop playing (the generated pattern combined
@@ -25,9 +28,6 @@
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
 #include "live.h"
-#ifdef LE_CORE22
-#include "plock.h"
-#endif
 
 typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
@@ -141,9 +141,15 @@ void le_tick(void *ctrl)
         live_set_note(t, tr[DN_TR_DEF_NOTE1]);
         live_set_kbd(t, (signed char)tr[DN_TR_KB_SCALE], tr[DN_TR_KB_ROOT]);
     }
-#ifdef LE_CORE22
-    le_plock_tick();                    /* the kit's offsets and the pattern's locks */
-#endif
+    for (t = 0; t < 4; t++) {           /* the stored note trigs: a TRK source */
+        const unsigned char *w = pat + DN_TRACK_STRIDE * t;
+        gen_mask m = 0;
+        int s;
+        for (s = 0; s < le_lens[t]; s++, w += 2)
+            if (w[1] & DN_STEP_TRIG)    /* big-endian u16: bit 0 in the low byte */
+                m |= (gen_mask)1 << s;
+        live_set_stored(t, m);
+    }
     changed = live_tick(le_lens);
     if (!le_seen_pattern) {             /* the first build: no firmware calls yet */
         le_seen_pattern = 1;
@@ -156,21 +162,24 @@ void le_tick(void *ctrl)
 }
 
 /* Interrupt level. A gated track firing a note trig on a step with no stored
- * note trig plays the engine's note for the step (pitch on: the shift
- * register's melody) or else the track's default note (track_t + 0x3c0); a
- * stored note trig keeps its own notes and locks, whatever LP_TRIG (it fires
- * there only when the combine lets it). Returns our 8-note list, or 0. */
+ * note trig plays the engine's note for the step (PTCH TRIG or REPL: the
+ * shift register's melody) or else the track's default note (track_t +
+ * 0x3c0). A stored note trig (it fires only when LP_TRIG's combine lets it)
+ * keeps its own notes, except with PTCH REPL: then it plays the register's
+ * note alone (no chord); its locks stay. Returns our 8-note list, or 0. */
 void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
 {
     int i;
     if ((unsigned)t >= 4 || (unsigned)step >= 64 || !(word & 1) || !live_tracks[t].p[LP_ON])
         return 0;
-    if (((const unsigned short *)trk)[step] & 1)
+    if ((((const unsigned short *)trk)[step] & 1) && live_tracks[t].p[LP_PITCH] != LIVE_PITCH_REPL)
         return 0;
     i = live_note(t, step);
     le_buf[t][0] = (signed char)(i >= 0 ? i : trk[0x3c0]);
     for (i = 1; i < 8; i++)
-        le_buf[t][i] = -1;              /* -1 = no note, as on an empty step */
+        le_buf[t][i] = 0;               /* as a stock single-note trig (0.6-0.9 drafts put -1
+                                         * here: the event read it as note - 1, a second note
+                                         * the arp played; docs/findings/seqpage09.md) */
     le_forced++;
     return le_buf[t];
 }
@@ -181,29 +190,27 @@ void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
  * returns 1. The update runs every UI frame and the first LED set in a frame
  * wins (the playhead is set before the keys), so a mask change shows on the
  * next frame and nothing needs a redraw.
- * Gated synth track: 1 where the step fires in the current loop: the
- * generated pattern combined with the stored note trig as the gate does
- * (LP_TRIG; REPL: the generated pattern alone, OR: stored trigs show as
- * fired too); a stored note trig that does not fire is set half-red here;
- * a stored lock trig stays the stock yellow unless the pattern fires there
- * (it then plays as a note trig: red). Other tracks: the stock answer. */
+ * Gated synth track: 1 where the step fires in the current loop (the
+ * generated pattern combined with the stored note trig as the gate does,
+ * LP_TRIG). 0.9: a step that fires with no stored note trig (the generator's
+ * own, also over a stored lock trig) is set blue here; a stored note trig
+ * that fires stays stock red; one that does not fire is set half red.
+ * Other tracks: the stock answer. */
 int le_led_trig(void *trk, int step)
 {
-    int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on;
-    const unsigned short *steps;
+    int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on, colour;
     void *mgr;
     if (!le_seen_pattern || !IN_DDR(trk))
         return stored;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
     if ((unsigned)t >= 4 || (unsigned)step >= 64 || !live_tracks[t].p[LP_ON])
         return stored;
-    on = live_combine(t, (int)((live_current_mask(t) >> step) & 1), stored != 0);
-    steps = *(const unsigned short **)((char *)trk + DN_OBJ_DATA_OFF);   /* track_t */
-    if (IN_DDR(steps) && ((on && (steps[step] & DN_STEP_LOCKTRIG)) || (!on && stored))) {
+    on = live_combine(t, (int)((live_display_mask(t) >> step) & 1), stored != 0);   /* a change: every step at once */
+    colour = on && !stored ? DN_LED_BLUE : !on && stored ? DN_LED_RED_HALF : 0;
+    if (colour) {
         mgr = (void *)((getter_fn)LEDMGR_AT)();
-        if (IN_DDR(mgr))
-            ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(step & 15), DN_LED_MODE_ON,
-                                    on ? DN_LED_RED : DN_LED_RED_HALF);
+        if (IN_DDR(mgr))                /* first setter wins: stock's red comes after */
+            ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(step & 15), DN_LED_MODE_ON, colour);
     }
     return on;
 }

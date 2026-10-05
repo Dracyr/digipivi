@@ -80,3 +80,15 @@ le_notes:
         lea     -0x1c0(%a1), %a1        | the loop reads a1 + 0x1c0 + i
 9:      clr.l   %d0
         rts
+
+| The key-LED frame (1.44 0x40018332, 1.43 see mod.json), over `jsr VIEWLEDS`
+| (the visible views set their LEDs, right after the frame's clear; the first
+| setter of an LED wins). Stack: 4(sp) = the views' argument, 8(sp) = the
+| LedManager. The page claims its section keys first (seqp_leds), then the
+| stock call runs as it was (a tail jump: it returns to the frame).
+        .globl  le_view_leds
+le_view_leds:
+        move.l  8(%sp), -(%sp)          | the LedManager
+        jsr     seqp_leds
+        addq.l  #4, %sp
+        jmp     VIEWLEDS

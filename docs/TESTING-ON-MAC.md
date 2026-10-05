@@ -41,7 +41,7 @@ fe2e3f99bcd01597d4eb5bdee325f04e43a53bf97481a4151f00fd252ef20961  leuclid-0.8-os
 2. **Add firmware** -> the stock `Digitone_and_Digitone_Keys_OS1.44.syx`.
    Setup takes about a minute. This is your reference.
 3. **Add firmware** -> the custom `.syx` (from section 1 or 3). digiemu
-   calls it an *untested release* (it is a custom build, 144x): confirm to
+   calls it an *untested release* (it is a custom build): confirm to
    set it up anyway.
 4. Select it and **Play**.
 

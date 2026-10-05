@@ -15,12 +15,16 @@ is left out.
 a2+0x18) and, at that moment, the engine's quantizer (live_tracks[0].pq,
 symbol from the .syx.map.json: scale, root, base, modal, fifths, range, ...,
 kmask) and the track's NOTE and keyboard bytes (track_t + 0x3c0, 0x3cb,
-0x3ce). A generated trig's note is checked against the model's note for
-that loop under the quantizer read then (the register and contour carry
-from loop to loop under the quantizer last seen in each loop), so NOTE,
-FIFT, SCAL and keyboard changes in the script are modelled, and the engine's
-root/base are checked against the NOTE/keyboard rule (live_ref.Track.apply_key).
-Steps with a stored note trig keep their own notes and are left out.
+0x3ce), and at every step the gate reads (0x40094580) the quantizer then.
+0.9: the model runs the live register step by step through those steps, each
+with the quantizer the engine held at it (a change applies from the next
+step), so NOTE, FIFT, SCAL and keyboard changes in the script are modelled;
+a note at the step where the quantizer changed is counted apart (the engine
+rebuilds at its next UI tick). The engine's root/base are checked against
+the NOTE/keyboard rule (live_ref.Track.apply_key).
+Steps with a stored note trig keep their own notes and are left out, unless
+--repl (the script sets PTCH REPL before PLAY): then they must play the
+register's note too.
 
 The script may hold `poke T OFF VAL` lines (hex): write byte VAL at track
 T's track_t + OFF (e.g. `poke 0 3ce 02`: keyboard SCALE PHRY), since the
@@ -41,6 +45,7 @@ from unicorn.m68k_const import UC_M68K_REG_D3, UC_M68K_REG_D4, UC_M68K_REG_A2
 # DNOS=1.44: the step-fire code is 0x20 higher and RAM globals 0x1000 higher (dn1_144.h)
 _D144 = os.environ.get('DNOS') == '1.44'
 PASSED_143 = 0x40094574 + (0x20 if _D144 else 0)
+GATE_143 = 0x40094560 + (0x20 if _D144 else 0)             # every step's first read (le_gate)
 EVENT_143 = 0x400947ea + (0x20 if _D144 else 0)          # the event is built: notes at a2 + 0x18
 PATDATA_PP_143 = 0x4138e214 + (0x1000 if _D144 else 0)
 LT_PQ = 216                                               # struct live_track: pq (m68k)
@@ -70,17 +75,13 @@ def preset(pitch):
 
 
 def expected(track_len, loops, pitch=False):
-    """-> per loop the fired steps (and, pitch, the notes under the preset's quantizer)."""
+    """-> per loop the fired steps: the live register (0.9) run loop after loop."""
     tr = preset(pitch)
-    sr = L.new_sr(tr.p)
-    contour = (0, 0)
-    out, notes = [], []
+    sr, contour, out = L.new_sr(tr.p), (0, 0), []
     for _ in range(loops):
-        pat = tr.loop_pattern(sr, track_len)
+        pat, _, sr, contour = tr.loop(sr, contour, track_len)
         out.append([i for i, v in enumerate(pat) if v])
-        ns, sr, contour = tr.loop_notes(sr, contour, track_len)
-        notes.append(ns)
-    return (out, notes) if pitch else out
+    return out
 
 
 def qcfg_of(pq):
@@ -88,12 +89,6 @@ def qcfg_of(pq):
     v = struct.unpack('>14bH', pq)
     return Q.Cfg(scale=v[0], root=v[1], base=v[2], modal=v[3], fifths=v[4], range=v[5], mode=v[6], ibits=v[7],
                  delta=v[8], rho=v[9], window=v[10], anchor=v[11], invert=v[12], stretch=v[13], kmask=v[14])
-
-
-def loop_notes(q, sr, contour, track_len):
-    tr = preset(True)
-    tr.qcfg = lambda: q
-    return tr.loop_notes(sr, contour, track_len)
 
 
 def parse(text):
@@ -118,8 +113,9 @@ if '--png' in sys.argv:                 # --png DIR: every snap as a panel PNG
     del sys.argv[i:i + 2]
 
 if __name__ == '__main__':
-    pitch = '--pitch' in sys.argv
-    args = [a for a in sys.argv[1:] if a != '--pitch']
+    pitch = '--pitch' in sys.argv or '--repl' in sys.argv
+    repl = '--repl' in sys.argv
+    args = [a for a in sys.argv[1:] if a not in ('--pitch', '--repl')]
     folder, script = args[:2]
     track_len = int(args[2]) if len(args) > 2 else 64
     sym = symbols(folder)
@@ -133,14 +129,22 @@ if __name__ == '__main__':
         if uc_.reg_read(UC_M68K_REG_D4) & 0xff == 0:
             fires.append((round(s.ms), uc_.reg_read(UC_M68K_REG_D3) & 0xff))
     uc.hook_add(UC_HOOK_CODE, hook, begin=PASSED_143, end=PASSED_143)
-    played = []                 # (fire index, first note, pq bytes, NOTE, kb root, kb scale)
+    evals = []                  # every step of track 1: (step, the engine's quantizer as it reads it)
+
+    def gate_hook(uc_, addr, size, ud):
+        if uc_.reg_read(UC_M68K_REG_D4) & 0xff == 0:
+            pq = rd(sym['live_tracks'] + LT_PQ, 16) if 'live_tracks' in sym else None
+            evals.append((uc_.reg_read(UC_M68K_REG_D3) & 0xff, pq))
+    uc.hook_add(UC_HOOK_CODE, gate_hook, begin=GATE_143, end=GATE_143)
+    played = []                 # (fire index, first note, pq bytes, NOTE, kb root, kb scale, eval index)
 
     def ev_hook(uc_, addr, size, ud):
         if uc_.reg_read(UC_M68K_REG_D4) & 0xff == 0:
             a2 = uc_.reg_read(UC_M68K_REG_A2)
             pq = rd(sym['live_tracks'] + LT_PQ, 16) if 'live_tracks' in sym else None
             kb = rd(pat + 0x3c0, 16)
-            played.append((len(fires) - 1, rd(a2 + 0x18, 1)[0], pq, kb[0], kb[0xb], struct.unpack('b', kb[0xe:0xf])[0]))
+            played.append((len(fires) - 1, rd(a2 + 0x18, 1)[0], pq, kb[0], kb[0xb], struct.unpack('b', kb[0xe:0xf])[0],
+                           len(evals) - 1))
     uc.hook_add(UC_HOOK_CODE, ev_hook, begin=EVENT_143, end=EVENT_143)
     marks = []
     for part in parse(open(script).read()):
@@ -167,6 +171,8 @@ if __name__ == '__main__':
         last = step
     if cur:
         loops.append(cur)
+    if len(loops) > 1 and set(loops[-1]) == {0}:
+        loops.pop()             # the step the sequencer prepares at STOP: the loop before was cut
     want = expected(track_len, len(loops))
     ok = True
     for i, (got, w) in enumerate(zip(loops, want)):
@@ -187,23 +193,32 @@ if __name__ == '__main__':
                 k += 1
             loop_of.append(k)
             last = step
-        # the quantizer last seen in each loop carries the contour to the next one
-        last_q = {}
-        for idx, note, pq, *_ in played:
-            if idx >= 0:
-                last_q[loop_of[idx]] = pq
-        tr0 = preset(True)
-        starts = [(L.new_sr(tr0.p), (0, 0))]
-        qprev = tr0.qcfg()
-        for k in range(max(loop_of) + 1 if loop_of else 0):
-            q = qcfg_of(last_q[k]) if k in last_q else qprev
-            qprev = q
-            _, sr2, c2 = loop_notes(q, starts[k][0], starts[k][1], track_len)
-            starts.append((sr2, c2))
-        good = bad = keybad = keychg = 0
+        # the live register (0.9), step by step through every step the gate read, each with the
+        # quantizer the engine held then: a change applies from the next step on
+        # As the engine's catch_up: it ticks by position, every step from the last it reached up
+        # to the one the gate reads (a step read again, prepared at PLAY or by a re-arm, is the
+        # same step; steps not seen, e.g. before the hooks, still tick), and a wrap finishes the
+        # loop first. Each tick with the quantizer held at the read that reached it.
+        tk = preset(True)
+        sr_m, c_m, model, qchg, prev_pq, at = L.new_sr(tk.p), (0, 0), [], [], None, -1
+        for step, pq in evals:
+            q = qcfg_of(pq)
+            tk.qcfg = lambda q=q: q
+            if step < at:                       # a wrap: finish the loop
+                for i in range(at + 1, track_len):
+                    _, c_m = tk.run_step(sr_m, c_m, i)
+                at = -1
+            n = model[-1] if (step == at and model) else None
+            for i in range(at + 1, step + 1):
+                n, c_m = tk.run_step(sr_m, c_m, i)
+            at = max(at, step)
+            model.append(n)
+            qchg.append(prev_pq is not None and pq != prev_pq)
+            prev_pq = pq
+        good = bad = keybad = keychg = sgood = atchg = 0
         sample, seen_q, prev_in = [], [], None
-        for idx, note, pq, nt, kroot, kscale in played:
-            if idx < 0:
+        for idx, note, pq, nt, kroot, kscale, ev in played:
+            if idx < 0 or ev < 0:
                 continue
             k, step = loop_of[idx], fires[idx][1]
             q = qcfg_of(pq)
@@ -223,11 +238,14 @@ if __name__ == '__main__':
             key = (q.scale, q.root, q.base, q.fifths, q.kmask, nt, kroot, kscale)
             if not seen_q or seen_q[-1][2:] != key:
                 seen_q.append((k, step) + key)
-            if step in stored or (k == 0 and step == 0):
+            if (step in stored and not repl) or (k == 0 and step == 0):
                 continue
-            m = loop_notes(q, starts[k][0], starts[k][1], track_len)[0][step]
+            m = model[ev]
             if note == m:
                 good += 1
+                sgood += step in stored
+            elif qchg[ev]:
+                atchg += 1      # the quantizer changed at this step: its notes are rebuilt at the next UI tick
             else:
                 bad += 1
                 if len(sample) < 12:
@@ -235,9 +253,12 @@ if __name__ == '__main__':
         print('quantizer seen (loop, step, scale, root, base, fifths, kmask, NOTE, kb root, kb scale):')
         for x in seen_q:
             print('   ', x)
-        print('notes: %d generated trigs played the model note, %d did not; engine root/base/kmask off the '
+        print('notes: %d generated trigs played the model note, %d did not (+%d at a quantizer change, before '
+              'the engine\'s next UI tick); engine root/base/kmask off the ' % (good, bad, atchg) +
               'NOTE/keyboard rule at %d events (+%d right after a NOTE/keyboard change, before the engine\'s '
-              'next UI tick); stored-trig steps left out: %s' % (good, bad, keybad, keychg, sorted(stored)))
+              'next UI tick); stored-trig steps %s: %s' % (keybad, keychg,
+                                                            'checked (REPL), %d played the model note' % sgood
+                                                            if repl else 'left out', sorted(stored)))
         if sample:
             print('  differ (loop, step, played, model): %s' % sample)
         ok &= bad == 0 and good > 0 and keybad == 0

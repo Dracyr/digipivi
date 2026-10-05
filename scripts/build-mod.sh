@@ -42,5 +42,5 @@ mod=out/$(basename "$mod")
 withs=(--with "$core"); for w in "$@"; do withs+=(--with "$w"); done
 (cd "$el" && python3 -m elekloader.lint "$root/$mod" --stock "$stock" "${withs[@]/#out/$root/out}")
 mods=(--mod "$core" --mod "$root/$mod"); for w in "$@"; do mods+=(--mod "$(realpath "$w")"); done
-(cd "$el" && python3 -m elekloader.patch --stock "$stock" "${mods[@]}" --out "$root/out/$tag-$name.syx" --version ${tag:2:3}x)
+(cd "$el" && python3 -m elekloader.patch --stock "$stock" "${mods[@]}" --out "$root/out/$tag-$name.syx" --version ${tag:2:1}.${tag:3:2})
 sha256sum "$mod" "out/$tag-$name.syx"

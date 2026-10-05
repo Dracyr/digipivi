@@ -1,0 +1,36 @@
+# leuclid 0.9 (release build): PROB turned while playing must not redraw the
+# register's past. Track 1 ON, PTCH TRIG, PLAY; SHIFT REG open; PROB (C)
+# turned down mid-step: the strip right after the turn equals the strip
+# just before it (same step), and only later steps move. Read the PNGs
+# (tools/runkeys.py), and tools/livecheck.py for the fires.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 300
+tap SYN2
+wait 300
+turn A +1
+wait 300
+tap SYN1
+wait 300
+tap PLAY
+wait 3000
+snap before
+turn C -8 20
+wait 30
+snap after
+wait 1500
+snap later
+turn C -8 20
+wait 30
+snap after2
+wait 1500
+snap later2
+tap STOP
+wait 500
+snap stopped

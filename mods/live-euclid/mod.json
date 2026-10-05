@@ -1,11 +1,11 @@
 {
  "id": "leuclid",
- "version": "0.8",
+ "version": "0.9",
  "title": "Live Euclid",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density, clustering and rotation; four parts, locked (the default) or boolean; Euclid, anti-Euclid morphs and a shift register) with an optional shift-register melody in the track's key (root and octave from the track's NOTE, a circle-of-fifths transpose on top), combined with its stored trigs as the track's TRIG setting says: REPL (the generated pattern only, the default), OR (stored trigs plus generated hits), AND (stored trigs only where the generator also hits) or XOR. A stored trig that fires keeps its own note and locks; the trig keys show what fires. Edit it on the SEQUENCER page: hold a track key (Mod Menu) > EUCLID SEQUENCER, or TRIG pressed twice; TRIG = EUCLID, SYN1 = SHIFT REG, SYN2 = QUANTIZER, FLTR = PART 1-4 (FLTR again steps the part), NO closes. Settings (and each track's seed, taken at its first ON) are saved with the project; 0.6/0.7 saves load as they played. DENS, CLU and PART (the part heard) also come as stock parameters on AMP's third page (EUCLID): offsets per kit (so per pattern), p-lockable per step (a lock changes that step's gate only). Needs core-dn1 2.2.",
+ "description": "A live generative sequencer for the Digitone: each synth track can play a pattern made by a pv.wtf-style sequencer (main density and clustering, a rotation per part; MODE splits the track into 1-4 parts one after another (SPLT1-4, SPLT4 the default) or chains 1-4 parts by their logic and plays the last (BOOL1-4); DENS shows the hits per loop, a part's DENS its pulses; Euclid, anti-Euclid morphs and a live, Turing-style shift register: each step one tick, a part reading it at a tap, a knob changing only what comes next) with an optional shift-register melody in the track's key (PTCH: OFF, TRIG = generated trigs, REPL = every trig that fires, stored ones too; with the keyboard's scale (KBD) the root is the keyboard's ROOT, else the track's NOTE; the octave the NOTE's; a circle-of-fifths transpose on top); in the boolean modes a part's source can be Euclid, the register or the track's own trigs (TRK), so the logic chain mixes them. A stored trig that fires keeps its own note and locks; the trig keys show what fires (generated trigs blue). Edit it on the SEQUENCER page: hold a track key (Mod Menu) > EUCLID SEQUENCER, or TRIG pressed twice; TRIG = EUCLID (the pattern below: SPLT the parts' bounds, BOOL a row per part), SYN1 = SHIFT REG, SYN2 = QUANTIZER, FLTR = PART (FLTR again steps the active parts), LFO = VIEW (the register's bits, the loop and the note at the playhead); the section's key is lit; PAGE moves the trig page with the page open; NO closes, and any other stock key (KEYBOARD, GLOBAL, FUNC combos) closes it and does its own job. Settings (and each track's seed, taken at its first ON) are saved with the project; 0.6-0.8 saves load (a track ROT moves into the parts'), a TRIG combine other than REPL as REPL. Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.43",
  "sources": [
@@ -17,8 +17,7 @@
   "gen.c",
   "seqpage.c",
   "trigkey.c",
-  "lepd.c",
-  "plock.c"
+  "lepd.c"
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
@@ -58,6 +57,12 @@
    "stock": "4eb940034ace",
    "op": "jsr",
    "target": "le_led_trig"
+  },
+  {
+   "addr": "0x40018332",
+   "stock": "4eb9400e5d22",
+   "op": "jsr",
+   "target": "le_view_leds"
   }
  ],
  "ports": {
@@ -100,8 +105,17 @@
      "stock": "4eb940034ace",
      "op": "jsr",
      "target": "le_led_trig"
+    },
+    {
+     "addr": "0x40018332",
+     "stock": "4eb9400e5f96",
+     "op": "jsr",
+     "target": "le_view_leds"
     }
-   ]
+   ],
+   "defsym": {
+    "VIEWLEDS": "0x400e5f96"
+   }
   }
  },
  "subscribe": [
@@ -147,11 +161,7 @@
  "resources": {
   "names": [
    "ui:TRIG page:TRIG",
-   "projdata:LEUC",
-   "param:182",
-   "param:183",
-   "param:184",
-   "page:27"
+   "projdata:LEUC"
   ]
  },
  "contribute": [
@@ -180,58 +190,9 @@
      0
     ]
    ]
-  },
-  {
-   "to": "core_params",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_a",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_params",
-   "order": 41,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_b",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_params",
-   "order": 42,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_c",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_pages",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_page",
-     0
-    ]
-   ]
   }
- ]
+ ],
+ "defsym": {
+  "VIEWLEDS": "0x400e5d22"
+ }
 }

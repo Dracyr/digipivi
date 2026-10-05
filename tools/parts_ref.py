@@ -78,15 +78,31 @@ def part_values(g_density, g_clu, g_rot, part, plen):
     return k, max(0, min(256, g_clu + part.clustering)), g_rot + part.rotation
 
 
-def compute(mode, L, g_density, g_clu, g_rot, parts, sr_bits):
-    """-> (part lengths, outputs per part). sr_bits: the register's pattern over L steps."""
+SRC_EUC, SRC_SR, SRC_TRK = range(3)    # Part.sr (True = SRC_SR, as pv.wtf's shift-reg)
+
+
+def compute(mode, L, g_density, g_clu, g_rot, parts, sr_bits, trk_bits=None, sr_steps=None, sr_len=0):
+    """-> (part lengths, outputs per part). trk_bits: the track's stored note trigs over L steps
+    (source SRC_TRK). The register (source SRC_SR, boolean mode), either
+      sr_steps: the mod's live register (0.9): sr_steps[i] = its bits (an int) as step i plays,
+                sr_len its length; the part plays bit (rotation mod sr_len) each step, no shift; or
+      sr_bits:  pv.wtf's snapshot pattern over L steps, rotated like a Euclid part (the vectors)."""
     lens = part_lengths(mode, L, parts)
     outs = []
     for i, p in enumerate(parts):
         n = lens[i]
         k, c, r = part_values(g_density, g_clu, g_rot, p, n)
-        src = sr_bits[:L] if (mode == BOOLEAN and p.sr) else (G.morph(k, n, c) if n else [])
-        rotated = rot(src, r) if src else []
+        if mode == BOOLEAN and int(p.sr) == SRC_SR and sr_steps is not None:
+            tap = r % sr_len if sr_len else 0
+            src, rotated = None, [(sr_steps[i] >> tap) & 1 if i < len(sr_steps) else 0 for i in range(L)]
+        elif mode == BOOLEAN and int(p.sr) == SRC_SR:
+            src = sr_bits[:L]
+        elif mode == BOOLEAN and int(p.sr) == SRC_TRK:
+            src = list(trk_bits[:L]) if trk_bits else [0] * L
+        else:
+            src = G.morph(k, n, c) if n else []
+        if src is not None:
+            rotated = rot(src, r) if src else []
         if mode == BOOLEAN and i > 0:
             out = G.logic(outs[i - 1], rotated, LOGIC[p.logic]) if p.logic else list(rotated)
         else:

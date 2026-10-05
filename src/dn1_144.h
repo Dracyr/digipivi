@@ -131,6 +131,10 @@
 #define DN_LED_OF_KEY          0x40016f78u /* [V] int led id (trig key 0..15), same address in 1.43 */
 #define DN_GRID_LEDS           0x4004842cu /* [D] PatternGridView LED update (1.43 0x4004840e [V]) */
 #define DN_GRID_LED_TRIGTEST   0x40048954u /* [D] its per-key `jsr 0x40034ace` = stepFlag(trk, step, 1) (1.43 0x40048936 [V]) */
+#define DN_LED_FRAME_VIEWS     0x40018332u /* [D] the frame's `jsr 0x400e5f96` (views set their LEDs), after the clear;
+                                              same site in 1.43, `jsr 0x400e5d22` */
+#define DN_LED_PAGEKEY         20          /* [V] DN_LED_SET ids 20..25 = keys TRIG..LFO: one above the LED
+                                              stream's ids (digiemu devices/digitone.toml, ledsnap: 19..24) */
 #define DN_LED_MODE_OFF        1           /* [V] (colour forced to DN_LED_OFF)           */
 #define DN_LED_MODE_ON         2           /* [V] solid                                   */
 /* palette indices (41 RGB entries sent by the firmware, 0..31 per channel) [V] */
@@ -138,6 +142,7 @@
 #define DN_LED_RED             3           /* (31,0,0) note trig                          */
 #define DN_LED_RED_HALF        4           /* (15,0,0)                                    */
 #define DN_LED_GREEN           9           /* (0,31,0)                                    */
+#define DN_LED_BLUE            14          /* (0,0,31): leuclid's generated trigs (0.9)   */
 #define DN_LED_WHITE           20          /* (31,31,31) playhead                         */
 #define DN_LED_YELLOW          23          /* (31,31,0) lock trig                         */
 

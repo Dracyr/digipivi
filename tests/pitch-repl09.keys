@@ -1,0 +1,25 @@
+# leuclid 0.9 PTCH REPL (live-euclid-pitchtest: track 1 = part 2 from a random
+# 16-bit register, PTCH TRIG, pentatonic, seed 12345): PTCH set to REPL on
+# the page before PLAY, so every fired trig, stored ones too, must play the
+# register's note. Read with tools/srcheck.py --repl.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 300
+wait 1000
+turn A +1
+wait 500
+snap page-repl
+tap NO
+wait 300
+tap PLAY
+wait 20000
+snap playing
+tap STOP
+wait 500
+snap stopped

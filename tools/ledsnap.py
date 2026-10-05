@@ -18,7 +18,7 @@ sys.path.insert(0, here)
 import snapcompare as sc
 from emu import fwcompare as fc, panel, panelleds
 
-SYM = {3: '#', 4: '+', 20: 'W', 23: 'Y', 9: 'G', 2: '.', 21: 'w'}
+SYM = {3: '#', 4: '+', 20: 'W', 23: 'Y', 9: 'G', 2: '.', 21: 'w', 14: 'B'}
 PAGE_LEDS = [45, 44, 43, 42]            # devices/digitone.toml page_leds, page 1 first
 
 

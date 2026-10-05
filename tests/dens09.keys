@@ -1,0 +1,29 @@
+# leuclid 0.9 (release build): DENS turned up mid-loop in SPLT4 (factory
+# pattern, 64-step track 1, playing). The readout (hits/steps) must follow
+# each turn at once (the next loop's hits), not only at the loop's end.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 300
+tap PLAY
+wait 3000
+snap start
+turn B +4
+wait 300
+snap up4
+turn B +8
+wait 300
+snap up12
+turn B +8
+wait 300
+snap up20
+wait 6000
+snap next-loop
+tap STOP
+wait 500
+snap stopped

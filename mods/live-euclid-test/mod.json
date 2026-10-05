@@ -1,6 +1,6 @@
 {
  "id": "leuclidt",
- "version": "0.8",
+ "version": "0.9",
  "title": "Live Euclid (emulator test 1)",
  "category": "Tests",
  "author": "digi-euclid",
@@ -17,8 +17,7 @@
   "gen.c",
   "seqpage.c",
   "trigkey.c",
-  "lepd.c",
-  "plock.c"
+  "lepd.c"
  ],
  "cflags": [
   "-DPROJECT_PP_AT=0x419efde0",
@@ -59,6 +58,12 @@
    "stock": "4eb940034ace",
    "op": "jsr",
    "target": "le_led_trig"
+  },
+  {
+   "addr": "0x40018332",
+   "stock": "4eb9400e5d22",
+   "op": "jsr",
+   "target": "le_view_leds"
   }
  ],
  "ports": {
@@ -102,8 +107,17 @@
      "stock": "4eb940034ace",
      "op": "jsr",
      "target": "le_led_trig"
+    },
+    {
+     "addr": "0x40018332",
+     "stock": "4eb9400e5f96",
+     "op": "jsr",
+     "target": "le_view_leds"
     }
-   ]
+   ],
+   "defsym": {
+    "VIEWLEDS": "0x400e5f96"
+   }
   }
  },
  "subscribe": [
@@ -149,11 +163,7 @@
  "resources": {
   "names": [
    "ui:TRIG page:TRIG",
-   "projdata:LEUC",
-   "param:182",
-   "param:183",
-   "param:184",
-   "page:27"
+   "projdata:LEUC"
   ]
  },
  "contribute": [
@@ -182,60 +192,11 @@
      0
     ]
    ]
-  },
-  {
-   "to": "core_params",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_a",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_params",
-   "order": 41,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_b",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_params",
-   "order": 42,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_param_c",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "core_pages",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:le_page",
-     0
-    ]
-   ]
   }
  ],
+ "defsym": {
+  "VIEWLEDS": "0x400e5d22"
+ },
  "conflicts": [
   "leuclid",
   "leuclids",

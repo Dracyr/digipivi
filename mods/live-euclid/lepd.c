@@ -20,6 +20,9 @@
  *   block loads in 0.8 from 0.7's defaults, so a save with no MODE entry is
  *   BOOLEAN, one with no SEED entry runs on 1 + t and one with no SCALE
  *   entry is pentatonic, as it played in 0.7.
+ *   0.9 writes version 2 too (its defaults are 0.8's). Its page has no
+ *   track ROT: a loaded one is added to every part's ROT and set to 0
+ *   (the same pattern; parts_pattern adds the two).
  *   0.7 and 0.6 ignore a version-2 block (they load only version 1): the
  *   project then starts from their defaults.
  *   Not saved and not loaded (0.8): LP_LEN (no longer on the page: the
@@ -39,10 +42,11 @@
 #define PD_MAX ((LE_PD_SIZE - 2) / 3)
 #define PD_VERSION 2
 
-/* fields the block never carries (0.8): see above */
+/* fields the block never carries (0.8): see above; 0.9 also TRIG (the
+ * combine left the page: a track's own trigs are a part source, TRK) */
 static int pd_skip(int f)
 {
-    return f == LP_LEN || f == LP_P_ROOT || f == LP_P_BASE;
+    return f == LP_LEN || f == LP_P_ROOT || f == LP_P_BASE || f == LIVE_FIELD_TRIG;
 }
 
 void le_init(void);                     /* le.c: defaults (and test presets) */
@@ -136,7 +140,7 @@ void le_pd_loaded(int found)
     const unsigned char *d = (const unsigned char *)le_pd_data;
     int i, n;
     le_pd_loads++;
-    if (found && (d[0] == 1 || d[0] == PD_VERSION)) {
+    if (found && d[0] >= 1 && d[0] <= PD_VERSION) {
         int t;
         le_init();                      /* ready (and the defaults known) ... */
         live_init();                    /* ... then plain defaults, no test presets */
@@ -155,6 +159,14 @@ void le_pd_loaded(int found)
             int v = (short)(d[3 + 3 * i] << 8 | d[4 + 3 * i]);
             if (t < PD_TRACKS && f < PD_FIELDS && !pd_skip(f))
                 field_set(t, f, v);
+        }
+        for (t = 0; t < PD_TRACKS; t++) {   /* 0.9: no track ROT on the page: into the parts' */
+            int r = live_get(t, LP_ROT), k;
+            if (!r)
+                continue;
+            for (k = 0; k < PARTS_N; k++)
+                live_set_part(t, k, LPP_ROT, live_get_part(t, k, LPP_ROT) + r);
+            live_set(t, LP_ROT, 0);
         }
     } else {
         le_init();
