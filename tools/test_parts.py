@@ -64,7 +64,7 @@ def mask(bits, n=64):
 def main():
     g = load()
     fails = []
-    skipped = 0
+    skipped = above = 0
     vs = json.load(open(os.path.join(here, '..', 'tests', 'pvwtf_parts_vectors.json')))['vectors']
     for n, v in enumerate(vs):
         mode = P.BOOLEAN if v['mode'] == 'boolean' else P.LOCKED
@@ -79,6 +79,10 @@ def main():
                                 P.LOGIC.index(p['logic']), p['invert'], p['source'] == 'shift-reg', on, off))
         if mode == P.BOOLEAN and any(p.sr for p in parts):
             skipped += 1                # pv.wtf's snapshot register; the mod's is live (0.9)
+            continue
+        gc = int(v['globalClustering'])
+        if any(128 < min(256, max(0, gc + p.clustering)) < 256 for p in parts):
+            above += 1                  # the mod's end side differs from pv.wtf's (0.9; gen_ref.morph)
             continue
         c = ccfg(mode, int(v['globalDensity']), int(v['globalClustering']), v['globalRotation'], v['listen'], parts)
         got = g.parts_pattern(ctypes.byref(c), None, 0, 0, L)
@@ -120,8 +124,8 @@ def main():
             fails.append('counts #%d: C %s %s, Python %s %s' % (n, list(cl), list(cp), lens, wp))
     for f in fails[:10]:
         print('FAIL', f)
-    print('%s: %d failures (%d pv.wtf vectors, %d with a boolean SR part left to parts_ref.py; 6000 random)'
-          % ('FAILED' if fails else 'OK', len(fails), len(vs), skipped))
+    print('%s: %d failures (%d pv.wtf vectors, %d with a boolean SR part and %d with a clustering above'
+          ' Euclid left to parts_ref.py; 6000 random)' % ('FAILED' if fails else 'OK', len(fails), len(vs), skipped, above))
     return 1 if fails else 0
 
 

@@ -1,0 +1,33 @@
+# leuclid 0.9 (release): CLUS above Euclid while playing (the end side runs
+# from the end cluster towards Euclid). tools/livecheck.py, track 1.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 500
+tap PLAY
+wait 2500
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+wait 2500
+snap clus-a
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+wait 2500
+snap clus-b
+turn C +1 60
+turn C +1 60
+turn C +1 60
+turn C +1 60
+wait 2500
+snap clus-c
+tap STOP
+wait 300

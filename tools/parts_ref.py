@@ -100,7 +100,7 @@ def compute(mode, L, g_density, g_clu, g_rot, parts, sr_bits, trk_bits=None, sr_
         elif mode == BOOLEAN and int(p.sr) == SRC_TRK:
             src = list(trk_bits[:L]) if trk_bits else [0] * L
         else:
-            src = G.morph(k, n, c) if n else []
+            src = MORPH[0](k, n, c) if n else []
         if src is not None:
             rotated = rot(src, r) if src else []
         if mode == BOOLEAN and i > 0:
@@ -129,10 +129,15 @@ def gates(mode, L, lens, outs, listen):
     return g
 
 
+# the clustering morph: the mod's (gen_ref.morph); run_vectors uses pv.wtf's
+MORPH = [G.morph]
+
+
 def run_vectors():
     vpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tests', 'pvwtf_parts_vectors.json')
     fails = []
     vs = json.load(open(vpath))['vectors']
+    MORPH[0] = G.pv_morph               # pv.wtf's own end side (the mod's differs above 128)
     for n, v in enumerate(vs):
         mode = BOOLEAN if v['mode'] == 'boolean' else LOCKED
         L = v['L']
@@ -157,6 +162,7 @@ def run_vectors():
         got = ''.join(str(x) for x in gates(mode, L, lens, outs, v['listen']))
         if got != v['gates']:
             fails.append('#%d %s L=%d gates\n  got  %s\n  want %s' % (n, v['mode'], L, got, v['gates']))
+    MORPH[0] = G.morph
     for f in fails[:8]:
         print('FAIL', f)
     print('%s: %d failures in %d pv.wtf part-model vectors' % ('FAILED' if fails else 'OK', len(fails), len(vs)))

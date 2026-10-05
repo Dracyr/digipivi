@@ -120,12 +120,21 @@ def interp(a, b, t):
     return r
 
 
-def morph(k, n, c):
+def pv_morph(k, n, c):
     """pv.wtf oneDimensionalMorphRhythm, c in 0..256: start-cluster -> Euclid (128) -> end-cluster."""
     e = euclid(k, n)
     if c * 2 < ONE:
         return interp(anti_start(k, n), e, c * 2)
     return interp(e, anti_end(k, n), c * 2 - ONE)
+
+
+def morph(k, n, c):
+    """The mod's (0.9): pv_morph, but above 128 from the end cluster towards Euclid, as
+    below 128 from the start cluster (pv.wtf's end side clusters only near 256).
+    Equal to pv_morph for c <= 128 and c = 256."""
+    if c * 2 <= ONE:
+        return pv_morph(k, n, c)
+    return interp(anti_end(k, n), euclid(k, n), (ONE - c) * 2)
 
 
 def pulses(density, n):
@@ -222,7 +231,7 @@ def run_tests():
     for k, n, want in v['anti_end']:
         check('anti_end(%d,%d)' % (k, n), s(anti_end(k, n)) == want)
     for k, n, c, want in v['morph']:
-        check('morph(%d,%d,%s)' % (k, n, c), s(morph(k, n, int(round(c * ONE)))) == want)
+        check('morph(%d,%d,%s)' % (k, n, c), s(pv_morph(k, n, int(round(c * ONE)))) == want)
     for a, b, t, want in v['interp']:
         A, B = [int(x) for x in a], [int(x) for x in b]
         check('interp(%s,%s,%s)' % (a, b, t), s(interp(A, B, int(t))) == want)
@@ -234,6 +243,9 @@ def run_tests():
             check('morph(%d,%d,128) = euclid' % (k, n), morph(k, n, 128) == euclid(k, n))
             for c in (0, 64, 128, 192, 256):
                 check('morph keeps k (%d,%d,%d)' % (k, n, c), sum(morph(k, n, c)) == k)
+            for c in range(0, 257, 8):   # pv.wtf's below Euclid and at the end cluster
+                if c <= 128 or c == 256:
+                    check('morph = pv_morph (%d,%d,%d)' % (k, n, c), morph(k, n, c) == pv_morph(k, n, c))
     # density
     check('pulses snaps', pulses(0, 16) == 0 and pulses(ONE, 16) == 16 and pulses(128, 16) == 8)
     # logic: mask = DN2 SUB

@@ -25,7 +25,9 @@ gen_mask gen_anti_end(int k, int n);
 /* pv.wtf interpolation: move hits one step at a time from a towards b, t 0..256.
  * Different hit counts snap to a (t < 128) or b. */
 gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t);
-/* pv.wtf clustering morph, c 0..256: start-cluster (0) -> Euclid (128) -> end-cluster (256). */
+/* Clustering morph, c 0..256: start-cluster (0) -> Euclid (128) -> end-cluster (256).
+ * pv.wtf's below 128; above, the mod runs from the end cluster towards Euclid
+ * (as below; pv.wtf goes from Euclid to the cluster, which clusters only near 256). */
 gen_mask gen_morph(int k, int n, int c);
 /* pv.wtf density 0..256 -> pulses over n steps (snaps below 1% and above 99%). */
 int gen_pulses(int density, int n);

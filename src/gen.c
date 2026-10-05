@@ -204,7 +204,9 @@ gen_mask gen_morph(int k, int n, int c)
     gen_mask e = gen_euclid(k, n);
     if (c * 2 < GEN_ONE)
         return gen_interp(gen_anti_start(k, n), e, n, c * 2);
-    return gen_interp(e, gen_anti_end(k, n), n, c * 2 - GEN_ONE);
+    /* 0.9: from the end cluster towards Euclid, as the start side (pv.wtf
+     * goes from Euclid towards the cluster: it clusters only near the end) */
+    return gen_interp(gen_anti_end(k, n), e, n, (GEN_ONE - c) * 2);
 }
 
 int gen_pulses(int density, int n)

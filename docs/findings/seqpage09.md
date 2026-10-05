@@ -213,6 +213,26 @@ turning CLUS was laggy. Both from the 0.9 pattern-view build; fixed.
   livecheck `lock09`: 325 steps, 0 differ. `view-bool4*.png` re-shot (part 4
   ANDs the live register: its row depends on the moment).
 
+## CLUS: the end side mirrors the start side
+
+PV: "feels like it clusters much more in one direction". **[V]** The ends
+are pv.wtf's anti-Euclidean rhythms, computed, not tables
+(`gen_anti_start`: a hit on step 1, half the rest packed right after it,
+the others spread evenly; `gen_anti_end`: that mirrored around step 1),
+and they mirror each other. The way between did not: pv.wtf interpolates
+start cluster -> Euclid below 128 but Euclid -> end cluster above, and
+interpolation moves the farthest hits first, so below 128 a tight run forms
+early (E(16,64) at CLUS 96: 5 hits in a row) while above 128 gaps mostly
+stretch and a run appears only near 256. The mod now runs both sides from
+their cluster towards Euclid (`gen_morph`; CLUS 0, 128, 256 and everything
+below 128 unchanged): CLUS 160 is close to CLUS 96 mirrored (a 5-hit run at
+steps 46-50 vs 17-21; not exact, a Euclid pattern is not mirror-symmetric).
+Tests: `gen_ref.morph` (the mod's) = `pv_morph` for c <= 128 and 256;
+pv.wtf's vectors check `pv_morph`; `test_parts.py` leaves pv.wtf part
+vectors with a clustering above Euclid (930) to `parts_ref.py`; C pv.wtf's
+end side alone fails 12261 `test_gen` checks. Emulator (`tests/clus09.keys`,
+livecheck, release): CLUS 144-224 while playing, 66 steps, 0 differ.
+
 ## Reproduce
 
 ```bash
@@ -225,6 +245,7 @@ R=$D/$(echo out/check-p09r/work/build/dn1-*) T=$D/$(echo out/check-p09t/work/bui
 $PY tools/runkeys.py $R out/p09c/seqpage tests/seqpage09.keys
 $PY tools/runkeys.py $R out/p10c/view tests/euclid-view09.keys
 $PY tools/runkeys.py $R out/p10c/bool4 tests/bool4-play09.keys
+$PY tools/livecheck.py $R tests/clus09.keys 1 --png out/p10c/clus
 $PY tools/ledsnap.py $R tests/seqpage09.keys out/p09c/seqpage-leds
 $PY tools/livecheck.py $R tests/lock09.keys 1 --png out/p09c/lock
 $PY tools/ledsnap.py $T tests/page-rec09.keys out/p09c/pagerec
