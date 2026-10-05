@@ -13,6 +13,9 @@
  *     other key, and any key with FUNC held, closes the page and goes to the
  *     firmware: KEYBOARD, GLOBAL, the menus work at the first press;
  *   ev_enc takes every encoder: the slot's engine value += steps * mult.
+ *   FUNC held while EUCL is turned off asks FREEZE? (as the DN2's FUNC +
+ *   Euclidean off): YES writes the loop into the track's trigs and turns
+ *   EUCL off (le.c le_freeze); NO, any other key or a turn cancels.
  * The stock view underneath (the SOUND menu) stays where it was.
  * Nothing is drawn and no redraw is forced before the first key event.
  * Addresses per OS come from mod.json cflags (FILLRECT_AT, TEXTF_AT,
@@ -32,6 +35,7 @@
 #define KEY_PLAY_ 11
 #define KEY_STOP_ 12
 #define KEY_REC_  10
+#define KEY_YES_  13
 #define KEY_NO_   14
 #define KEY_PAGE_ 19
 #define KEY_TRIG_ 20
@@ -164,6 +168,11 @@ static int swallow_no_release, keys_seen, dirty;
 static int sw_shown;                    /* ticks left showing a switch's ON/OFF as its name */
 static unsigned char enc_held[8];       /* encoder pushes held */
 static int kill_track = -1;             /* the track PROB's push writes 0s on, -1 none */
+static int func_held;                   /* FUNC is down (its key goes to the firmware) */
+static int freeze_t = -1;               /* FREEZE? asked for this track, -1 none */
+static int swallow_yes_release;
+static int freeze_err;                  /* ticks left showing a failed freeze */
+int le_freeze(int t);                   /* le.c */
 #define SW_SHOW_TICKS 30                /* ~1 s of UI ticks */
 /* evidence counters, shown on the page's bottom row */
 extern unsigned seqp_n_select;     /* item.s (menu adapters) */
@@ -195,6 +204,7 @@ void seqpage_close(void)
     for (i = 0; i < 8; i++)
         enc_held[i] = 0;
     kill_off();                         /* no write switch left on behind a closed page */
+    freeze_t = -1;
 }
 
 int seqpage_is_open(void)
@@ -212,6 +222,8 @@ int seqp_key(void *brain, void *ev)
     int press = (flags & 1) && !(flags & 8);
     (void)brain;
     keys_seen = 1;
+    if (id == KEY_FUNC_ && !(flags & 8))
+        func_held = flags & 1;          /* open or not: a release is never missed */
     if (!open_) {
         if (swallow_no_release && id == KEY_NO_ && !(flags & 1)) {
             swallow_no_release = 0;     /* the closing NO's release */
@@ -220,6 +232,26 @@ int seqp_key(void *brain, void *ev)
         return 0;
     }
     seqp_n_key++;
+    if (id == KEY_YES_ && (freeze_t >= 0 || swallow_yes_release)) {   /* ours, FUNC or not */
+        if (press && freeze_t >= 0) {
+            if (le_freeze(freeze_t))
+                freeze_err = SW_SHOW_TICKS;
+            else
+                sw_shown = SW_SHOW_TICKS;   /* the switch's name shows OFF */
+            freeze_t = -1;
+            swallow_yes_release = 1;
+        } else if (!(flags & 1)) {
+            swallow_yes_release = 0;
+        }
+        dirty = 1;
+        return 1;
+    }
+    if (freeze_t >= 0 && press && id != KEY_FUNC_) {
+        freeze_t = -1;                  /* NO or any other key: no freeze */
+        dirty = 1;
+        if (id == KEY_NO_)
+            return 1;
+    }
     if (id == KEY_PLAY_ || id == KEY_STOP_ || id == KEY_REC_ || id == KEY_FUNC_ || id == KEY_PAGE_)
         return 0;
     if (id >= KEY_T1_ && id <= KEY_T4_) {
@@ -352,6 +384,10 @@ static void slot_add(int i, int steps)
     }
     if (!applies(b) || b->kind == S_INFO)
         return;
+    if (b->fmt == F_SWITCH && func_held && steps < 0 && raw_get(b)) {
+        freeze_t = track();             /* FUNC + off: ask first */
+        return;
+    }
     if (b->fmt == F_SWITCH)
         sw_shown = SW_SHOW_TICKS;       /* the name shows the new state for a while */
     if (b->kind == S_RANGE) {
@@ -396,6 +432,12 @@ int seqp_enc(void *brain, void *ev)
     seqp_n_enc++; seqp_last_enc = n; seqp_last_delta = d;
     if (part >= nparts())
         part = 0;
+    if (freeze_t >= 0) {                /* a turn: no freeze, and the turn does nothing */
+        freeze_t = -1;
+        acc[n >= 1 && n <= 8 ? n - 1 : 0] = 0;
+        dirty = 1;
+        return 1;
+    }
     if (n >= 1 && n <= 8) {
         /* digiemu sends 4 counts per detent: one step per 4 counts */
         acc[n - 1] += d;
@@ -423,6 +465,12 @@ void seqp_tick(void *ctrl)
     }
     if (sw_shown && !--sw_shown)
         dirty = 1;                      /* back to the switch's own name */
+    if (freeze_err && !--freeze_err)
+        dirty = 1;
+    if (freeze_t >= 0 && (!open_ || track() != freeze_t || section != S_EUCLID)) {
+        freeze_t = -1;                  /* the page, track or section moved on */
+        dirty = 1;
+    }
     if (open_ && (section == S_EUCLID || section == S_SHIFT || section == S_VIEW)) {
         const struct live_track *tr = &live_tracks[track()];
         unsigned at = playing() ? tr->last ^ tr->parity << 8 : ~0u;
@@ -503,7 +551,7 @@ static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0)
 static void draw_pattern(void *bmp)
 {
     gen_mask rows[PARTS_N];
-    const gen_mask *r;                  /* walked, not rows[i]: see live.c ROWS */
+    const gen_mask *r;
     struct gen_sr sr;
     int t = track(), len = live_tracks[t].len, step = live_view(t, playing(), &sr), w = 1, x0 = 0, n, i;
     len = len < 1 ? 1 : len > 64 ? 64 : len;
@@ -591,7 +639,10 @@ void seqp_draw(void *bmp, void *ctrl)
         draw_view(bmp);
     else if (section == S_SHIFT)
         draw_sr(bmp, track(), 4);
-    else if (section == S_EUCLID)
+    else if (section == S_EUCLID && freeze_t >= 0) {
+        TEXTBOX(bmp, FONT5, 64, 22, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "FREEZE TO TRIGS?");
+        TEXTBOX(bmp, FONT5, 64, 10, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "YES / NO");
+    } else if (section == S_EUCLID)
         draw_pattern(bmp);
     for (i = 0; i < 8 && section != S_VIEW; i++) {
         const struct slot *b = slot_of(i);
@@ -600,7 +651,9 @@ void seqp_draw(void *bmp, void *ctrl)
         yl = (i < 4) ? 44 : 24;
         if (section == S_EUCLID && i >= 4)
             break;                      /* the pattern's place */
-        if (b && b->fmt == F_SWITCH && sw_shown)      /* just turned: the new state */
+        if (b && b->fmt == F_SWITCH && freeze_err)
+            TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXXX", "ERROR");
+        else if (b && b->fmt == F_SWITCH && sw_shown)  /* just turned: the new state */
             TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXXX", "%s", v ? "ON" : "OFF");
         else if (section == S_SHIFT && i == SLOT_PROB && kill_track >= 0)
             TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXXX", "KILL");

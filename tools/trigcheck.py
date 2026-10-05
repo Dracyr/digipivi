@@ -31,7 +31,7 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A2, UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a       # OS 1.44
-LT_SIZE, LT_P_TRIG = 0x27e, 4 * L.TRIG                           # struct live_track (m68k, 0.9)
+LT_P_TRIG = 4 * L.TRIG                                           # live_track.p[LP_TRIG]
 
 
 def symbols(folder):
@@ -80,7 +80,7 @@ if __name__ == '__main__':
             return
         a3, d0 = uc_.reg_read(UC_M68K_REG_A3), uc_.reg_read(UC_M68K_REG_D0)
         word = struct.unpack('>H', rd(a3 + 2 * d0, 2))[0]
-        mode = struct.unpack('>i', rd(sym['live_tracks'] + LT_P_TRIG, 4))[0]
+        mode = struct.unpack('>i', rd(sym['live_tracks'] + LT_P_TRIG, 4))[0]   # track 1: no stride
         evals.append([s.ms, uc_.reg_read(UC_M68K_REG_D3) & 0xff, word, mode, 0, None, a3])
 
     def passed(uc_, addr, size, ud):

@@ -192,13 +192,9 @@ turning CLUS was laggy. Both from the 0.9 pattern-view build; fixed.
 
 - **Crash [V]** (`tests/bool4-play09.keys`, release; our runner died too,
   exit 132). A block trace in a crash-proof ring (mmap) ended in
-  `live_part_rows`, in a block holding `mvz.w %a0,%d1`: gcc narrows a small
-  index (`rows[t][par]`, the BOOL row loop) with MVZ from an address
-  register. Legal ColdFire, but Unicorn's JIT dies on it; the build before
-  the view had none. Rewritten (`ROWS()`, pointer walks), and
-  `scripts/build-mod.sh` now refuses any `mvz`/`mvs` from an address
-  register (objdump of every object; it found all 12). The run then
-  completes; fwcheck: only stock's 0x12a read.
+  `live_part_rows`. First taken for `mvz.w %a0,%d1` in that block (a
+  rewrite without it got past that run), **wrong**: see "Emulator crash,
+  the real cause" below.
 - **Lag [V]**: per-call cost in executed code bytes (hooked `live_tick`,
   `seqp_draw`) during six CLUS detents in BOOL4: a UI tick up to **79 MB**
   (~25M instructions). Flat profile: `gen_interp` (the clustering morph)
@@ -233,6 +229,66 @@ vectors with a clustering above Euclid (930) to `parts_ref.py`; C pv.wtf's
 end side alone fails 12261 `test_gen` checks. Emulator (`tests/clus09.keys`,
 livecheck, release): CLUS 144-224 while playing, 66 steps, 0 differ.
 
+## Freeze: FUNC + EUCL off
+
+PV: the DN2 freezes the Euclidean pattern into normal trigs with FUNC held
+while Euclidean mode is turned off. **[V]** Hold FUNC and turn EUCL off:
+the page asks [FREEZE TO TRIGS? YES / NO](seqpage09/freeze-prompt.png); NO,
+any other key, a turn, another track or section cancels. YES (`le_freeze`):
+the loop as the page and LEDs show it (`live_snapshot`: the steps played as
+the next loop has them, the rest as this one, and the note of each) goes
+into the track's trigs: `setTrig` on each step that fires and has none,
+`clearTrig` (locks too) on a note trig that does not fire (lock trigs
+stay), as the DN2 removes the trigs placed before. PTCH TRIG: a new trig
+gets the note it played; REPL: every trig does (no chord, as it played);
+OFF: the track's NOTE (the step's default). Then
+[EUCL off](seqpage09/freeze-frozen.png). Through the firmware's own
+`setTrig`/`clearTrig` (they notify the grid and LEDs); the `Track` object
+from [V] fields only and checked to own the track's data, or nothing is
+written (the switch shows ERROR). No undo; stock's pattern reload
+(FUNC + NO) should bring back the saved pattern [O, not tried].
+
+- Host: `live_snapshot` against the model at a random step of every loop
+  (`test_live.py`; swapped buffers fail).
+- Emulator (`tests/freeze09.keys`, `tools/freezecheck.py --track 1`,
+  release): track 1, 64 steps, DENS up, PTCH TRIG, playing; FUNC + A down,
+  YES. The step words after = the frozen loop (`0x4949494949494949`, 24
+  trigs; the factory's own trigs on 6 and 16, silent under SPLT4, are
+  gone), and a whole loop after the freeze (EUCL off, stored trigs) fires
+  the same 24 steps with the same 24 notes as the last generated loop.
+
+## Emulator crash, the real cause (an Unicorn JIT bug)
+
+**[V]** The freeze build crashed again (SIGILL, deterministic, ~11.5 s into
+`tests/freeze09.keys`, before any freeze), in `live_display_mask.part.0`.
+A block-execution counter showed the crashing block runs for the **first
+time** there: it is the branch of `((gen_mask)1 << (now + 1)) - 1` for
+now >= 31, reached when a 64-step track passes step 32. Run alone in
+Unicorn, its instructions crash it; the minimal sequence (leave-one-out) is
+
+    suba.l %a1,%a1; move.l %a1,%d5; clr.l %d6; subq.l #1,%d5; subx.l %d6,%d4
+
+a `subx` whose borrow comes from a `subq` on a register Unicorn knows is
+constant in the block: gcc's code for `(u64)1 << n) - 1` with a known-zero
+low word. **Stock Unicorn 2.1.4 (pip) crashes the same way** on this Mac,
+so it is Unicorn/QEMU's ARM64 backend, not digiemu's patches, and not our
+logic: legal ColdFire, fine on the hardware. `mvz.w %a0,%d1` alone runs
+fine: the first fix only moved the code out of the way.
+
+- Every such mask now comes from `gen_low(n)` (gen.h, 32-bit halves): the
+  old `full()` in gen.c / parts.c and four in live.c. Five of the six
+  crashing blocks were already in the build before the pattern view
+  (`gen_euclid`, `gen_anti_start`, `gen_dn2`, `loop_mask`,
+  `live_part_rows`): reached only on rarer paths, so latent.
+- `tools/ucbug.py` finds candidates in the objects (a constant register,
+  a subq/sub on it, then subx/addx in one straight-line run) and runs each
+  run in Unicorn in a child process: only real crashes are reported (6 in
+  the crashing build, 5 in the one before it, 0 now). `scripts/build-mod.sh`
+  runs it and refuses a build that has one (in place of the `mvz` check).
+- Also found on the way: gcc 16 (devenv) lays `struct live_track` out as
+  0x280 bytes, `stored` at 0x274 (the tools had gcc 12's 0x27e / 0x272);
+  the mod exports `le_layout` and livecheck / freezecheck read it.
+
 ## Reproduce
 
 ```bash
@@ -246,6 +302,7 @@ $PY tools/runkeys.py $R out/p09c/seqpage tests/seqpage09.keys
 $PY tools/runkeys.py $R out/p10c/view tests/euclid-view09.keys
 $PY tools/runkeys.py $R out/p10c/bool4 tests/bool4-play09.keys
 $PY tools/livecheck.py $R tests/clus09.keys 1 --png out/p10c/clus
+$PY tools/freezecheck.py $R tests/freeze09.keys --track 1
 $PY tools/ledsnap.py $R tests/seqpage09.keys out/p09c/seqpage-leds
 $PY tools/livecheck.py $R tests/lock09.keys 1 --png out/p09c/lock
 $PY tools/ledsnap.py $T tests/page-rec09.keys out/p09c/pagerec

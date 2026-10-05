@@ -28,6 +28,7 @@
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
 #include "live.h"
+#include <stddef.h>
 
 typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
@@ -159,6 +160,65 @@ void le_tick(void *ctrl)
         for (t = 0; t < 4; t++)          /* the gate is in the synth-track fire */
             if (changed & (1u << t))
                 ((rearm_fn)REARM_AT)(t);
+}
+
+/* For the emulator tools (livecheck, freezecheck): struct live_track as this
+ * compiler lays it out (gcc versions differ: 16 pads it to 0x280). */
+const unsigned short le_layout[4] = {
+    sizeof(struct live_track), offsetof(struct live_track, cfg), sizeof(struct parts_part),
+    offsetof(struct live_track, stored)
+};
+
+/* UI task (the page's FUNC + EUCL off, then YES): freeze track t's loop as
+ * the page and LEDs show it (live_snapshot) into its trigs, as the DN2's
+ * FUNC + Euclidean off: a note trig on every step that fires, none on the
+ * others (clearTrig, its locks too; lock trigs stay), through the
+ * firmware's setTrig/clearTrig (they notify the grid and LEDs). With PTCH
+ * TRIG a new trig gets the note it played, with REPL every trig does (no
+ * chord, as it played); a stored trig kept with TRIG keeps its own. Then EUCL
+ * off. The Track object comes from [V] fields only (Project + 0x1184 +
+ * 0x38c * the current pattern, + 0x70 + 0x58 * t) and must own track t's
+ * data in the working pattern. -> 0, or -1 (nothing written). */
+typedef void (*trig_fn)(void *track, int step, int on);
+unsigned le_frozen;                     /* evidence: freezes done */
+gen_mask le_frozen_mask;                /* evidence: the last freeze's loop */
+
+int le_freeze(int t)
+{
+    unsigned char *pat = *(unsigned char **)PATDATA_PP_AT, *proj = *(unsigned char **)PROJECT_PP_AT, *trk, *tobj;
+    signed char notes[GEN_MAX_STEPS];
+    gen_mask m;
+    int cur, len, s, repl;
+    if ((unsigned)t >= 4 || !IN_DDR(pat) || !IN_DDR(proj))
+        return -1;
+    cur = (int)((unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF) << 16 | (unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF + 2));
+    if ((unsigned)cur >= 128)
+        return -1;
+    tobj = proj + DN_PROJ_PATTERN0_OFF + DN_PATTERN_OBJ_SIZE * cur + DN_PAT_TRACK0_OFF + DN_TRACK_OBJ_SIZE * t;
+    trk = pat + DN_TRACK_STRIDE * t;
+    if (*(unsigned char **)(tobj + DN_OBJ_DATA_OFF) != trk || *(int *)(tobj + DN_TRACK_OBJ_INDEX_OFF) != t)
+        return -1;
+    len = live_snapshot(t, &m, notes);
+    if (len != le_lens[t])
+        return -1;                      /* built for another length: the next tick fixes it */
+    repl = live_get(t, LP_PITCH) == LIVE_PITCH_REPL;
+    for (s = 0; s < len; s++) {
+        int has = trk[DN_TR_STEPS + 2 * s + 1] & DN_STEP_TRIG, want = (int)(m >> s & 1), i;
+        unsigned char *nb = trk + DN_TR_NOTE_LOCK + 8 * s;
+        if (want && !has)
+            ((trig_fn)DN_SET_TRIG)(tobj, s, 1);     /* a new trig: the step's defaults */
+        else if (!want && has)
+            ((trig_fn)DN_CLEAR_TRIG)(tobj, s, 0);
+        if (want && notes[s] >= 0 && (!has || repl)) {
+            nb[0] = (unsigned char)notes[s];
+            for (i = 1; i < 8; i++)
+                nb[i] = 0;
+        }
+    }
+    le_frozen_mask = m;
+    le_frozen++;
+    live_set(t, LP_ON, 0);
+    return 0;
 }
 
 /* Interrupt level. A gated track firing a note trig on a step with no stored

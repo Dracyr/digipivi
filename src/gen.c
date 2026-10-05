@@ -7,7 +7,7 @@
 
 static gen_mask full(int n)
 {
-    return n >= 64 ? ~(gen_mask)0 : BIT(n) - 1;
+    return gen_low(n);
 }
 
 gen_mask gen_euclid(int k, int n)

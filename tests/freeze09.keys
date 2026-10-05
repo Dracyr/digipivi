@@ -1,0 +1,45 @@
+# leuclid 0.9 (release): FUNC + EUCL off freezes the loop into trigs.
+# Track 1 (64 steps; the factory's own trigs on 6 and 16, silent under SPLT4),
+# EUCL on, DENS up, PTCH TRIG, P.MODE ABS (a melody that repeats each loop:
+# the intervals' contour drifts, and the frozen steps already played are the
+# next loop's), playing; FUNC + A down asks FREEZE?, YES
+# writes the trigs (6 and 16 cleared) and turns EUCL off. tools/freezecheck.py --track 1.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 400
+turn B +3
+wait 400
+tap SYN2
+wait 300
+turn A +1
+wait 400
+tap SYN1
+wait 300
+turn A -1
+wait 400
+tap TRIG
+wait 300
+snap setup
+tap PLAY
+wait 24000
+snap before
+press FUNC
+wait 200
+turn A -1
+wait 200
+release FUNC
+wait 300
+snap prompt
+tap YES
+wait 300
+snap frozen
+wait 23500
+snap after
+tap STOP
+wait 300

@@ -36,14 +36,16 @@ fi
 work=out/build/$name
 rm -rf "$work" && mkdir -p "$work" && cp -rL "mods/$name/." "$work/" && cp src/*.h src/*.c "$work/"  # shared sources: list e.g. "gen.c" in mod.json
 (cd "$el" && python3 -m elekloader.sdk.build "$root/$work" --stock "$stock")
-# mvz.w/mvs.w with an address-register source: legal ColdFire, but Unicorn's JIT (digiemu)
-# dies on it with SIGILL (docs/findings/seqpage09.md, "Emulator crash"); refuse it
+# code that Unicorn's ARM64 JIT (digiemu on a Mac) dies on with SIGILL: a subx whose borrow
+# comes from a constant (gcc: ((u64)1 << n) - 1; use gen_low). tools/ucbug.py runs each
+# candidate block in Unicorn; legal ColdFire, but it would crash the emulator
 od=${ELEKLOADER_CROSS:-m68k-linux-gnu-}objdump
-if command -v "$od" >/dev/null; then
-  bad=$(for o in "$work"/out/*.work/*.o; do "$od" -d "$o" | grep -E "mv[sz][bw][[:space:]]+%a[0-7]," | sed "s|^|$(basename "$o"):|" || true; done)
-  [ -z "$bad" ] || { echo "mvz/mvs from an address register (crashes digiemu):" >&2; echo "$bad" >&2; exit 3; }
+py=ref/digiemumac/.venv/bin/python
+if command -v "$od" >/dev/null && [ -x "$py" ]; then
+  "$py" tools/ucbug.py "$(command -v "$od")" "$work"/out/*.work/*.o || {
+    echo "code above crashes digiemu's Unicorn (tools/ucbug.py)" >&2; exit 3; }
 else
-  echo "warning: $od not found, mvz/mvs check skipped" >&2
+  echo "warning: $od or $py missing: the Unicorn crash check is skipped" >&2
 fi
 mod=$(ls -t "$work"/out/*.elemod | head -1)
 cp "$mod" out/

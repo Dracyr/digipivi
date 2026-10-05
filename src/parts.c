@@ -9,7 +9,7 @@ static int clampi(int v, int lo, int hi)
 
 static gen_mask full(int n)
 {
-    return n >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << n) - 1;
+    return gen_low(n);
 }
 
 void parts_lengths(const struct parts_cfg *c, int n, int *lens)

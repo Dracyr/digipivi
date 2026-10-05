@@ -60,6 +60,7 @@ def load():
     g.live_current_mask.restype = ctypes.c_ulonglong
     g.live_set_stored.argtypes = [ctypes.c_int, ctypes.c_ulonglong]
     g.live_set_write.argtypes = [ctypes.c_int, ctypes.c_int]
+    g.live_snapshot.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_ulonglong), ctypes.POINTER(ctypes.c_byte)]
     g.live_part_rows.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_ulonglong)]
     g.live_display_mask.argtypes = [ctypes.c_int]
     g.live_display_mask.restype = ctypes.c_ulonglong
@@ -207,6 +208,7 @@ def scenario(g, rnd, fails):
     skip_ticks = track_len >= 8 and rnd.random() < 0.5
     # PROB's encoder held and let go (the write switch) at random steps
     writes = {(rnd.randint(0, 4), rnd.randint(0, track_len - 1)) for _ in range(rnd.choice([0, 0, 2, 4]))}
+    snap_at = [rnd.randint(0, track_len - 1) for _ in range(5)]
     for loop in range(5):
         bits, notes, states, sr_end, c_end = tr.run(sr, contour, 0, track_len)
         lp = {'bits': bits, 'notes': notes, 'states': states, 'end': (sr_end, c_end),
@@ -278,6 +280,17 @@ def scenario(g, rnd, fails):
                         return
                 elif nr:
                     fails.append('track %d: %d rows in locked mode' % (t, nr))
+                    return
+            if step == snap_at[loop]:         # a freeze now: past steps as the next loop, the rest as this one
+                nb, nn, _, _ = tr.loop(*lp['end'], track_len)
+                sm, sn = ctypes.c_ulonglong(), (ctypes.c_byte * 64)()
+                g.live_tick(lens)             # a key event comes after a UI tick: a wrap is built
+                g.live_snapshot(t, ctypes.byref(sm), sn)
+                wm = sum(1 << s for s in range(track_len) if (nb[s] if s <= step else want[s]))
+                wn = [(nn[s] if s <= step else lp['notes'][s]) if tr.p[L.PITCH] else -1 for s in range(track_len)]
+                if sm.value != wm or list(sn)[:track_len] != wn:
+                    fails.append('track %d len %d loop %d step %d: snapshot C %x %s, want %x %s'
+                                 % (t, track_len, loop, step, sm.value, list(sn)[:track_len], wm, wn))
                     return
             note = g.live_note(t, step)
             wn = lp['notes'][step] if tr.p[L.PITCH] else -1

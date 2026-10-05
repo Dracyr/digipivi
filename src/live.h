@@ -169,6 +169,11 @@ void live_set_write(int t, int on);
  * gate will play them, the steps played as the next loop will (so a change
  * shows on every step at once). */
 gen_mask live_display_mask(int t);
+/* UI task, for a freeze (the page's FUNC + EUCL off): the loop as
+ * live_display_mask shows it (m) and the note each of its steps plays
+ * (notes[64]: the register's with PTCH TRIG/REPL, else -1 = the track's
+ * default), mixed the same way. -> the track length it was built for. */
+int live_snapshot(int t, gen_mask *m, signed char *notes);
 /* UI task, boolean mode: parts 1..LISTEN+1's own patterns (each after its
  * logic with the one before; the last is the one heard), mixed as
  * live_display_mask (the kit's offsets, not the locks). -> how many (0 in

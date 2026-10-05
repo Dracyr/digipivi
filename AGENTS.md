@@ -30,7 +30,7 @@ data, Mod Menu; PV's page layout, NOTE/keyboard key and scale, FIFT, a
 saved per-track seed, project data version 2: docs/findings/seqpage08.md;
 0.9: MODE SPLT1-4/BOOL1-4, a part source TRK (the track's own trigs) in
 place of 0.7's TRIG combine (docs/findings/trig-combine.md), DENS as
-hits/pulses, ON as a switch, CLUS as a slider, no track ROT (parts'), EUCLID's pattern view (SPLT bounds, BOOL rows), PTCH OFF/TRIG/REPL, KBD root from the
+hits/pulses, ON as a switch, FUNC + EUCL off freezes the loop into trigs, CLUS as a slider, no track ROT (parts'), EUCLID's pattern view (SPLT bounds, BOOL rows), PTCH OFF/TRIG/REPL, KBD root from the
 keyboard, stock keys pass through (PAGE with the page open), section-key
 LEDs, generated trigs blue, VIEW and the register strip, the arp plays
 generated trigs, a live Turing-style register (SR parts diverge from
@@ -64,9 +64,10 @@ TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> 
 TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
 ```
 
-`scripts/build-mod.sh` refuses `mvz`/`mvs` from an address register (gcc
-emits it for small indexes; Unicorn's JIT dies on it with SIGILL): if it
-trips, index with constant offsets or walk a pointer (live.c `ROWS`).
+`scripts/build-mod.sh` runs `tools/ucbug.py`: it refuses code that Unicorn's
+ARM64 JIT (digiemu on a Mac, stock Unicorn too) dies on with SIGILL, a `subx`
+borrowing from a constant, which gcc makes of `((u64)1 << n) - 1`. Use
+`gen_low(n)` (gen.h) for such masks.
 
 Emulator: one digiemu run at a time (wait with
 `pgrep -f '^\S*python\S* -m emu'`); a mod must leave idle UI ticks cheap,

@@ -29,8 +29,17 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a   # OS 1.44
-LT_SIZE, LT_CFG, PART_SIZE = 0x27e, 96, 28       # struct live_track / parts_part (m68k, 0.9)
-LT_STORED = 0x272                                # 0.9: live_track.stored (the TRK source's mask)
+# struct live_track / parts_part as the build lays them out: read from the mod's le_layout
+# (layout()); these are gcc 12's, for a build without it
+LT_SIZE, LT_CFG, PART_SIZE, LT_STORED = 0x27e, 96, 28, 0x272
+
+
+def layout(rd, sym):
+    """Set LT_SIZE, LT_CFG, PART_SIZE, LT_STORED from the mod's le_layout (u16[4])."""
+    global LT_SIZE, LT_CFG, PART_SIZE, LT_STORED
+    if 'le_layout' in sym:
+        LT_SIZE, LT_CFG, PART_SIZE, LT_STORED = struct.unpack('>4H', rd(sym['le_layout'], 8))
+    return LT_SIZE, LT_CFG, PART_SIZE, LT_STORED
 
 
 def symbols(folder):
@@ -83,6 +92,7 @@ if __name__ == '__main__':
     s = sc.session(folder)
     uc = s.m.uc
     rd = lambda a, n: bytes(uc.mem_read(a, n))
+    layout(rd, sym)
     base = sym['live_tracks'] + LT_SIZE * track
     evals = []          # [ms, step, word, state, fired]
 

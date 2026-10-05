@@ -11,6 +11,16 @@
 typedef unsigned long long gen_mask;
 
 #define GEN_MAX_STEPS 64
+
+/* Steps 0..n-1 set (n 0..64), from 32-bit halves: gcc's ((gen_mask)1 << n) - 1
+ * is a subq/subx pair on a known-zero low word, which Unicorn's ARM64 JIT
+ * (digiemu on a Mac) dies on with SIGILL; tools/ucbug.py finds such code. */
+static inline gen_mask gen_low(int n)
+{
+    unsigned lo = n >= 32 ? 0xffffffffu : n <= 0 ? 0u : (1u << n) - 1u;
+    unsigned hi = n >= 64 ? 0xffffffffu : n <= 32 ? 0u : (1u << (n - 32)) - 1u;
+    return (gen_mask)hi << 32 | lo;
+}
 #define GEN_ONE 256
 
 /* DN2's rule: step i is on when (i*k) mod n < k. k is clamped to 0..n. */

@@ -411,7 +411,7 @@ static void cfg_add(struct parts_cfg *c, int field, int off)
 static gen_mask loop_mask(const struct parts_cfg *c, const unsigned *bits, int srlen, gen_mask trk,
                           int n, int track_len, gen_mask *rows)
 {
-    gen_mask r = 0, f = track_len >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << track_len) - 1, q[PARTS_N], *o;
+    gen_mask r = 0, f = gen_low(track_len), q[PARTS_N], *o;
     const gen_mask *p;
     int i;
     for (o = rows; o && o < rows + PARTS_N; o++)
@@ -428,9 +428,7 @@ static gen_mask loop_mask(const struct parts_cfg *c, const unsigned *bits, int s
  * pattern as loop_mask builds it, with the kit's offsets (not the locks).
  * Built in boolean mode only. */
 static gen_mask rows[LIVE_TRACKS][2][PARTS_N];
-/* Buffer b of track t's rows. Its own constant offsets, not rows[t][b]: gcc
- * narrows that index with mvz.w from an address register, which digiemu's
- * Unicorn dies on (scripts/build-mod.sh refuses it). */
+/* Buffer b of track t's rows. */
 #define ROWS(t, b) ((b) ? rows[t][1] : rows[t][0])
 
 /* The cfg moved by offsets off[] (UI task only: one static copy). */
@@ -575,7 +573,7 @@ static void rebuild(int t, struct live_track *tr, int par)
         if (x >= 0)
             tr->notes[par][i] = (unsigned char)x;
     }
-    keep = from >= 64 ? ~(gen_mask)0 : ((gen_mask)1 << from) - 1;
+    keep = gen_low(from);
     m = ((((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0]) & keep) | (effective_mask(tr, bits, len, boolean ? ROWS(t, par) : 0) & ~keep);
     put_mask(tr, par, m);
     for (i = 0; i < len; i++) {
@@ -689,8 +687,27 @@ gen_mask live_display_mask(int t)
     if (tr->dirty || tr->now < 0)       /* a wrap or change not built yet: the gate's loop */
         return cur;
     nxt = ((gen_mask)tr->mask[par ^ 1][1] << 32) | tr->mask[par ^ 1][0];
-    past = tr->now >= 63 ? ~(gen_mask)0 : ((gen_mask)1 << (tr->now + 1)) - 1;
+    past = gen_low(tr->now + 1);
     return (nxt & past) | (cur & ~past);
+}
+
+int live_snapshot(int t, gen_mask *m, signed char *notes)
+{
+    struct live_track *tr;
+    const unsigned char *cu, *nx;
+    unsigned par;
+    int s, past;
+    if ((unsigned)t >= LIVE_TRACKS)
+        return 0;
+    tr = &live_tracks[t];
+    *m = live_display_mask(t);          /* catches up */
+    par = tr->parity & 1;
+    cu = par ? tr->notes[1] : tr->notes[0];
+    nx = par ? tr->notes[0] : tr->notes[1];
+    past = tr->dirty || tr->now < 0 ? -1 : tr->now;     /* as live_display_mask */
+    for (s = 0; s < GEN_MAX_STEPS; s++)
+        notes[s] = (signed char)(!tr->p[LP_PITCH] ? -1 : s <= past ? nx[s] : cu[s]);
+    return tr->len;
 }
 
 int live_part_rows(int t, gen_mask *out)
@@ -709,7 +726,7 @@ int live_part_rows(int t, gen_mask *out)
     par = tr->parity & 1;
     n = clampi(moved_cfg(tr, tr->koff)->listen, 0, PARTS_N - 1) + 1;
     past = tr->dirty || tr->now < 0 ? 0                  /* as live_display_mask */
-         : tr->now >= 63 ? ~(gen_mask)0 : ((gen_mask)1 << (tr->now + 1)) - 1;
+         : gen_low(tr->now + 1);
     nx = ROWS(t, !par);
     cu = ROWS(t, par);
     for (o = out; o < out + n; o++)
