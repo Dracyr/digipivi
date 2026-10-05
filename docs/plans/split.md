@@ -105,6 +105,35 @@ step. Today's `seqpage.c` becomes the frame plus generic slot code; the
   old blocks are not read; the v1/v2 loaders and their defaults go; each
   mod starts a fresh version-1 block of its own tag.
 
+## Per-pattern settings (pvbase service, later)
+
+Research: docs/findings/dn1-pattern-storage.md. The RAM pattern has no free
+bytes; the saved pattern/kit do (187 B after PatternSettings, 128 B in lock
+column 79, 242 B per kit), never touched by stock 1.44, but stock saves
+zeros there and never reads them, so a mod must write after a pattern save
+and read after a pattern load.
+
+- **`pv_patdata` (pvbase)**: pvbase owns the per-pattern converter hooks
+  (save 0x400091a0, load 0x40009022 exits; FUNC+NO: index from the pattern_t
+  pointer) and pattern copy/paste (0x4002882a / 0x40028012, RAM memcpy).
+  Mods contribute descriptors shaped as `core_projdata`'s: tag, size, RAM
+  data, `loaded(found)`. pvbase packs the blocks into the free areas behind
+  a small directory (tag, size); zeros (stock, or a mod absent) = none, the
+  mod starts from its defaults. Copy/paste carries the blocks.
+- **Seeds**: pvbase keeps a project seed (u16, rolled once per project) in
+  its project block; per pattern each track stores an 8-bit variation (SEED
+  on the page; rolled at the first EUCL on so patterns differ);
+  `pv_seed(track, variation)` = a hash of (project seed, track, variation).
+  Copies play the same register; a pattern moved to another project does
+  not (another project seed).
+- **Packing** at the page's step sizes (DENS/CLUS/PROB by 8, part DENS/CLUS
+  by 8, LEN weight by 64, RNGE in octaves): ~26 B per track (~18 rhythm,
+  ~8 pitch with the 8-bit variation), ~104 B per pattern for 4 tracks, ~208
+  for 8 (MIDI tracks later: their own step fire, 0x400948c0). A version
+  byte per record.
+- **Upstream**: with the step events, a candidate for core-dn1 as
+  `core_patdata`; pvbase would then shrink to the page frame.
+
 ## Order of work (each step shippable, the suite green at each)
 
 1. **Refactor inside the one mod, no behaviour change.** Split `live.c` into
