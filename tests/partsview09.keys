@@ -27,6 +27,38 @@ wait 200
 release FUNC
 wait 500
 snap f-clus
+tap E
+wait 500
+snap e-reset
+press FUNC
+wait 200
+tap F
+wait 200
+release FUNC
+wait 500
+snap f-reset
+turn C -1 60
+turn C -1 60
+turn C -1 60
+wait 300
+snap clus-moved
+tap C
+wait 500
+snap clus-reset
+turn E +1 60
+turn E +1 60
+turn E +1 60
+turn E +1 60
+wait 300
+press FUNC
+wait 200
+turn F -1 60
+turn F -1 60
+turn F -1 60
+turn F -1 60
+wait 200
+release FUNC
+wait 500
 tap FLTR
 wait 300
 snap part1

@@ -232,16 +232,21 @@ livecheck, release): CLUS 144-224 while playing, 66 steps, 0 differ.
 ## The pattern under the knobs; E-H on EUCLID
 
 PV: no section tabs at the bottom; the pattern moved down into that room
-(y 0..13: playhead at the bottom, cells above; SPLT bounds as ticks, no
-part numbers), so it fits under the PART pages' second row too, where the
-page's part is drawn inverted (SPLT its segment, BOOL its row: a band, its
-hits gaps). EUCLID's E-H turn part 1-4's DENS offset, with FUNC held their
-CLUS offset (a part in play with a Euclid source; no text: the pattern
-shows it). **[V]** `tests/partsview09.keys` (livecheck, release): E four
+(y 0..13: playhead at the bottom, SPLT bars 10 px; bounds as ticks, no
+part numbers), so it fits under the PART pages' second row too. There only
+the page's part draws its baseline (the floor of its 0 steps; SPLT its
+segment, BOOL its row; an inverted band read badly, PV). EUCLID's E-H turn
+part 1-4's DENS offset, with FUNC held their CLUS offset (a part in play
+with a Euclid source; no text: the pattern shows it); a tap (a push with no
+turn) sets it back to 0, with FUNC the CLUS; a tap on C sets CLUS to 128
+(Euclid). **[V]** `tests/partsview09.keys` (livecheck, release): E four
 detents, part 1 DENS 0 -> 32 ([EUCLID](seqpage09/parts-e-dens.png)); FUNC
 + F, part 2 clusters to the start ([f-clus](seqpage09/parts-f-clus.png),
 [part 2 playing](seqpage09/parts-part2-play.png)); [part 1](seqpage09/parts-part1.png),
-[a BOOL row](seqpage09/parts-bool-part2.png); 54 steps, 0 differ.
+[a BOOL row](seqpage09/parts-bool-part2.png); tap E: part 1 DENS 32 -> 0
+([e-reset](seqpage09/parts-e-reset.png)), FUNC + tap F: part 2 CLUS -32 -> 0
+([f-reset](seqpage09/parts-f-reset.png)); a tap on C (CLUS): 120 -> 128,
+Euclid ([clus-reset](seqpage09/parts-clus-reset.png)); 0 differ.
 
 ## Freeze: FUNC + EUCL off
 

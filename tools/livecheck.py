@@ -73,9 +73,10 @@ def model(st, track_len):
 
 def describe(st):
     p, parts, _ = st
-    return ('MODE %s DENS %d CLU %d ROT %d TRIG %s SEED %d ON %d | parts dens %s en %s src %s'
+    return ('MODE %s DENS %d CLU %d ROT %d TRIG %s SEED %d ON %d | parts dens %s clu %s en %s src %s'
             % ('BOOL' if p[L.MODE] else 'LOCK', p[L.DENS], p[L.CLU], p[L.ROT], L.TRIG_NAMES[p[L.TRIG] & 3],
-               p[L.SR_SEED], p[L.ON], [v[4] for v in parts], [v[0] for v in parts], [v[3] for v in parts]))
+               p[L.SR_SEED], p[L.ON], [v[4] for v in parts], [v[6] for v in parts], [v[0] for v in parts],
+               [v[3] for v in parts]))
 
 
 PNG = None

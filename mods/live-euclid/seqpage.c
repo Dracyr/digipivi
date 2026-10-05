@@ -46,6 +46,7 @@
 #define KEY_ENC_H_ 53
 #define ENC_FAST  4                     /* steps per detent with the encoder pushed */
 #define SLOT_PROB 2                     /* SHIFT REG C */
+#define SLOT_CLUS 2                     /* EUCLID C */
 
 typedef void (*fillrect_t)(void *bmp, int x0, int y0, int x1, int y1, int colour);
 typedef void (*textf_t)(void *bmp, const void *font, int x, int y, int maxlen, const char *fmt, ...);
@@ -64,7 +65,9 @@ static const char *const sec_name[6] = {
 /* The page (leuclid 0.8, PV's layout; docs/findings/seqpage08.md), bound to
  * the live engine (src/live.h) of the active synth track. Every setting
  * appears once:
- *   EUCLID (TRIG):    EUCL DENS CLUS MODE, E-H part 1-4's DENS (FUNC: CLUS),
+ *   EUCLID (TRIG):    EUCL DENS CLUS MODE, E-H part 1-4's DENS (FUNC: CLUS;
+ *                     a tap, a push with no turn, resets it to 0; a tap
+ *                     on CLUS: 128, Euclid),
  *                     no text: the pattern below shows them (0.9: EUCL, the
  *                     track's ON, a switch as stock's, its name ON/OFF for a
  *                     second after a turn; DENS shows the loop's hits, e.g.
@@ -169,6 +172,8 @@ static int open_, section, part, value[6][8], acc[8];   /* part: the PART sub-pa
 static int swallow_no_release, keys_seen, dirty;
 static int sw_shown;                    /* ticks left showing a switch's ON/OFF as its name */
 static unsigned char enc_held[8];       /* encoder pushes held */
+static unsigned char enc_turned[8];     /* turned since its push (a push without a turn: a tap) */
+static unsigned char enc_func[8];       /* FUNC was held at its push */
 static int kill_track = -1;             /* the track PROB's push writes 0s on, -1 none */
 static int func_held;                   /* FUNC is down (its key goes to the firmware) */
 static int freeze_t = -1;               /* FREEZE? asked for this track, -1 none */
@@ -217,6 +222,15 @@ int seqpage_is_open(void)
 static int nparts(void);
 static int track(void);
 
+/* EUCLID E-H tapped: part k's DENS offset (clu: CLUS) back to 0, if the
+ * knob would move it (slot_add's S_PARTK rule) */
+static void part_reset(int k, int clu)
+{
+    int t = track();
+    if (k < nparts() && (live_get(t, LP_MODE) != PARTS_BOOLEAN || live_get_part(t, k, LPP_SRC) == PARTS_SRC_EUC))
+        live_set_part(t, k, clu ? LPP_CLU : LPP_DENS, 0);
+}
+
 int seqp_key(void *brain, void *ev)
 {
     int id = *(int *)((char *)ev + 12);
@@ -264,6 +278,14 @@ int seqp_key(void *brain, void *ev)
         if (!(flags & 8)) {                     /* not a key repeat */
             int n = id - KEY_ENC_A_;
             enc_held[n] = (unsigned char)(flags & 1);
+            if (flags & 1) {
+                enc_turned[n] = 0;
+                enc_func[n] = (unsigned char)(func_held || (flags & 2));
+            } else if (!enc_turned[n] && section == S_EUCLID && n >= 4) {
+                part_reset(n - 4, enc_func[n]);     /* E-H tapped: DENS (FUNC: CLUS) back to 0 */
+            } else if (!enc_turned[n] && section == S_EUCLID && n == SLOT_CLUS) {
+                live_set(track(), LP_CLU, GEN_ONE / 2);     /* CLUS tapped: Euclid */
+            }
             if (section == S_SHIFT && n == SLOT_PROB && (flags & 1) && kill_track < 0) {
                 kill_track = track();
                 live_set_write(kill_track, 1);
@@ -451,8 +473,10 @@ int seqp_enc(void *brain, void *ev)
         acc[n - 1] += d;
         d = acc[n - 1] / 4;
         acc[n - 1] -= 4 * d;
-        if (d)
+        if (d) {
             slot_add(n - 1, enc_held[n - 1] ? d * ENC_FAST : d);   /* pushed: faster */
+            enc_turned[n - 1] = 1;
+        }
     }
     dirty = 1;
     return 1;
@@ -538,24 +562,20 @@ static void draw_view(void *bmp)
     TEXTF(bmp, FONT5, 3, 35, -1, "LEN %d  PROB %d", live_get(t, LP_SR_LEN), live_get(t, LP_SR_PROB));
 }
 
-/* The loop's steps in a row, VIEW's geometry: hit cells y0..y1, a 0 its
- * floor; steps s0..s1-1 inverted (a band y0..y1, a hit a gap in it: the
+/* The loop's steps in a row, VIEW's geometry: hit cells y0..y1; a 0 draws
+ * its floor (y0, the baseline) only within steps s0..s1-1 (all, or the
  * part a PART page is on). -> the cell width; *x0 the first cell's left. */
 static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0, int s0, int s1)
 {
     int w = 128 / len, i;
     w = w > 8 ? 8 : w;
     *x0 = 64 - w * len / 2;
-    if (s0 < s1)
-        FILLRECT(bmp, *x0 + w * s0, y0, *x0 + w * (s1 < len ? s1 : len) - 1, y1, 1);
     for (i = 0; i < len; i++) {
-        int x = *x0 + w * i, x1 = x + (w > 2 ? w - 2 : w - 1), on = (int)(m >> i & 1);
-        if (i >= s0 && i < s1) {
-            if (on)
-                FILLRECT(bmp, x, y0, x1, y1, 0);
-        } else {
-            FILLRECT(bmp, x, y0, x1, on ? y1 : y0, 1);
-        }
+        int x = *x0 + w * i, x1 = x + (w > 2 ? w - 2 : w - 1);
+        if (m >> i & 1)
+            FILLRECT(bmp, x, y0, x1, y1, 1);
+        else if (i >= s0 && i < s1)
+            FILLRECT(bmp, x, y0, x1 + (w > 2 ? 1 : 0), y0, 1);   /* a line under the part */
     }
     return w;
 }
@@ -563,8 +583,8 @@ static int cells(void *bmp, gen_mask m, int len, int y0, int y1, int *x0, int s0
 /* The pattern, under the knobs of EUCLID and PART (y 0..13): the loop as
  * it plays (live_display_mask) and the playhead at the bottom. SPLT: the
  * parts' bounds as ticks through the row; BOOL: a row per part, 1 at the
- * top, the last the one heard. A PART page's part (sel; -1 none) is drawn
- * inverted. */
+ * top, the last the one heard. On a PART page only its part (sel; -1 none:
+ * all) draws its baseline. */
 static void draw_pattern(void *bmp, int sel)
 {
     gen_mask rows[PARTS_N];
@@ -576,9 +596,9 @@ static void draw_pattern(void *bmp, int sel)
     if (n) {
         int p = n == 1 ? 11 : n == 2 ? 5 : n == 3 ? 4 : 3, top = 13, k = 0;
         for (r = rows; r < rows + n; r++, top -= p, k++)
-            w = cells(bmp, *r, len, top - (p - 2), top, &x0, 0, k == sel ? len : 0);
+            w = cells(bmp, *r, len, top - (p - 2), top, &x0, 0, sel < 0 || k == sel ? len : 0);
     } else {
-        int lens[PARTS_N], pulses[PARTS_N], k, at = 0, loop = 0, s0 = 0, s1 = 0;
+        int lens[PARTS_N], pulses[PARTS_N], k, at = 0, loop = 0, s0 = 0, s1 = sel < 0 ? len : 0;
         live_part_counts(t, lens, pulses);
         for (k = 0; k < PARTS_N; k++) {
             if (k == sel)
@@ -586,11 +606,11 @@ static void draw_pattern(void *bmp, int sel)
             at += lens[k];
         }
         loop = at;
-        w = cells(bmp, live_display_mask(t), len, 4, 11, &x0, s0, s1);
+        w = cells(bmp, live_display_mask(t), len, 3, 12, &x0, s0, s1);
         for (k = 0, at = 0; k < PARTS_N && loop; k++) {   /* the bounds, in every repeat of the loop */
             int s;
             for (s = at; k && lens[k] && s < len; s += loop)
-                FILLRECT(bmp, x0 + w * s - 1, 3, x0 + w * s - 1, 13, 1);
+                FILLRECT(bmp, x0 + w * s - 1, 2, x0 + w * s - 1, 13, 1);
             at += lens[k];
         }
     }

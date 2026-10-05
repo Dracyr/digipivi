@@ -30,7 +30,7 @@ data, Mod Menu; PV's page layout, NOTE/keyboard key and scale, FIFT, a
 saved per-track seed, project data version 2: docs/findings/seqpage08.md;
 0.9: MODE SPLT1-4/BOOL1-4, a part source TRK (the track's own trigs) in
 place of 0.7's TRIG combine (docs/findings/trig-combine.md), DENS as
-hits/pulses, ON as a switch, FUNC + EUCL off freezes the loop into trigs, CLUS as a slider, no track ROT (parts'), the pattern under EUCLID and PART (SPLT bounds, BOOL rows, the page's part inverted), EUCLID E-H = part DENS (FUNC: CLUS), PTCH OFF/TRIG/REPL, KBD root from the
+hits/pulses, ON as a switch, FUNC + EUCL off freezes the loop into trigs, CLUS as a slider, no track ROT (parts'), the pattern under EUCLID and PART (SPLT bounds, BOOL rows, only the page's part with a baseline), EUCLID E-H = part DENS (FUNC: CLUS; a tap resets), PTCH OFF/TRIG/REPL, KBD root from the
 keyboard, stock keys pass through (PAGE with the page open), section-key
 LEDs, generated trigs blue, VIEW and the register strip, the arp plays
 generated trigs, a live Turing-style register (SR parts diverge from
