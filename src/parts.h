@@ -61,6 +61,10 @@ gen_mask parts_pattern(const struct parts_cfg *c, const unsigned *sr, int srlen,
  * (boolean mode: after its logic with the part before; locked: within its
  * own length): in boolean mode rows[listen] is the pattern. */
 gen_mask parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows);
+/* Boolean mode: part k's own bits over n steps before its logic, invert and
+ * forced steps: its Euclid pattern or the stored trigs (trk), rotated; 0
+ * for a part with source SR (the live register: the caller's). */
+gen_mask parts_source(const struct parts_cfg *c, int k, gen_mask trk, int n);
 /* Each part's length and Euclid pulses over n steps (the counts
  * parts_pattern uses before rotation, logic, invert and forced steps). */
 void parts_counts(const struct parts_cfg *c, int n, int *lens, int *pulses);

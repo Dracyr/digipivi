@@ -164,7 +164,7 @@ void le_tick(void *ctrl)
  * compiler lays it out (gcc versions differ: 16 pads it to 0x280). */
 const unsigned short le_layout[5] = {
     sizeof(struct live_track), offsetof(struct live_track, cfg), sizeof(struct parts_part),
-    offsetof(struct live_track, stored), offsetof(struct live_track, pq)
+    offsetof(struct live_track, stored), offsetof(struct live_track, reg.pq)
 };
 
 /* UI task (the page's FUNC + EUCL off, then YES): freeze track t's loop as

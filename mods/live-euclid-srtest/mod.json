@@ -12,6 +12,8 @@
   "le.c",
   "le.s",
   "live.c",
+  "clock.c",
+  "sreg.c",
   "parts.c",
   "pitch.c",
   "gen.c",

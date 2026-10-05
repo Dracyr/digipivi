@@ -5,16 +5,22 @@
  * so it runs on the host for tests; the mod glue (mods/live-euclid) supplies
  * track lengths and calls live_tick / live_gate.
  *
+ * Built from three parts (docs/plans/split.md): the step clock (clock.c), the
+ * register and melody (sreg.c), and the rhythm here; live.h's API is the
+ * facade over them.
+ *
  * Threads: live_set*, live_force and live_tick run in the UI task (ev_tick,
  * ev_key, ev_enc); live_gate runs at interrupt level from the step fire. They
- * share only 32-bit words written whole: the mask words, and the gate's
- * parity and last step per track. */
+ * share only 32-bit words written whole: the mask and row words, the
+ * register's per-step words, and the clock's parity and last step. */
 #ifndef LIVE_H
 #define LIVE_H
 
 #include "gen.h"
 #include "parts.h"
 #include "pitch.h"
+#include "clock.h"
+#include "sreg.h"
 
 #define LIVE_TRACKS 8
 
@@ -78,22 +84,33 @@ enum live_part_param {
 #define LIVE_FIELD_PART(part, param) (LIVE_FIELD_PARTS + (part) * LPP_COUNT + (param))
 #define LIVE_FIELDS LIVE_FIELD_PART(PARTS_N, 0)
 
+/* A boolean track whose heard chain includes a part with source SR plays
+ * the register live: the gate evaluates that step's chain (the parts' own
+ * bits prebuilt below, the register's bit from sreg) instead of reading a
+ * prebuilt mask, so a register change never rebuilds the rhythm. */
+struct live_chain {
+    unsigned char n;            /* parts 1..n are heard's chain (LISTEN + 1); 0 = not live */
+    signed char src[PARTS_N];   /* PARTS_SRC_* */
+    signed char logic[PARTS_N]; /* enum gen_logic (part 1's ignored) */
+    signed char invert[PARTS_N];
+    short rot[PARTS_N];         /* SR parts: main + part rotation, the tap (mod the register length) */
+    /* [buffer][part][word]: a part's own bits (Euclid or TRK, rotated) and its forced steps,
+     * over the whole loop (a LEN pattern repeated) */
+    unsigned row[2][PARTS_N][2], fon[2][PARTS_N][2], foff[2][PARTS_N][2];
+};
+
 struct live_track {
     int p[LP_COUNT];
     struct parts_cfg cfg;       /* the part model; its main values mirror p[] */
-    struct pitch_cfg pq;        /* the pitch settings; mirror p[LP_P_*] */
-    struct pitch_contour pc_now;            /* the contour as of step `now` */
-    unsigned char notes[2][64]; /* [buffer][step]: the note a generated trig plays (LP_PITCH) */
+    struct live_clock ck;       /* the gate's step clock (clock.h) */
+    struct sreg_track reg;      /* the register and its melody (sreg.h); its settings mirror p[] */
     int len;                    /* the track length the masks were built for */
-    struct gen_sr sr_now;       /* the live register as of step `now` (its tick done) */
-    int now;                    /* the step of the gate's loop sr_now/pc_now are at; -1 = before
-                                 * its first (live_tick catches up with the gate) */
-    unsigned char write0;       /* live_set_write: each tick writes 0 at the head (not saved) */
-    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b */
-    volatile unsigned parity;   /* gate: which buffer is playing; flips on a wrap */
-    volatile unsigned last;     /* gate: the last step it saw (a wrap = a smaller step) */
-    unsigned seen;              /* tick: the parity it last acted on */
-    int dirty;                  /* tick: parameters changed, rebuild both buffers */
+    int now;                    /* the step of the clock's loop the rhythm is at; -1 before its first */
+    unsigned seen;              /* the clock parity the rhythm last acted on */
+    int dirty;                  /* rhythm parameters changed: rebuild both buffers */
+    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b (not live tracks) */
+    struct live_chain chain;    /* live tracks (chain.n > 0) */
+    gen_mask next_seen;         /* the next loop as last reported to the glue (re-arm) */
     gen_mask stored;            /* the track's stored note trigs (live_set_stored): source TRK */
     unsigned char note;         /* the track's NOTE (live_set_note) */
     signed char kscale;         /* its keyboard SCALE: -1 chromatic, 0..34 (live_set_kbd) */
@@ -104,6 +121,7 @@ extern struct live_track live_tracks[LIVE_TRACKS];
 /* Bumped by every live_init, live_set*, live_force (not by
  * live_set_note): lets the glue skip work while nothing changed. */
 extern unsigned live_gen;
+extern unsigned live_rhythm_builds;     /* rhythm rebuilds so far (tests, profiling) */
 
 /* The track's default note (the firmware's NOTE, track_t + 0x3c0) sets the
  * quantizer's root (note % 12) and base (note - root): generated notes

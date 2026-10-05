@@ -148,6 +148,20 @@ gen_mask parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, ge
     return r & full(n);
 }
 
+gen_mask parts_source(const struct parts_cfg *c, int k, gen_mask trk, int n)
+{
+    const struct parts_part *p = &c->p[k];
+    gen_mask src;
+    if (n <= 0 || n > GEN_MAX_STEPS || p->sr == PARTS_SRC_SR)
+        return 0;
+    if (p->sr == PARTS_SRC_TRK)
+        src = trk & full(n);
+    else
+        src = gen_morph(part_pulses(c->density, p->density, n), n,
+                        clampi(c->clustering + p->clustering, 0, GEN_ONE));
+    return gen_rotate(src, n, c->rotation + p->rotation);
+}
+
 gen_mask parts_pattern(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n)
 {
     return parts_rows(c, sr, srlen, trk, n, 0);

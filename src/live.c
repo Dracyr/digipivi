@@ -1,27 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* live: see live.h. tools/test_live.py checks it against tools/live_ref.py. */
+/* live: see live.h. The rhythm and the facade over clock.c and sreg.c.
+ * tools/test_live.py checks it against tools/live_ref.py. */
 #include "live.h"
 
 struct live_track live_tracks[LIVE_TRACKS];
 unsigned live_gen;
-
-#define LIVE_NONE 0xffffffffu       /* gate: no step seen yet */
-
-/* Field by field: a struct assignment would compile to memcpy, and a mod has no C library. */
-static void sr_copy(struct gen_sr *d, const struct gen_sr *s)
-{
-    d->bits = s->bits;
-    d->seed = s->seed;
-    d->length = s->length;
-    d->prob = s->prob;
-    d->tick_index = s->tick_index;
-}
-
-static void pc_copy(struct pitch_contour *d, const struct pitch_contour *s)
-{
-    d->pitch = s->pitch;
-    d->cycle = s->cycle;
-}
+unsigned live_rhythm_builds;            /* rhythm rebuilds (tests: a register change makes none) */
 
 static int clampi(int v, int lo, int hi)
 {
@@ -51,11 +35,36 @@ const unsigned short live_kbd_mask[LIVE_KBD_SCALES] = {
     0x55b, 0x6ab, 0xb55, 0x6d5, 0x9b3, 0xcd9, 0x39b, 0x9cd, 0x673, 0xb39, 0x367
 };
 
-static void catch_up(struct live_track *tr);
+/* ---- the rhythm's clock ------------------------------------------------ */
+
+/* UI task: the step the clock saw last; a wrap marks a rebuild (the next
+ * loop's buffer is to build). */
+static void rhythm_catch_up(struct live_track *tr)
+{
+    unsigned par = tr->ck.parity & 1, last = tr->ck.last;
+    if (last == CLOCK_NONE)
+        return;
+    if (par != tr->seen) {
+        tr->now = -1;
+        tr->seen = par;
+        tr->dirty = 1;
+    }
+    if (last >= (unsigned)tr->len)
+        last = (unsigned)tr->len - 1;
+    if ((int)last > tr->now)
+        tr->now = (int)last;
+}
+
+static void catch_up(struct live_track *tr)
+{
+    sreg_catch_up(&tr->reg, &tr->ck);
+    rhythm_catch_up(tr);
+}
 
 /* root, base and the keyboard's mask from NOTE, SCAL and the keyboard setup */
 static void apply_key(struct live_track *tr)
 {
+    struct pitch_cfg *q = &tr->reg.pq;
     int note = tr->note, root = note % 12;
     unsigned short m = 0;
     if (tr->p[LP_P_SCALE] == PITCH_MASK) {     /* KBD: the keyboard's ROOT, also when chromatic */
@@ -63,15 +72,14 @@ static void apply_key(struct live_track *tr)
         if (tr->kscale >= 0 && tr->kscale < LIVE_KBD_SCALES)
             m = live_kbd_mask[(int)tr->kscale];
     }
-    if (tr->p[LP_P_ROOT] == root && tr->p[LP_P_BASE] == note - note % 12 && tr->pq.kmask == m)
+    if (tr->p[LP_P_ROOT] == root && tr->p[LP_P_BASE] == note - note % 12 && q->kmask == m)
         return;
-    catch_up(tr);                       /* the steps played keep the old key */
+    sreg_touch(&tr->reg, &tr->ck);      /* the steps played keep the old key */
     tr->p[LP_P_ROOT] = root;
     tr->p[LP_P_BASE] = note - note % 12;
-    tr->pq.root = (signed char)root;
-    tr->pq.base = (signed char)(note - note % 12);
-    tr->pq.kmask = m;
-    tr->dirty = 1;
+    q->root = (signed char)root;
+    q->base = (signed char)(note - note % 12);
+    q->kmask = m;
 }
 
 void live_set_note(int t, int note)
@@ -98,6 +106,7 @@ void live_init(void)
     for (t = 0; t < LIVE_TRACKS; t++) {
         struct live_track *tr = &live_tracks[t];
         struct parts_cfg *c = &tr->cfg;
+        struct pitch_cfg *q = &tr->reg.pq;
         for (i = 0; i < LP_COUNT; i++)
             tr->p[i] = 0;
         tr->p[LP_MODE] = PARTS_LOCKED;          /* 0.8 (PV): four parts one after another */
@@ -118,20 +127,19 @@ void live_init(void)
         tr->p[LP_P_RANGE] = 24;
         tr->p[LP_P_IBITS] = 6;
         tr->p[LP_P_DELTA] = tr->p[LP_P_RHO] = PITCH_CENTRE;
-        tr->pq.scale = PITCH_MASK;
-        tr->pq.kmask = 0;
-        tr->pq.modal = tr->pq.fifths = 0;
-        tr->pq.root = LIVE_DEFAULT_NOTE % 12;
-        tr->pq.base = LIVE_DEFAULT_NOTE - LIVE_DEFAULT_NOTE % 12;
-        tr->pq.range = 24;
-        tr->pq.mode = PITCH_INTERVALS;
-        tr->pq.ibits = 6;
-        tr->pq.delta = tr->pq.rho = PITCH_CENTRE;
-        tr->pq.window = PITCH_WRAP;
-        tr->pq.anchor = tr->pq.invert = tr->pq.stretch = 0;
-        pitch_contour_reset(&tr->pc_now);
-        for (i = 0; i < 64; i++)
-            tr->notes[0][i] = tr->notes[1][i] = 0;
+        clock_reset(&tr->ck);
+        sreg_reset(&tr->reg, 16, 1 + t);
+        q->scale = PITCH_MASK;
+        q->kmask = 0;
+        q->modal = q->fifths = 0;
+        q->root = LIVE_DEFAULT_NOTE % 12;
+        q->base = LIVE_DEFAULT_NOTE - LIVE_DEFAULT_NOTE % 12;
+        q->range = 24;
+        q->mode = PITCH_INTERVALS;
+        q->ibits = 6;
+        q->delta = q->rho = PITCH_CENTRE;
+        q->window = PITCH_WRAP;
+        q->anchor = q->invert = q->stretch = 0;
         for (i = 0; i < PARTS_N; i++) {
             struct parts_part *p = &c->p[i];
             p->enabled = 1;
@@ -146,13 +154,12 @@ void live_init(void)
         c->clustering = 128;
         c->rotation = 0;
         tr->stored = 0;
-        gen_sr_init(&tr->sr_now, 16, 1 + t);
-        tr->now = -1;
-        tr->write0 = 0;
         tr->len = 16;
+        tr->now = -1;
+        tr->seen = 0;
         tr->mask[0][0] = tr->mask[0][1] = tr->mask[1][0] = tr->mask[1][1] = 0;
-        tr->parity = tr->seen = 0;
-        tr->last = LIVE_NONE;
+        tr->chain.n = 0;
+        tr->next_seen = 0;
         tr->dirty = 1;
     }
 }
@@ -165,31 +172,33 @@ int live_get(int t, int param)
 int live_set(int t, int param, int v)
 {
     struct live_track *tr = &live_tracks[t];
+    struct pitch_cfg *q = &tr->reg.pq;
+    int rhythm = 0;
     catch_up(tr);                       /* the steps played keep the old values */
     switch (param) {
-    case LP_ON:      v = clampi(v, 0, 1); break;
-    case LP_LEN:     v = clampi(v, 0, GEN_MAX_STEPS); break;
-    case LP_MODE:    v = clampi(v, PARTS_LOCKED, PARTS_BOOLEAN); tr->cfg.mode = (signed char)v; break;
-    case LP_LISTEN:  v = clampi(v, 0, PARTS_N - 1); tr->cfg.listen = (signed char)v; break;
-    case LP_DENS:    v = clampi(v, 0, GEN_ONE); tr->cfg.density = (short)v; break;
-    case LP_CLU:     v = clampi(v, 0, GEN_ONE); tr->cfg.clustering = (short)v; break;
-    case LP_ROT:     v = clampi(v, -127, 127); tr->cfg.rotation = (short)v; break;
+    case LP_ON:      v = clampi(v, 0, 1); rhythm = 1; break;
+    case LP_LEN:     v = clampi(v, 0, GEN_MAX_STEPS); rhythm = 1; break;
+    case LP_MODE:    v = clampi(v, PARTS_LOCKED, PARTS_BOOLEAN); tr->cfg.mode = (signed char)v; rhythm = 1; break;
+    case LP_LISTEN:  v = clampi(v, 0, PARTS_N - 1); tr->cfg.listen = (signed char)v; rhythm = 1; break;
+    case LP_DENS:    v = clampi(v, 0, GEN_ONE); tr->cfg.density = (short)v; rhythm = 1; break;
+    case LP_CLU:     v = clampi(v, 0, GEN_ONE); tr->cfg.clustering = (short)v; rhythm = 1; break;
+    case LP_ROT:     v = clampi(v, -127, 127); tr->cfg.rotation = (short)v; rhythm = 1; break;
     case LP_SR_LEN:  v = clampi(v, 1, 32); break;
-    case LP_SR_PROB: v = clampi(v, 0, GEN_ONE); break;
+    case LP_SR_PROB: v = clampi(v, 0, GEN_ONE); tr->reg.prob = v; break;
     case LP_SR_SEED: v = clampi(v, -32768, 32767); if (!v) v = 1; break;
-    case LP_PITCH:    v = clampi(v, LIVE_PITCH_OFF, LIVE_PITCH_COUNT - 1); break;
-    case LP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); tr->pq.mode = (signed char)v; break;
-    case LP_P_SCALE:  v = clampi(v, 0, PITCH_MASK); tr->pq.scale = (signed char)v; break;
-    case LP_P_ROOT:   v = clampi(v, 0, 11); tr->pq.root = (signed char)v; break;
-    case LP_P_BASE:   v = clampi(v, 0, 120); tr->pq.base = (signed char)v; break;
-    case LP_P_MODAL:  v = clampi(v, 0, 11); tr->pq.modal = (signed char)v; break;
-    case LP_P_FIFTHS: v = clampi(v, -6, 6); tr->pq.fifths = (signed char)v; break;
-    case LP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); tr->pq.range = (signed char)v; break;
-    case LP_P_IBITS:  v = clampi(v, 1, PITCH_MAX_IBITS); tr->pq.ibits = (signed char)v; break;
-    case LP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); tr->pq.delta = (signed char)v; break;
-    case LP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); tr->pq.rho = (signed char)v; break;
-    case LP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); tr->pq.window = (signed char)v; break;
-    case LP_P_ANCHOR: v = clampi(v, 0, 12); tr->pq.anchor = (signed char)v; break;
+    case LP_PITCH:    v = clampi(v, LIVE_PITCH_OFF, LIVE_PITCH_COUNT - 1); tr->reg.pitch = v != LIVE_PITCH_OFF; break;
+    case LP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); q->mode = (signed char)v; break;
+    case LP_P_SCALE:  v = clampi(v, 0, PITCH_MASK); q->scale = (signed char)v; break;
+    case LP_P_ROOT:   v = clampi(v, 0, 11); q->root = (signed char)v; break;
+    case LP_P_BASE:   v = clampi(v, 0, 120); q->base = (signed char)v; break;
+    case LP_P_MODAL:  v = clampi(v, 0, 11); q->modal = (signed char)v; break;
+    case LP_P_FIFTHS: v = clampi(v, -6, 6); q->fifths = (signed char)v; break;
+    case LP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); q->range = (signed char)v; break;
+    case LP_P_IBITS:  v = clampi(v, 1, PITCH_MAX_IBITS); q->ibits = (signed char)v; break;
+    case LP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); q->delta = (signed char)v; break;
+    case LP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); q->rho = (signed char)v; break;
+    case LP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); q->window = (signed char)v; break;
+    case LP_P_ANCHOR: v = clampi(v, 0, 12); q->anchor = (signed char)v; break;
     default:         return 0;
     }
     tr->p[param] = v;
@@ -200,10 +209,13 @@ int live_set(int t, int param, int v)
         param = LP_SR_SEED;             /* re-seed the register below */
     }
     if (param == LP_SR_LEN || param == LP_SR_SEED)
-        gen_sr_init(&tr->sr_now, tr->p[LP_SR_LEN], sr_seed(t));    /* a new register, from now */
+        sreg_restart(&tr->reg, tr->p[LP_SR_LEN], sr_seed(t));     /* a new register, from now */
     if (param == LP_P_SCALE)
         apply_key(tr);                  /* KBD or not: the root's source changes */
-    tr->dirty = 1;
+    if (rhythm)
+        tr->dirty = 1;
+    if (!rhythm || param == LP_ON || param == LP_SR_SEED)
+        tr->reg.dirty = 1;              /* the register's settings (ON: a seed may be new) */
     return v;
 }
 
@@ -271,12 +283,18 @@ static int loop_n(const struct live_track *tr, int track_len)
     return tr->p[LP_LEN] && tr->p[LP_LEN] < track_len ? tr->p[LP_LEN] : track_len;
 }
 
+/* ---- the rhythm --------------------------------------------------------- */
+
+/* The register as a mask sees it: none (a track whose heard chain reads the
+ * register is live instead, see live_chain). */
+static const unsigned no_bits[2 * GEN_MAX_STEPS];
+
 /* One loop's mask for a track of track_len steps: a pattern of n steps
  * (LEN or the track's) repeated over the track; each repeat reads the
- * register and the stored trigs of its own steps (bits: 2 * 64 entries).
- * rows (or 0): each part's pattern over the loop, in the same pass. */
-static gen_mask loop_mask(const struct parts_cfg *c, const unsigned *bits, int srlen, gen_mask trk,
-                          int n, int track_len, gen_mask *rows)
+ * stored trigs of its own steps. rows (or 0): each part's pattern over the
+ * loop, in the same pass. */
+static gen_mask loop_mask(const struct parts_cfg *c, int srlen, gen_mask trk, int n, int track_len,
+                          gen_mask *rows)
 {
     gen_mask r = 0, f = gen_low(track_len), q[PARTS_N], *o;
     const gen_mask *p;
@@ -284,113 +302,156 @@ static gen_mask loop_mask(const struct parts_cfg *c, const unsigned *bits, int s
     for (o = rows; o && o < rows + PARTS_N; o++)
         *o = 0;
     for (i = 0; i < track_len; i += n) {
-        r |= parts_rows(c, bits + i, srlen, trk >> i, n, rows ? q : 0) << i;
+        r |= parts_rows(c, no_bits, srlen, trk >> i, n, rows ? q : 0) << i;
         for (o = rows, p = q; o && o < rows + PARTS_N; o++, p++)
             *o |= (*p << i) & f;
     }
     return r & f;
 }
 
-/* The page's BOOL rows (live_part_rows): per track and buffer, each part's
- * pattern as loop_mask builds it, with the kit's offsets (not the locks).
- * Built in boolean mode only. */
+/* The page's BOOL rows (live_part_rows) of a track that is not live: per
+ * track and buffer, each part's pattern as loop_mask builds it. */
 static gen_mask rows[LIVE_TRACKS][2][PARTS_N];
-
-/* One loop's mask from the register bits (bits: 2 * 64 entries); rows (or
- * 0): the parts' rows too. */
-static gen_mask build_mask(const struct live_track *tr, const unsigned *bits, int len, gen_mask *rows)
-{
-    return loop_mask(&tr->cfg, bits, tr->p[LP_SR_LEN], tr->stored, loop_n(tr, len), len, rows);
-}
-
 /* Buffer b of track t's rows. */
 #define ROWS(t, b) ((b) ? rows[t][1] : rows[t][0])
 
-/* One step of the live register: the loop's anchor at step 0, a tick at the
- * track's probability, the contour (pitch on). -> the step's note, or -1. */
-static int run_step(const struct live_track *tr, struct gen_sr *s, struct pitch_contour *c, int i)
+static void put_words(unsigned *w, gen_mask m)
 {
-    int x;
-    s->prob = tr->p[LP_SR_PROB];
-    if (tr->p[LP_PITCH] && i == 0)
-        pitch_contour_cycle(&tr->pq, c);
-    gen_sr_tick(s);                     /* as pitch_step, with the write switch between */
-    if (tr->write0)
-        s->bits &= ~1u;                 /* the new bit, at the head, written 0 */
-    if (!tr->p[LP_PITCH])
-        return -1;
-    if (tr->pq.mode == PITCH_INTERVALS)
-        pitch_contour_tick(&tr->pq, c, s->bits);
-    x = pitch_note(&tr->pq, s->bits, s->length, c);
-    return x < 0 ? 0 : x > 127 ? 127 : x;
+    w[0] = (unsigned)m;                 /* each a single aligned 32-bit store */
+    w[1] = (unsigned)(m >> 32);
 }
 
-/* UI task: bring sr_now/pc_now up to the step the gate saw last, with the
- * values in effect (so call it before changing one). A wrap the gate made
- * (parity) finishes our loop first and marks the track dirty (the next
- * loop's buffer is to build). The gate writes the parity before the step:
- * read in that order. */
-static void catch_up(struct live_track *tr)
+static gen_mask get_words(const unsigned *w)
 {
-    unsigned par = tr->parity & 1, last = tr->last;
-    int i;
-    if (last == LIVE_NONE)
-        return;
-    if (par != tr->seen) {
-        for (i = tr->now + 1; i < tr->len; i++)
-            run_step(tr, &tr->sr_now, &tr->pc_now, i);
-        tr->now = -1;
-        tr->seen = par;
-        tr->dirty = 1;                  /* the next loop's buffer is to build */
+    return ((gen_mask)w[1] << 32) | w[0];
+}
+
+/* one step of a part's logic with the part before (gen_logic for a bit) */
+static int logic1(int p, int c, int op)
+{
+    switch (op) {
+    case GEN_AND:  return p & c;
+    case GEN_OR:   return p | c;
+    case GEN_XOR:  return p ^ c;
+    case GEN_NAND: return !(p & c);
+    case GEN_NOR:  return !(p | c);
+    case GEN_MASK: return p & !c;
+    default:       return c;
     }
-    if (last >= (unsigned)tr->len)
-        last = (unsigned)tr->len - 1;
-    for (i = tr->now + 1; i <= (int)last; i++)
-        run_step(tr, &tr->sr_now, &tr->pc_now, i);
-    if ((int)last > tr->now)
-        tr->now = (int)last;
 }
 
-static void put_mask(struct live_track *tr, int buf, gen_mask m)
+/* A live track's step s in buffer b (its parts' rows and the register's
+ * bits of that buffer): the heard part's bit (as parts_pattern), and with
+ * outs, each chain part's. Either thread: reads words written whole. */
+static int chain_bit(const struct live_track *tr, unsigned b, int s, int *outs)
 {
-    tr->mask[buf][0] = (unsigned)m;     /* each a single aligned 32-bit store */
-    tr->mask[buf][1] = (unsigned)(m >> 32);
+    const struct live_chain *ch = &tr->chain;
+    const unsigned (*row)[2] = b & 1 ? ch->row[1] : ch->row[0];
+    const unsigned (*fon)[2] = b & 1 ? ch->fon[1] : ch->fon[0];
+    const unsigned (*foff)[2] = b & 1 ? ch->foff[1] : ch->foff[0];
+    int k, prev = 0, w = s >> 5, sh = s & 31, n = ch->n;
+    for (k = 0; k < n; k++) {
+        int o;
+        if (ch->src[k] == PARTS_SRC_SR) {
+            int len = tr->p[LP_SR_LEN], tap = ch->rot[k] % len;
+            if (tap < 0)
+                tap += len;
+            o = (int)(sreg_bits(&tr->reg, b, s) >> tap) & 1;
+        } else {
+            o = (int)(row[k][w] >> sh) & 1;
+        }
+        if (k > 0 && ch->logic[k])
+            o = logic1(prev, o, ch->logic[k]);
+        if (ch->invert[k])
+            o ^= 1;
+        if ((fon[k][w] >> sh) & 1)
+            o = 1;
+        else if ((foff[k][w] >> sh) & 1)
+            o = 0;
+        if (outs)
+            outs[k] = o;
+        prev = o;
+    }
+    return prev;
 }
 
-/* From the live register on: the rest of the gate's loop (buffer par; its
- * steps played keep their bits and notes) and the next loop (par ^ 1). */
-static void rebuild(int t, struct live_track *tr, int par)
+/* Is the track live (boolean, a part with source SR in the heard chain)? If
+ * so set up its chain: the parts' settings, and in both buffers the parts'
+ * own rows and forced steps over the loop (the same in both: they do not
+ * depend on the register). */
+static int chain_setup(struct live_track *tr)
 {
-    static unsigned bits[2 * GEN_MAX_STEPS];    /* UI task only; past the loop: 0 */
-    struct gen_sr s;
-    struct pitch_contour c;
-    int len = tr->len, from = tr->now + 1, i, x, boolean = tr->cfg.mode == PARTS_BOOLEAN;
+    const struct parts_cfg *c = &tr->cfg;
+    struct live_chain *ch = &tr->chain;
+    int n = clampi(c->listen, 0, PARTS_N - 1) + 1, live = 0, k, i, len = tr->len, ln = loop_n(tr, len);
+    gen_mask f = gen_low(len);
+    if (c->mode == PARTS_BOOLEAN)
+        for (k = 0; k < n; k++)
+            live |= c->p[k].sr == PARTS_SRC_SR;
+    if (!live) {
+        ch->n = 0;
+        return 0;
+    }
+    ch->n = 0;                          /* the gate reads masks while the chain is built */
+    for (k = 0; k < n; k++) {
+        const struct parts_part *p = &c->p[k];
+        gen_mask row = 0, on = 0, off = 0, pon = p->force_on & gen_low(ln),
+                 poff = p->force_off & ~p->force_on & gen_low(ln);
+        for (i = 0; i < len; i += ln) {
+            row |= parts_source(c, k, tr->stored >> i, ln) << i;
+            on |= pon << i;
+            off |= poff << i;
+        }
+        ch->src[k] = p->sr;
+        ch->logic[k] = p->logic;
+        ch->invert[k] = p->invert;
+        ch->rot[k] = (short)(c->rotation + p->rotation);
+        put_words(ch->row[0][k], row & f);
+        put_words(ch->row[1][k], row & f);
+        put_words(ch->fon[0][k], on & f);
+        put_words(ch->fon[1][k], on & f);
+        put_words(ch->foff[0][k], off & f);
+        put_words(ch->foff[1][k], off & f);
+    }
+    ch->n = (unsigned char)n;
+    return 1;
+}
+
+/* The loop in buffer b as the gate plays it (a live track: composed from
+ * its chain and the register's bits in b). */
+static gen_mask mask_of(const struct live_track *tr, unsigned b)
+{
+    gen_mask m = 0;
+    int s;
+    if (!tr->chain.n)
+        return get_words(b & 1 ? tr->mask[1] : tr->mask[0]);
+    for (s = 0; s < tr->len; s++)
+        if (chain_bit(tr, b, s, 0))
+            m |= (gen_mask)1 << s;
+    return m;
+}
+
+/* The rest of the gate's loop (buffer par; its steps played keep their
+ * bits) and the next loop (par ^ 1). A live track: its chain only. */
+static void rhythm_rebuild(int t, struct live_track *tr, unsigned par)
+{
+    int len = tr->len, from = tr->now + 1, boolean = tr->cfg.mode == PARTS_BOOLEAN;
+    unsigned *cur = par ? tr->mask[1] : tr->mask[0], *nxt = par ? tr->mask[0] : tr->mask[1];
     gen_mask keep, m;
-    sr_copy(&s, &tr->sr_now);
-    pc_copy(&c, &tr->pc_now);
+    live_rhythm_builds++;
+    if (chain_setup(tr))
+        return;
     if (from > len)
         from = len;
-    for (i = len; i < 2 * GEN_MAX_STEPS; i++)
-        bits[i] = 0;                    /* a short last repeat of LEN reads past the loop */
-    for (i = 0; i < len; i++) {
-        bits[i] = 0;
-        if (i < from)
-            continue;
-        x = run_step(tr, &s, &c, i);
-        bits[i] = s.bits;
-        if (x >= 0)
-            tr->notes[par][i] = (unsigned char)x;
-    }
     keep = gen_low(from);
-    m = ((((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0]) & keep) | (build_mask(tr, bits, len, boolean ? ROWS(t, par) : 0) & ~keep);
-    put_mask(tr, par, m);
-    for (i = 0; i < len; i++) {
-        x = run_step(tr, &s, &c, i);
-        bits[i] = s.bits;
-        if (x >= 0)
-            tr->notes[par ^ 1][i] = (unsigned char)x;
+    m = loop_mask(&tr->cfg, tr->p[LP_SR_LEN], tr->stored, loop_n(tr, len), len, boolean ? ROWS(t, par) : 0);
+    if (boolean) {                      /* the same rows in both buffers: no register in them */
+        gen_mask *a = ROWS(t, par), *b = ROWS(t, !par), *e = a + PARTS_N;
+        for (; a < e; a++, b++)
+            *b = *a;
     }
-    put_mask(tr, par ^ 1, build_mask(tr, bits, len, boolean ? ROWS(t, !par) : 0));
+    put_words(cur, (get_words(cur) & keep) | (m & ~keep));
+    put_words(nxt, m);
 }
 
 unsigned live_tick(const int *track_len)
@@ -399,24 +460,31 @@ unsigned live_tick(const int *track_len)
     int t;
     for (t = 0; t < LIVE_TRACKS; t++) {
         struct live_track *tr = &live_tracks[t];
-        int len = clampi(track_len[t], 1, GEN_MAX_STEPS), par, dirty = tr->dirty;
-        unsigned was0, was1;
+        int len = clampi(track_len[t], 1, GEN_MAX_STEPS), set, rset, reg, built = 0;
         if (len != tr->len) {
             tr->len = len;
-            dirty = tr->dirty = 1;
+            tr->dirty = 1;
         }
-        catch_up(tr);
-        if (!tr->dirty)
-            continue;
-        par = (int)(tr->parity & 1);
-        was0 = tr->mask[par ^ 1][0];
-        was1 = tr->mask[par ^ 1][1];
-        rebuild(t, tr, par);
-        tr->dirty = 0;
-        /* a change: re-arm; a wrap alone: only if the next loop differs (an evolving
-         * register), so a steady pattern costs the stopped sequencer nothing */
-        if (dirty || tr->mask[par ^ 1][0] != was0 || tr->mask[par ^ 1][1] != was1)
+        tr->ck.len = len;
+        set = tr->dirty;                /* a change (not a wrap: catch_up marks those) */
+        rset = tr->reg.dirty;
+        reg = sreg_tick(&tr->reg, &tr->ck, len);
+        rhythm_catch_up(tr);
+        if (tr->dirty) {
+            rhythm_rebuild(t, tr, tr->seen);
+            tr->dirty = 0;
+            built = 1;
+        }
+        if (built || (reg && tr->chain.n)) {
+            /* a change: re-arm; a wrap alone: only if the next loop differs (an evolving
+             * register), so a steady pattern costs the stopped sequencer nothing */
+            gen_mask nx = mask_of(tr, tr->seen ^ 1);
+            if (set || rset || nx != tr->next_seen)
+                changed |= 1u << t;
+            tr->next_seen = nx;
+        } else if (rset) {
             changed |= 1u << t;
+        }
     }
     return changed;
 }
@@ -429,18 +497,14 @@ int live_note(int t, int step)
     tr = &live_tracks[t];
     if (!tr->p[LP_ON] || !tr->p[LP_PITCH])
         return -1;
-    return tr->notes[tr->parity & 1][step];
+    return sreg_note(&tr->reg, tr->ck.parity, step);
 }
 
 gen_mask live_current_mask(int t)
 {
-    const struct live_track *tr;
-    unsigned par;
     if ((unsigned)t >= LIVE_TRACKS)
         return 0;
-    tr = &live_tracks[t];
-    par = tr->parity & 1;
-    return ((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0];
+    return mask_of(&live_tracks[t], live_tracks[t].ck.parity);
 }
 
 static int uses_trk(const struct live_track *tr)
@@ -474,47 +538,51 @@ void live_set_write(int t, int on)
         return;
     tr = &live_tracks[t];
     on = on != 0;
-    if (tr->write0 == on)
+    if (tr->reg.write0 == on)
         return;
-    catch_up(tr);                       /* the steps played keep their bits */
-    tr->write0 = (unsigned char)on;
-    tr->dirty = 1;
+    sreg_touch(&tr->reg, &tr->ck);      /* the steps played keep their bits */
+    tr->reg.write0 = (unsigned char)on;
+}
+
+/* The steps played (0..past) show as the next loop, the rest as the loop
+ * playing; past = -1 while a wrap or change is not built yet. */
+static int shown_past(const struct live_track *tr)
+{
+    return tr->dirty || tr->reg.dirty || tr->now < 0 ? -1 : tr->now;
 }
 
 gen_mask live_display_mask(int t)
 {
     struct live_track *tr;
-    gen_mask cur, nxt, past;
+    gen_mask cur, past;
     unsigned par;
+    int p;
     if ((unsigned)t >= LIVE_TRACKS)
         return 0;
     tr = &live_tracks[t];
     catch_up(tr);
-    par = tr->parity & 1;
-    cur = ((gen_mask)tr->mask[par][1] << 32) | tr->mask[par][0];
-    if (tr->dirty || tr->now < 0)       /* a wrap or change not built yet: the gate's loop */
+    par = tr->ck.parity & 1;
+    cur = mask_of(tr, par);
+    p = shown_past(tr);
+    if (p < 0)                          /* a wrap or change not built yet: the gate's loop */
         return cur;
-    nxt = ((gen_mask)tr->mask[par ^ 1][1] << 32) | tr->mask[par ^ 1][0];
-    past = gen_low(tr->now + 1);
-    return (nxt & past) | (cur & ~past);
+    past = gen_low(p + 1);
+    return (mask_of(tr, par ^ 1) & past) | (cur & ~past);
 }
 
 int live_snapshot(int t, gen_mask *m, signed char *notes)
 {
     struct live_track *tr;
-    const unsigned char *cu, *nx;
     unsigned par;
     int s, past;
     if ((unsigned)t >= LIVE_TRACKS)
         return 0;
     tr = &live_tracks[t];
     *m = live_display_mask(t);          /* catches up */
-    par = tr->parity & 1;
-    cu = par ? tr->notes[1] : tr->notes[0];
-    nx = par ? tr->notes[0] : tr->notes[1];
-    past = tr->dirty || tr->now < 0 ? -1 : tr->now;     /* as live_display_mask */
+    par = tr->ck.parity & 1;
+    past = shown_past(tr);
     for (s = 0; s < GEN_MAX_STEPS; s++)
-        notes[s] = (signed char)(!tr->p[LP_PITCH] ? -1 : s <= past ? nx[s] : cu[s]);
+        notes[s] = (signed char)(!tr->p[LP_PITCH] ? -1 : sreg_note(&tr->reg, s <= past ? par ^ 1 : par, s));
     return tr->len;
 }
 
@@ -522,31 +590,42 @@ int live_part_rows(int t, gen_mask *out)
 {
     struct live_track *tr;
     gen_mask past, *o;
-    const gen_mask *nx, *cu;
     unsigned par;
-    int n;
+    int n, p;
     if ((unsigned)t >= LIVE_TRACKS)
         return 0;
     tr = &live_tracks[t];
     if (tr->cfg.mode != PARTS_BOOLEAN)
         return 0;
     catch_up(tr);
-    par = tr->parity & 1;
+    par = tr->ck.parity & 1;
     n = clampi(tr->cfg.listen, 0, PARTS_N - 1) + 1;
-    past = tr->dirty || tr->now < 0 ? 0                  /* as live_display_mask */
-         : gen_low(tr->now + 1);
-    nx = ROWS(t, !par);
-    cu = ROWS(t, par);
-    for (o = out; o < out + n; o++)
-        *o = (*nx++ & past) | (*cu++ & ~past);
+    p = shown_past(tr);
+    if (tr->chain.n) {                  /* live: each part's bit, step by step */
+        int s, k, outs[PARTS_N];
+        for (o = out; o < out + n; o++)
+            *o = 0;
+        for (s = 0; s < tr->len; s++) {
+            chain_bit(tr, s <= p ? par ^ 1 : par, s, outs);
+            for (k = 0; k < n; k++)
+                if (outs[k])
+                    out[k] |= (gen_mask)1 << s;
+        }
+        return n;
+    }
+    past = p < 0 ? 0 : gen_low(p + 1);
+    {
+        const gen_mask *nx = ROWS(t, !par), *cu = ROWS(t, par);
+        for (o = out; o < out + n; o++)
+            *o = (*nx++ & past) | (*cu++ & ~past);
+    }
     return n;
 }
 
 int live_hits(int t)
 {
     const struct live_track *tr = &live_tracks[t];
-    unsigned nxt = (tr->parity & 1) ^ 1;    /* the next loop: all of it built with the values now */
-    gen_mask m = ((gen_mask)tr->mask[nxt][1] << 32) | tr->mask[nxt][0];
+    gen_mask m = mask_of(tr, (tr->ck.parity & 1) ^ 1);  /* the next loop: all of it built with the values now */
     int h = 0;
     for (; m; m &= m - 1)
         h++;
@@ -566,7 +645,11 @@ int live_view(int t, int playing, struct gen_sr *sr)
         return -1;
     tr = &live_tracks[t];
     catch_up(tr);
-    sr_copy(sr, &tr->sr_now);
+    sr->bits = tr->reg.sr_now.bits;
+    sr->seed = tr->reg.sr_now.seed;
+    sr->length = tr->reg.sr_now.length;
+    sr->prob = tr->reg.sr_now.prob;
+    sr->tick_index = tr->reg.sr_now.tick_index;
     return playing && tr->p[LP_ON] ? tr->now : -1;
 }
 
@@ -579,14 +662,8 @@ int live_gate(int t, int step, int first)
     tr = &live_tracks[t];
     if (!tr->p[LP_ON])
         return -1;
-    par = tr->parity;
-    if (first) {
-        /* a wrap: the next loop starts. A smaller step marks it; a 1-step
-         * track never has one, so there every step is a new loop (a re-arm
-         * while stopped then moves it one loop on). */
-        if (tr->last != LIVE_NONE && ((unsigned)step < tr->last || tr->len == 1))
-            tr->parity = par ^= 1;
-        tr->last = (unsigned)step;
-    }
-    return (int)((tr->mask[par & 1][step >> 5] >> (step & 31)) & 1);
+    par = first ? clock_step(&tr->ck, step) : tr->ck.parity;
+    if (tr->chain.n)                    /* live: the chain with the register's bit now */
+        return chain_bit(tr, par, step, 0);
+    return (int)(((par & 1 ? tr->mask[1] : tr->mask[0])[step >> 5] >> (step & 31)) & 1);
 }

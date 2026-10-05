@@ -505,7 +505,7 @@ void seqp_tick(void *ctrl)
     }
     if (open_ && (section == S_EUCLID || section == S_SHIFT || section == S_PARTS || section == S_VIEW)) {
         const struct live_track *tr = &live_tracks[track()];
-        unsigned at = playing() ? tr->last ^ tr->parity << 8 : ~0u;
+        unsigned at = playing() ? tr->ck.last ^ tr->ck.parity << 8 : ~0u;
         if (at != shown_step) {         /* the register moved: redraw (only while open) */
             shown_step = at;
             dirty = 1;

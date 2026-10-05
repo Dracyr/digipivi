@@ -24,7 +24,7 @@ sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
-FILES = ('live.c', 'parts.c', 'pitch.c', 'gen.c')
+FILES = ('live.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c')
 
 
 def load():
@@ -145,6 +145,13 @@ def scenario(g, rnd, fails):
         random_knob()
     for _ in range(rnd.randint(0, 4)):
         force(rnd.randint(0, 3), rnd.randint(0, 63), rnd.choice([1, 0, -1]))
+    if tr.p[L.MODE] == 1 and rnd.random() < 0.5:   # a live chain: an SR part the track hears through
+        setp(L.LISTEN, rnd.randint(0, 3))
+        setpart(rnd.randint(0, tr.p[L.LISTEN]), L.SRC, 1)
+        for k in range(1, 4):
+            setpart(k, L.LOGIC, rnd.randint(0, 6))
+            if rnd.random() < 0.3:
+                setpart(k, L.INV, 1)
     if rnd.random() < 0.6:
         setp(L.PITCH, rnd.choice([L.PITCH_TRIG, L.PITCH_REPL]))
         for _ in range(rnd.randint(0, 6)):
@@ -296,6 +303,33 @@ def cross_size():
 
 
 ENTROPY = ctypes.CFUNCTYPE(ctypes.c_uint)
+
+
+def check_no_rhythm_rebuild(g, fails):
+    """The register's settings (PROB, SEED, LEN, KILL, pitch) rebuild the register only, never
+    the rhythm; a rhythm setting does."""
+    lens = (ctypes.c_int * 8)(*([16] * 8))
+    builds = ctypes.c_uint.in_dll(g, 'live_rhythm_builds')
+    g.live_init()
+    g.live_set(0, L.ON, 1)
+    g.live_set(0, L.MODE, 1)
+    g.live_set_part(0, 0, L.SRC, 1)             # a live chain
+    g.live_tick(lens)
+    for st in range(5):
+        g.live_gate(0, st, 1)
+        g.live_tick(lens)
+    b0 = builds.value
+    for how in (lambda: g.live_set(0, L.SR_PROB, 100), lambda: g.live_set(0, L.SR_SEED, 77),
+                lambda: g.live_set(0, L.SR_LEN, 8), lambda: g.live_set_write(0, 1),
+                lambda: g.live_set(0, L.PITCH, 1), lambda: g.live_set_note(0, 50)):
+        how()
+        g.live_tick(lens)
+    if builds.value != b0:
+        fails.append('a register change rebuilt the rhythm %d times' % (builds.value - b0))
+    g.live_set(0, L.DENS, 100)
+    g.live_tick(lens)
+    if builds.value != b0 + 1:
+        fails.append('a DENS change did not rebuild the rhythm once')
 
 
 def check_trk(g, fails):
@@ -457,6 +491,7 @@ def main():
     g = load()
     rnd = random.Random(int(os.environ.get('TEST_LIVE_SEED', '2')))
     fails = []
+    check_no_rhythm_rebuild(g, fails)
     check_trk(g, fails)
     check_seed_note(g, fails)
     check_lepd(fails)
