@@ -1,4 +1,4 @@
-// digi-euclid: pv.wtf Rhythm.compute with PV's two DN2 choices (the DN2 Euclid rule;
+// digipivi: pv.wtf Rhythm.compute with PV's two DN2 choices (the DN2 Euclid rule;
 // positive rotation moves hits later). Fractions are multiples of 1/256 (weights
 // of 1/1280) so the integer port can match exactly. Prints JSON vectors.
 euclideanRhythm = function (pulses, steps) {

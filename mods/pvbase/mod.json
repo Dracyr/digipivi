@@ -3,7 +3,7 @@
  "version": "0.10",
  "title": "PV base",
  "category": "Sequencer",
- "author": "digi-euclid",
+ "author": "digipivi",
  "license": "GPL-2.0-or-later",
  "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
  "device": "digitone-mk1",

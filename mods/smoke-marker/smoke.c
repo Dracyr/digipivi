@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
  * Copyright (C) 2026 irpina and contributors */
-/* smoke-marker (digi-euclid), from elekloader examples/hello-marker: the smallest mod that runs code on a Digitakt mk1 (OS 1.53
+/* smoke-marker (digipivi), from elekloader examples/hello-marker: the smallest mod that runs code on a Digitakt mk1 (OS 1.53
  * and 1.54).
  *
  * It subscribes to core's ev_draw event (mod.json "subscribe"): after the

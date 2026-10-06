@@ -12,7 +12,7 @@ The short version, plus what this repo does differently.
 - It must complete "If applied, this commit will ___".
 - **No articles or filler.** `Bind SHIFT REG page section to engine`,
   not `Bind the SHIFT REG section of the page to the engine`.
-- No prefixes or tags: no `digi-euclid:`, `pvbase:`, `feat:`. A split
+- No prefixes or tags: no `digipivi:`, `pvbase:`, `feat:`. A split
   step or phase number belongs in the body.
 - `and` in a subject usually means the commit does two things. Split it,
   or lead with the dominant change and cover the rest in the body.

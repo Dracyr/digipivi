@@ -1,4 +1,4 @@
-# digi-euclid: notes for agents
+# digipivi: notes for agents
 
 A Euclidean-sequencer mod for the Elektron Digitakt mk1 (then the Digitone
 mk1), built as an elekloader format-2 mod on top of `core`.

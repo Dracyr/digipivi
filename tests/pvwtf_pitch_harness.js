@@ -1,4 +1,4 @@
-// digi-euclid: ground truth for the pitch port (tools/pitch_ref.py, src/pitch.c), from PV's own
+// digipivi: ground truth for the pitch port (tools/pitch_ref.py, src/pitch.c), from PV's own
 // pv.wtf code: SCALES, getRotatedScale, getScaleIntervals, Quantizer, the SR object (tick,
 // getPitch, _getStandardPitch, _getContourPitch, _updateContourPitch) and the standalone
 // contour helpers (generateIntervalProbs, mapNumberToInterval, bitsToNormalized,

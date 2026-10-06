@@ -1,4 +1,4 @@
-// digi-euclid: the DN2 Euclid rule in place of Bjorklund (PV's decision), everything else as pv.wtf.
+// digipivi: the DN2 Euclid rule in place of Bjorklund (PV's decision), everything else as pv.wtf.
 euclideanRhythm = function (pulses, steps) {
 	if (pulses < 0 || steps <= 0 || pulses > steps) return [];
 	const r = [];

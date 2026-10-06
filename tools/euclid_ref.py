@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference Euclidean generator for digi-euclid, and its tests.
+"""Reference Euclidean generator for digipivi, and its tests.
 
 The handover's placeholder convention (section 4, Phase 3), with each
 rotation term clamped to +-(len-1) before use, in the spirit of the
