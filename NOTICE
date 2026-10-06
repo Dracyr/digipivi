@@ -1,0 +1,25 @@
+digipivi
+Copyright (C) 2026 pv (hi@pv.wtf)
+
+digipivi is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 2 of the License, or (at your option)
+any later version. See LICENSE for version 2.
+
+digipivi is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details.
+
+Code from other projects
+------------------------
+mods/smoke-marker/smoke.c comes from elekloader's examples/hello-marker
+(https://github.com/irpina/elekloader, GPL-2.0-or-later, (C) 2026 irpina and
+contributors), as its header says.
+
+Elektron
+--------
+Elektron, Digitakt and Digitone are trademarks of Elektron Music Machines.
+digipivi is not affiliated with or endorsed by Elektron. It contains no
+Elektron firmware and distributes nothing derived from it: every build
+happens on the user's machine, from the stock OS file the user supplies.
