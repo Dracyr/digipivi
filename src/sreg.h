@@ -20,7 +20,8 @@ struct sreg_track {
     struct pitch_contour pc_now;    /* the contour as of step `now` */
     struct gen_sr sr_now;           /* the register as of step `now` (its tick done) */
     int prob;                       /* each tick: 0 invert .. 128 random .. 256 keep */
-    int pitch;                      /* notes computed (the contour moves) */
+    int pitch;                      /* the owner's pitch mode (tur.h TP_PITCH), non-0: notes
+                                     * computed (the contour moves) */
     unsigned char write0;           /* each tick writes 0 at the head (KILL; not saved) */
     int now;                        /* the step of the clock's loop sr_now is at; -1 before its first */
     unsigned seen;                  /* the clock parity last acted on */

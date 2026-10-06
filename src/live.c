@@ -212,7 +212,7 @@ int live_view(int t, int playing, struct gen_sr *sr)
 int live_gate(int t, int step, int first)
 {
     unsigned par;
-    if ((unsigned)t >= LIVE_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !euc_tracks[t].p[EP_ON])
+    if ((unsigned)t >= LIVE_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !euc_tracks[t].on)
         return -1;
     par = first ? clock_step(&live_clocks[t], step) : live_clocks[t].parity;
     return euc_gate(t, step, par);

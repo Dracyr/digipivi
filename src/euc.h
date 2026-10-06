@@ -66,8 +66,9 @@ struct euc_chain {
 };
 
 struct euc_track {
-    int p[EP_COUNT];
-    struct parts_cfg cfg;       /* the part model; its main values mirror p[] */
+    int on;                     /* EP_ON */
+    int loop;                   /* EP_LEN: 0 = the track's length */
+    struct parts_cfg cfg;       /* the part model, EP_MODE..EP_ROT its main values */
     int len;                    /* the track length the masks were built for */
     int now;                    /* the step of the clock's loop the rhythm is at; -1 before its first */
     unsigned seen;              /* the clock parity the rhythm last acted on */

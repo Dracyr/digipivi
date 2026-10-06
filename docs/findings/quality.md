@@ -71,3 +71,22 @@ Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
   139164: over their ceilings). Not taken.
 - **[O] `PV_ASSERT`** stops host tests; on the device it compiles out. A counter the emulator
   suite reads would check it there too.
+
+### Second pass (2026-10-06)
+
+- **[V] tools/stackcheck.py missed every call to a gcc clone** (`gen_interp.part.0`): gcc
+  writes those call-graph edges with no label, and the edge pattern required one. The bound
+  for `euc_ev_tick` was 592 (above, "UI stack": wrong); with the clones 916 at HEAD, 852
+  after `gen_interp` lost its copy of a's hits, 776 with its distances computed as sorted
+  (`gen_interp.part.0` 404 -> 264 bytes). The check now fails on an edge it cannot parse.
+  objdump confirms the `jsr gen_interp.part.0` in `gen_morph`.
+- **[V] Each engine kept its settings twice**, `p[]` beside `cfg` (rhythm) and `reg.pq`,
+  `reg.prob`, `reg.pitch`, `sr_now.length` (register), every setter writing both. Now one
+  copy: `euc_track` keeps ON and LEN, `tur_track` the seed, the getters read the rest
+  where the engines use them. livecheck reads them there (`tur_layout` gives the offsets).
+  HEAD against this through live.c: 149439 random calls, every setting, mask and note equal;
+  a swapped getter fails it.
+- **[D] The register computed notes it threw away**: catching up runs every played step for
+  the register's state, and computed each step's note too. And `pitch_degrees` built the
+  scale (KBD: from the keyboard's mask) to count it, twice a step. `tur_tick` 285456 ->
+  211096 executed bytes on cost-s1.

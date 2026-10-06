@@ -31,28 +31,40 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a   # OS 1.44
 # struct euc_track / parts_part / tur_track as the build lays them out: read from the engines'
-# euc_layout and tur_layout (layout()); these are gcc 16's
-EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ = 0x158, 28, 28, 0x150, 0x1c4, 64
+# euc_layout and tur_layout (layout())
+EUC_SIZE = EUC_CFG = PART_SIZE = EUC_STORED = TUR_SIZE = TUR_PQ = None
+TUR_SEED = TUR_SRLEN = TUR_PROB = TUR_PITCH = None
 
 
 def layout(rd, sym):
-    """Set the struct layout from the build's euc_layout (u16[4]) and tur_layout (u16[2])."""
-    global EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
+    """Set the struct layout from the build's euc_layout (u16[4]) and tur_layout (u16[6]: the
+    size, then the offsets of reg.pq, seed, reg.sr_now.length, reg.prob, reg.pitch)."""
+    global EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ, TUR_SEED, TUR_SRLEN, TUR_PROB, TUR_PITCH
     EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED = struct.unpack('>4H', rd(sym['euc_layout'], 8))
     if 'tur_layout' in sym:             # no register installed (pveuclid alone): its fields read as defaults
-        TUR_SIZE, TUR_PQ = struct.unpack('>2H', rd(sym['tur_layout'], 4))
+        TUR_SIZE, TUR_PQ, TUR_SEED, TUR_SRLEN, TUR_PROB, TUR_PITCH = struct.unpack('>6H', rd(sym['tur_layout'], 12))
     return EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
 
 
-# the register's fields with no register installed (src/tur.c tur_init): LEN 16, PROB 256, the
-# rest of the model's p[] 0 (only LEN reaches the rhythm's model: an SR part's tap, and those are
-# silent without a register)
-TUR_DEFAULT = struct.pack('>16i', 16, 256, *([0] * 14))
+# the register's settings with no register installed (src/tur.c tur_init): LEN 16, PROB 256, the
+# rest 0 (only LEN reaches the rhythm's model: an SR part's tap, and those are silent without a
+# register)
+TUR_DEFAULT = [16, 256] + [0] * 14
+
+
+def tur_settings(tur):
+    """tur_track bytes -> its settings in tur.h's TP_* order (the engine keeps them in reg and
+    reg.pq, as tur_get reads them)"""
+    i32 = lambda o: struct.unpack('>i', tur[o:o + 4])[0]
+    q = struct.unpack('>12b', tur[TUR_PQ:TUR_PQ + 12])  # scale root base modal fifths range mode ibits
+    scale, root, base, modal, fifths, rnge, mode, ibits, delta, rho, window, anchor = q  # delta rho window anchor
+    return [i32(TUR_SRLEN), i32(TUR_PROB), i32(TUR_SEED), i32(TUR_PITCH), mode, scale, root, base, modal,
+            fifths, rnge, ibits, delta, rho, window, anchor]
 
 
 def track_state(rd, sym, t):
-    """track t's settings in RAM -> state(): its euc_track and tur_track bytes"""
-    tur = rd(sym['tur_tracks'] + TUR_SIZE * t, TUR_SIZE) if 'tur_tracks' in sym else TUR_DEFAULT
+    """track t's settings in RAM -> state(): its euc_track bytes and the register's settings"""
+    tur = tur_settings(rd(sym['tur_tracks'] + TUR_SIZE * t, TUR_SIZE)) if 'tur_tracks' in sym else TUR_DEFAULT
     return state(rd(sym['euc_tracks'] + EUC_SIZE * t, EUC_SIZE), tur)
 
 
@@ -65,11 +77,13 @@ def symbols(folder):
 
 
 def state(euc, tur):
-    """euc_track and tur_track bytes -> (p list in live.h's LP_* order: the rhythm's EP_*
-    then the register's TP_*, parts as (enabled, logic, invert, sr, dens, len, clu, rot, fon,
-    foff), stored trigs)"""
-    ne = 7                              # EP_COUNT ints (src/euc.h), then the parts_cfg
-    p = list(struct.unpack('>%di' % ne, euc[:4 * ne])) + list(struct.unpack('>%di' % (L.NP - ne), tur[:4 * (L.NP - ne)]))
+    """euc_track bytes and the register's settings -> (p list in live.h's LP_* order: the
+    rhythm's EP_* then the register's TP_*, parts as (enabled, logic, invert, sr, dens, len,
+    clu, rot, fon, foff), stored trigs)"""
+    on, loop = struct.unpack('>2i', euc[:8])                     # euc_track: on, loop, then cfg
+    mode, listen, dens, clu, rot = struct.unpack('>2b3h', euc[EUC_CFG:EUC_CFG + 8])
+    p = [on, loop, mode, listen, dens, clu, rot] + list(tur)
+    assert len(p) == L.NP
     parts = []
     for i in range(4):
         o = EUC_CFG + 8 + PART_SIZE * i

@@ -9,7 +9,11 @@ unsigned tur_gen;
 static const struct live_clock *clk;    /* the caller's clocks */
 static unsigned (*entropy)(void);
 /* For the emulator tools (srcheck): struct tur_track as this compiler lays it out. */
-const unsigned short tur_layout[2] = { sizeof(struct tur_track), offsetof(struct tur_track, reg.pq) };
+const unsigned short tur_layout[6] = {
+    sizeof(struct tur_track), offsetof(struct tur_track, reg.pq), offsetof(struct tur_track, seed),
+    offsetof(struct tur_track, reg.sr_now.length), offsetof(struct tur_track, reg.prob),
+    offsetof(struct tur_track, reg.pitch)
+};
 
 /* The firmware's keyboard scales (1.44: 35 rows of 8 s32 semitones, -1
  * padded, at 0x401d44b8; names at 0x40242160), as masks. Same order as
@@ -33,7 +37,7 @@ void tur_set_entropy(unsigned (*fn)(void))
 /* The register's seed: TP_SR_SEED, or 1 + t while none was taken (0.7's default). */
 static unsigned sr_seed(int t)
 {
-    int s = tur_tracks[t].p[TP_SR_SEED];
+    int s = tur_tracks[t].seed;
     return s ? (unsigned)s : (unsigned)(1 + t);
 }
 
@@ -44,16 +48,14 @@ static void apply_key(int t)
     struct pitch_cfg *q = &tr->reg.pq;
     int note = tr->note, root = note % 12;
     unsigned short m = 0;
-    if (tr->p[TP_P_SCALE] == PITCH_MASK) {     /* KBD: the keyboard's ROOT, also when chromatic */
+    if (q->scale == PITCH_MASK) {     /* KBD: the keyboard's ROOT, also when chromatic */
         root = tr->kroot % 12;
         if (tr->kscale >= 0 && tr->kscale < TUR_KBD_SCALES)
             m = tur_kbd_mask[(int)tr->kscale];
     }
-    if (tr->p[TP_P_ROOT] == root && tr->p[TP_P_BASE] == note - note % 12 && q->kmask == m)
+    if (q->root == root && q->base == note - note % 12 && q->kmask == m)
         return;
     sreg_touch(&tr->reg, &clk[t]);      /* the steps played keep the old key */
-    tr->p[TP_P_ROOT] = root;
-    tr->p[TP_P_BASE] = note - note % 12;
     q->root = (signed char)root;
     q->base = (signed char)(note - note % 12);
     q->kmask = m;
@@ -78,30 +80,20 @@ void tur_set_kbd(int t, int scale, int root)
 
 void tur_init(const struct live_clock *clocks)
 {
-    int t, i;
+    int t;
     clk = clocks;
     tur_gen++;
     for (t = 0; t < TUR_TRACKS; t++) {
         struct tur_track *tr = &tur_tracks[t];
         struct pitch_cfg *q = &tr->reg.pq;
-        for (i = 0; i < TP_COUNT; i++)
-            tr->p[i] = 0;
-        tr->p[TP_SR_LEN] = 16;
-        tr->p[TP_SR_PROB] = GEN_ONE;            /* locked */
-        tr->p[TP_SR_SEED] = 0;                  /* none yet: the first use takes one */
-        /* pv.wtf's defaults (pentatonic, range 24, intervals, 6 bits); root and
-         * base from the track's NOTE (tur_set_note), 60 until the glue says */
-        tr->p[TP_P_MODE] = PITCH_INTERVALS;
-        tr->p[TP_P_SCALE] = PITCH_MASK;         /* KBD: the keyboard's scale */
+        tr->seed = 0;                           /* none yet: the first use takes one */
         tr->note = TUR_DEFAULT_NOTE;
         tr->kscale = -1;                        /* chromatic until the glue says */
         tr->kroot = TUR_DEFAULT_NOTE;
-        tr->p[TP_P_BASE] = TUR_DEFAULT_NOTE - TUR_DEFAULT_NOTE % 12;
-        tr->p[TP_P_ROOT] = TUR_DEFAULT_NOTE % 12;
-        tr->p[TP_P_RANGE] = 24;
-        tr->p[TP_P_IBITS] = 6;
-        tr->p[TP_P_DELTA] = tr->p[TP_P_RHO] = PITCH_CENTRE;
-        sreg_reset(&tr->reg, 16, 1 + t);
+        sreg_reset(&tr->reg, 16, 1 + t);        /* LEN 16, PROB 256 (locked), PTCH off */
+        /* pv.wtf's defaults (range 24, intervals, 6 bits), the keyboard's scale
+         * (KBD); root and base from the track's NOTE (tur_set_note), 60 until
+         * the glue says */
         q->scale = PITCH_MASK;
         q->kmask = 0;
         q->modal = q->fifths = 0;
@@ -118,7 +110,31 @@ void tur_init(const struct live_clock *clocks)
 
 int tur_get(int t, int param)
 {
-    return (unsigned)t < TUR_TRACKS && (unsigned)param < TP_COUNT ? tur_tracks[t].p[param] : 0;
+    const struct tur_track *tr;
+    const struct pitch_cfg *q;
+    if ((unsigned)t >= TUR_TRACKS)
+        return 0;
+    tr = &tur_tracks[t];
+    q = &tr->reg.pq;
+    switch (param) {
+    case TP_SR_LEN:   return tr->reg.sr_now.length;
+    case TP_SR_PROB:  return tr->reg.prob;
+    case TP_SR_SEED:  return tr->seed;
+    case TP_PITCH:    return tr->reg.pitch;
+    case TP_P_MODE:   return q->mode;
+    case TP_P_SCALE:  return q->scale;
+    case TP_P_ROOT:   return q->root;
+    case TP_P_BASE:   return q->base;
+    case TP_P_MODAL:  return q->modal;
+    case TP_P_FIFTHS: return q->fifths;
+    case TP_P_RANGE:  return q->range;
+    case TP_P_IBITS:  return q->ibits;
+    case TP_P_DELTA:  return q->delta;
+    case TP_P_RHO:    return q->rho;
+    case TP_P_WINDOW: return q->window;
+    case TP_P_ANCHOR: return q->anchor;
+    default:          return 0;
+    }
 }
 
 void tur_catch_up(int t)
@@ -137,10 +153,11 @@ int tur_set(int t, int param, int v)
     q = &tr->reg.pq;
     sreg_catch_up(&tr->reg, &clk[t]);   /* the steps played keep the old values */
     switch (param) {
-    case TP_SR_LEN:   v = clampi(v, 1, 32); break;
+    case TP_SR_LEN:   v = clampi(v, 1, 32); sreg_restart(&tr->reg, v, sr_seed(t)); break;  /* from now */
     case TP_SR_PROB:  v = clampi(v, 0, GEN_ONE); tr->reg.prob = v; break;
-    case TP_SR_SEED:  v = clampi(v, -32768, 32767); if (!v) v = 1; break;
-    case TP_PITCH:    v = clampi(v, TUR_PITCH_OFF, TUR_PITCH_COUNT - 1); tr->reg.pitch = v != TUR_PITCH_OFF; break;
+    case TP_SR_SEED:  v = clampi(v, -32768, 32767); if (!v) v = 1;
+                      tr->seed = v; sreg_restart(&tr->reg, tr->reg.sr_now.length, sr_seed(t)); break;
+    case TP_PITCH:    v = clampi(v, TUR_PITCH_OFF, TUR_PITCH_COUNT - 1); tr->reg.pitch = v; break;
     case TP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); q->mode = (signed char)v; break;
     case TP_P_SCALE:  v = clampi(v, 0, PITCH_MASK); q->scale = (signed char)v; break;
     case TP_P_ROOT:   v = clampi(v, 0, 11); q->root = (signed char)v; break;
@@ -155,10 +172,7 @@ int tur_set(int t, int param, int v)
     case TP_P_ANCHOR: v = clampi(v, 0, 12); q->anchor = (signed char)v; break;
     default:          return 0;
     }
-    tr->p[param] = v;
     tur_gen++;
-    if (param == TP_SR_LEN || param == TP_SR_SEED)
-        sreg_restart(&tr->reg, tr->p[TP_SR_LEN], sr_seed(t));     /* a new register, from now */
     if (param == TP_P_SCALE)
         apply_key(t);                   /* KBD or not: the root's source changes */
     tr->reg.dirty = 1;
@@ -172,11 +186,11 @@ void tur_use(int t)
         return;
     tr = &tur_tracks[t];
     sreg_catch_up(&tr->reg, &clk[t]);
-    if (!tr->p[TP_SR_SEED] && entropy) {
+    if (!tr->seed && entropy) {
         /* the first use of a track with no seed: one from the free-running source */
-        tr->p[TP_SR_SEED] = (int)(entropy() % 32767u) + 1;
+        tr->seed = (int)(entropy() % 32767u) + 1;
         tur_gen++;
-        sreg_restart(&tr->reg, tr->p[TP_SR_LEN], sr_seed(t));     /* re-seed, from now */
+        sreg_restart(&tr->reg, tr->reg.sr_now.length, sr_seed(t));     /* re-seed, from now */
     }
     tr->reg.dirty = 1;                  /* as any setting (a seed may be new) */
 }
@@ -215,14 +229,14 @@ unsigned tur_bits(int t, unsigned b, int step)
 
 int tur_note(int t, unsigned b, int step)
 {
-    if ((unsigned)t >= TUR_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !tur_tracks[t].p[TP_PITCH])
+    if ((unsigned)t >= TUR_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !tur_tracks[t].reg.pitch)
         return -1;
     return sreg_note(&tur_tracks[t].reg, b, step);
 }
 
 int tur_len(int t)
 {
-    return (unsigned)t < TUR_TRACKS ? tur_tracks[t].p[TP_SR_LEN] : 16;
+    return (unsigned)t < TUR_TRACKS ? tur_tracks[t].reg.sr_now.length : 16;
 }
 
 unsigned tur_builds(int t)

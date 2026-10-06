@@ -66,11 +66,8 @@ void euc_init(const struct live_clock *clocks)
     for (t = 0; t < EUC_TRACKS; t++) {
         struct euc_track *tr = &euc_tracks[t];
         struct parts_cfg *c = &tr->cfg;
-        for (i = 0; i < EP_COUNT; i++)
-            tr->p[i] = 0;
-        tr->p[EP_MODE] = PARTS_LOCKED;          /* 0.8 (PV): four parts one after another */
-        tr->p[EP_DENS] = 64;                    /* 4 of 16 */
-        tr->p[EP_CLU] = 128;                    /* Euclid */
+        tr->on = 0;
+        tr->loop = 0;
         for (i = 0; i < PARTS_N; i++) {
             struct parts_part *p = &c->p[i];
             p->enabled = 1;
@@ -79,10 +76,10 @@ void euc_init(const struct live_clock *clocks)
             p->density = p->length = p->clustering = p->rotation = 0;
             p->force_on = p->force_off = 0;
         }
-        c->mode = PARTS_LOCKED;
+        c->mode = PARTS_LOCKED;                 /* 0.8 (PV): four parts one after another */
         c->listen = 0;
-        c->density = 64;
-        c->clustering = 128;
+        c->density = 64;                        /* 4 of 16 */
+        c->clustering = 128;                    /* Euclid */
         c->rotation = 0;
         tr->stored = 0;
         tr->len = 16;
@@ -99,7 +96,20 @@ void euc_init(const struct live_clock *clocks)
 
 int euc_get(int t, int param)
 {
-    return (unsigned)t < EUC_TRACKS && (unsigned)param < EP_COUNT ? euc_tracks[t].p[param] : 0;
+    const struct euc_track *tr;
+    if ((unsigned)t >= EUC_TRACKS)
+        return 0;
+    tr = &euc_tracks[t];
+    switch (param) {
+    case EP_ON:     return tr->on;
+    case EP_LEN:    return tr->loop;
+    case EP_MODE:   return tr->cfg.mode;
+    case EP_LISTEN: return tr->cfg.listen;
+    case EP_DENS:   return tr->cfg.density;
+    case EP_CLU:    return tr->cfg.clustering;
+    case EP_ROT:    return tr->cfg.rotation;
+    default:        return 0;
+    }
 }
 
 int euc_set(int t, int param, int v)
@@ -110,8 +120,8 @@ int euc_set(int t, int param, int v)
     tr = &euc_tracks[t];
     catch_up(t, tr);                    /* the steps played keep the old values */
     switch (param) {
-    case EP_ON:     v = clampi(v, 0, 1); break;
-    case EP_LEN:    v = clampi(v, 0, GEN_MAX_STEPS); break;
+    case EP_ON:     v = clampi(v, 0, 1); tr->on = v; break;
+    case EP_LEN:    v = clampi(v, 0, GEN_MAX_STEPS); tr->loop = v; break;
     case EP_MODE:   v = clampi(v, PARTS_LOCKED, PARTS_BOOLEAN); tr->cfg.mode = (signed char)v; break;
     case EP_LISTEN: v = clampi(v, 0, PARTS_N - 1); tr->cfg.listen = (signed char)v; break;
     case EP_DENS:   v = clampi(v, 0, GEN_ONE); tr->cfg.density = (short)v; break;
@@ -119,7 +129,6 @@ int euc_set(int t, int param, int v)
     case EP_ROT:    v = clampi(v, -127, 127); tr->cfg.rotation = (short)v; break;
     default:        return 0;
     }
-    tr->p[param] = v;
     euc_gen++;
     tr->dirty = 1;
     if (param == EP_ON && v && reg && reg->use)
@@ -188,7 +197,7 @@ void euc_force(int t, int part, int step, int state)
 
 static int loop_n(const struct euc_track *tr, int track_len)
 {
-    return tr->p[EP_LEN] && tr->p[EP_LEN] < track_len ? tr->p[EP_LEN] : track_len;
+    return tr->loop && tr->loop < track_len ? tr->loop : track_len;
 }
 
 /* ---- the rhythm --------------------------------------------------------- */
@@ -623,7 +632,7 @@ int euc_now(int t)
     if ((unsigned)t >= EUC_TRACKS)
         return -1;
     catch_up(t, &euc_tracks[t]);
-    return euc_tracks[t].p[EP_ON] ? euc_tracks[t].now : -1;
+    return euc_tracks[t].on ? euc_tracks[t].now : -1;
 }
 
 int euc_gate(int t, int step, unsigned par)
@@ -632,7 +641,7 @@ int euc_gate(int t, int step, unsigned par)
     if ((unsigned)t >= EUC_TRACKS || (unsigned)step >= GEN_MAX_STEPS)
         return -1;
     tr = &euc_tracks[t];
-    if (!tr->p[EP_ON])
+    if (!tr->on)
         return -1;
     if (tr->chain.n)                    /* live: the chain with the register's bit now */
         return chain_bit(t, tr, par, step, 0);

@@ -99,7 +99,7 @@ const signed char *tur_ev_note(int t, int step, unsigned word, int generated, co
     (void)word; (void)trk;
     if ((unsigned)t >= PV_SYNTH || !inited)
         return 0;
-    mode = tur_tracks[t].p[TP_PITCH];
+    mode = tur_tracks[t].reg.pitch;
     if (mode == TUR_PITCH_OFF || (mode == TUR_PITCH_TRIG && !generated))
         return 0;                       /* TRIG: a stored trig keeps its own notes */
     n = tur_note(t, pv_clocks[t].parity, step);

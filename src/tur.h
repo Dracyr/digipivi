@@ -52,8 +52,8 @@ enum tur_pitch {
 };
 
 struct tur_track {
-    int p[TP_COUNT];
-    struct sreg_track reg;      /* the register and its melody; its settings mirror p[] */
+    int seed;                   /* TP_SR_SEED, 0 none taken */
+    struct sreg_track reg;      /* the register and its melody: the other settings */
     unsigned char note;         /* the track's NOTE (tur_set_note) */
     signed char kscale;         /* its keyboard SCALE: -1 chromatic, 0..34 (tur_set_kbd) */
     unsigned char kroot;        /* its keyboard ROOT, a MIDI note */
