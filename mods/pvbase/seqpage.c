@@ -107,9 +107,11 @@ void seqpage_close(void)
     dirty = 1;
     for (i = 0; i < 8; i++)
         enc_held[i] = 0;
-    for (i = 0; i < PV_SECTIONS; i++)
-        if (sec_of(i) && sec_of(i)->close)
-            sec_of(i)->close();
+    for (i = 0; i < PV_SECTIONS; i++) {
+        const struct pv_section *sec = sec_of(i);
+        if (sec && sec->close)
+            sec->close();
+    }
 }
 
 int seqpage_is_open(void)
@@ -226,15 +228,19 @@ void seqp_tick(void *ctrl)
 {
     static int shown = -1;              /* the track the page last showed */
     static unsigned shown_step;         /* the step and loop drawn */
+    const struct pv_section *sec;
     int i;
     if (open_ && pv_track() != shown) {
         shown = pv_track();
         dirty = 1;
     }
-    for (i = 0; i < PV_SECTIONS; i++)
-        if (sec_of(i) && sec_of(i)->tick && sec_of(i)->tick(open_ && i == section))
+    for (i = 0; i < PV_SECTIONS; i++) {
+        const struct pv_section *sec = sec_of(i);
+        if (sec && sec->tick && sec->tick(open_ && i == section))
             dirty = 1;
-    if (open_ && sec_of(section) && sec_of(section)->per_step) {
+    }
+    sec = open_ ? sec_of(section) : 0;
+    if (sec && sec->per_step) {
         const struct live_clock *ck = &pv_clocks[pv_track()];
         unsigned at = pv_playing() ? ck->last ^ ck->parity << 8 : ~0u;
         if (at != shown_step) {         /* a step played: redraw (only while open) */
