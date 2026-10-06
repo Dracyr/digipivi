@@ -9,7 +9,8 @@ mk1), built as an elekloader format-2 mod on top of `core`.
    `.bin`, extracted sections, snapshots, `.elemod` builds. `firmware/` and
    `out/` are gitignored; check `git status` anyway. **Distribute only
    `.elemod` files** (they carry our bytes, hook fragments and hashes), and
-   only through the release workflow; never a `.syx` or `.bin`.
+   only through CI (`scripts/dist.sh`: releases, `main`'s artifacts); never a
+   `.syx` or `.bin`.
 2. **Never flash anything.** We produce `.elemod` files and build
    instructions. PV decides what goes on hardware.
 3. **Main OS only.** Never touch the bootloader, bootstrap or updater.
@@ -78,8 +79,9 @@ scripts/emu-suite.sh --update [names]              # a changed feature: record i
 
 CI (Forgejo, `.forgejo/workflows/`) runs the same targets in a Dagger module
 (`src/dagger/README.md`): `dagger call pr --src=.` locally, on every pull
-request and push to `main`. A tag `v<version>` runs the checks, then publishes
-a release with the mods' `.elemod` files (`scripts/dist.sh`).
+request and push to `main`; a push to `main` uploads the mods' `.elemod` files
+as an artifact (30 days). A tag `v<version>` runs the checks, then publishes a
+release with them (`scripts/dist.sh`).
 
 Tests run on the release build only (no test builds). A key script presets
 the engine with `set T NAME V` / `setpart T K NAME V` lines (the mod's own

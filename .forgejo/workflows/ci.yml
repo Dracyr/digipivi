@@ -20,6 +20,20 @@ jobs:
         with:
           fetch-depth: 1
 
-      # Host tests, the release image, the emulator suite. Nothing built leaves the engine.
+      # Host tests, the release image, the emulator suite.
       - name: Run Dagger PR pipeline
         run: dagger call --progress=plain pr --src=.
+
+      # main: the mods' .elemod files, SHA256SUMS and notes (scripts/dist.sh), to try before a
+      # release. Cached from the step above; never a .syx.
+      - name: Export mods
+        if: github.event_name == 'push'
+        run: dagger call --progress=plain mods --src=. export --path=dist
+
+      - name: Upload mods
+        if: github.event_name == 'push'
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: mods-${{ github.sha }}
+          path: dist/
+          retention-days: 30

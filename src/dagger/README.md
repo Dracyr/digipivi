@@ -14,7 +14,7 @@ dagger call mods --src=. export --path=out/dist  # the release's .elemod files, 
 ```
 
 `publish` (the release workflow) runs `pr`, then makes a Forgejo release of
-`mods`. The `.elemod` files are the only build that leaves the engine; never a
+`mods`; CI uploads `mods` as an artifact of each push to `main`. The `.elemod` files are the only build that leaves the engine; never a
 `.syx` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
 
 ## Layers

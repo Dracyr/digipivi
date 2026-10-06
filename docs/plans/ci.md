@@ -23,8 +23,8 @@ Every check runs by hand on PV's Mac today (`make test`, `make release`,
 
 ## Doctrine
 
-- **Only `.elemod` files leave the engine**, and only through `mods` and the
-  release. elekloader's format carries the author's bytes, hook fragments
+- **Only `.elemod` files leave the engine**, and only through `mods`: the
+  release, and `main`'s run artifact (30 days, to try a build before tagging). elekloader's format carries the author's bytes, hook fragments
   under 8 bytes and stock-byte hashes (its README), and its own releases ship
   `.elemod` files; the `.syx` is the stock OS patched and never leaves. No
   artifact upload: a failure reports text (the golden diff and log tails, as
