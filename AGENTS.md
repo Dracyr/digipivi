@@ -15,6 +15,9 @@ mk1), built as an elekloader format-2 mod on top of `core`.
    the feature exercised, and panel PNGs as evidence (`emu.fwcheck`).
 5. **Tag findings** in `docs/findings/`: **[V]** verified (two independent
    checks), **[D]** read once, **[O]** open.
+6. **Commit messages** follow `docs/commit-messages.md`: imperative
+   subject of 50 characters or fewer, no prefix, a body saying why; fold
+   fixes into the commit they fix.
 
 ## Targets
 
