@@ -82,7 +82,7 @@ if __name__ == '__main__':
     stored = sum(1 << i for i, w in enumerate(words) if w & 1)
     frozen = struct.unpack('>Q', rd(sym['le_frozen_mask'], 8))[0]
     nfrozen = struct.unpack('>I', rd(sym['le_frozen'], 4))[0]
-    on = struct.unpack('>i', rd(sym['live_tracks'] + LC.layout(rd, sym)[0] * track, 4))[0]
+    on = struct.unpack('>i', rd(sym['euc_tracks'] + LC.layout(rd, sym)[0] * track, 4))[0]   # EP_ON
     notes = {i + 1: rd(trk + 0x1c0 + 8 * i, 1)[0] for i in range(length) if words[i] & 1}
     if png:
         os.makedirs(png, exist_ok=True)

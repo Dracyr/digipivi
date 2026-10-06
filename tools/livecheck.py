@@ -6,7 +6,7 @@
 For settings with no shift-register part (0.9: the register is live, its
 state is not in the settings; tools/srcheck.py checks it): at each of the track's gate evaluations (1.44
 0x40094580) the tool reads the engine's settings for that track from RAM
-(live_tracks[t].p[] and .cfg's parts, symbol from the .syx.map.json) and the
+(euc_tracks[t] and tur_tracks[t], symbols from the .syx.map.json) and the
 stored step word, builds tools/live_ref.py's pattern for them and checks
 fired == the generated bit (fired: 0x40094594).
 Steps right after a settings change (the engine rebuilds at its next UI
@@ -30,17 +30,22 @@ from unicorn.m68k_const import (UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_A3)
 
 GATE, PASSED, EVENT = 0x40094580, 0x40094594, 0x4009480a   # OS 1.44
-# struct live_track / parts_part as the build lays them out: read from the mod's le_layout
-# (layout()); these are gcc 12's, for a build without it
-LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ = 0x27e, 96, 28, 0x272, 216
+# struct euc_track / parts_part / tur_track as the build lays them out: read from the engines'
+# euc_layout and tur_layout (layout()); these are gcc 16's
+EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ = 0x158, 28, 28, 0x150, 0x1c4, 64
 
 
 def layout(rd, sym):
-    """Set LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ from the mod's le_layout (u16[5])."""
-    global LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ
-    if 'le_layout' in sym:
-        LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ = struct.unpack('>5H', rd(sym['le_layout'], 10))
-    return LT_SIZE, LT_CFG, PART_SIZE, LT_STORED, LT_PQ
+    """Set the struct layout from the build's euc_layout (u16[4]) and tur_layout (u16[2])."""
+    global EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
+    EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED = struct.unpack('>4H', rd(sym['euc_layout'], 8))
+    TUR_SIZE, TUR_PQ = struct.unpack('>2H', rd(sym['tur_layout'], 4))
+    return EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
+
+
+def track_state(rd, sym, t):
+    """track t's settings in RAM -> state(): its euc_track and tur_track bytes"""
+    return state(rd(sym['euc_tracks'] + EUC_SIZE * t, EUC_SIZE), rd(sym['tur_tracks'] + TUR_SIZE * t, TUR_SIZE))
 
 
 def symbols(folder):
@@ -51,14 +56,17 @@ def symbols(folder):
     sys.exit('no map for ' + syx)
 
 
-def state(raw):
-    """live_track bytes -> (p list, parts as (enabled, logic, invert, sr, dens, len, clu, rot, fon, foff))"""
-    p = list(struct.unpack('>%di' % L.NP, raw[:4 * L.NP]))
+def state(euc, tur):
+    """euc_track and tur_track bytes -> (p list in live.h's LP_* order: the rhythm's EP_*
+    then the register's TP_*, parts as (enabled, logic, invert, sr, dens, len, clu, rot, fon,
+    foff), stored trigs)"""
+    ne = 7                              # EP_COUNT ints (src/euc.h), then the parts_cfg
+    p = list(struct.unpack('>%di' % ne, euc[:4 * ne])) + list(struct.unpack('>%di' % (L.NP - ne), tur[:4 * (L.NP - ne)]))
     parts = []
     for i in range(4):
-        o = LT_CFG + 8 + PART_SIZE * i
-        parts.append(struct.unpack('>4b4h2Q', raw[o:o + PART_SIZE]))
-    return tuple(p), tuple(parts), struct.unpack('>Q', raw[LT_STORED:LT_STORED + 8])[0]
+        o = EUC_CFG + 8 + PART_SIZE * i
+        parts.append(struct.unpack('>4b4h2Q', euc[o:o + PART_SIZE]))
+    return tuple(p), tuple(parts), struct.unpack('>Q', euc[EUC_STORED:EUC_STORED + 8])[0]
 
 
 def model(st, track_len):
@@ -95,7 +103,6 @@ if __name__ == '__main__':
     uc = s.m.uc
     rd = lambda a, n: bytes(uc.mem_read(a, n))
     layout(rd, sym)
-    base = sym['live_tracks'] + LT_SIZE * track
     evals = []          # [ms, step, word, state, fired]
 
     def gate(uc_, addr, size, ud):
@@ -103,7 +110,7 @@ if __name__ == '__main__':
             return
         a3, d0 = uc_.reg_read(UC_M68K_REG_A3), uc_.reg_read(UC_M68K_REG_D0)
         word = struct.unpack('>H', rd(a3 + 2 * d0, 2))[0]
-        evals.append([s.ms, uc_.reg_read(UC_M68K_REG_D3) & 0xff, word, state(rd(base, LT_SIZE)), 0])
+        evals.append([s.ms, uc_.reg_read(UC_M68K_REG_D3) & 0xff, word, track_state(rd, sym, track), 0])
 
     def passed(uc_, addr, size, ud):
         if uc_.reg_read(UC_M68K_REG_D4) & 0xff == track and uc_.reg_read(UC_M68K_REG_D1) & 1 and evals:

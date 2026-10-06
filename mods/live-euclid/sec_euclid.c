@@ -125,7 +125,7 @@ static int get(const struct pv_slot *b)
 {
     int t = pv_track();
     if (b->fmt == PV_F_FRAC && b->kind == K_MAIN)       /* the hits in a loop of the track */
-        return live_hits(t) << 8 | live_tracks[t].len;
+        return live_hits(t) << 8 | euc_tracks[t].len;
     if (b->fmt == PV_F_FRAC) {                          /* the part's pulses over its length */
         int lens[PARTS_N], pulses[PARTS_N];
         live_part_counts(t, lens, pulses);
@@ -290,7 +290,7 @@ static void draw_pattern(void *bmp, int sel)
     gen_mask rows[PARTS_N];
     const gen_mask *r;
     struct gen_sr sr;
-    int t = pv_track(), len = live_tracks[t].len, step = live_view(t, pv_playing(), &sr), w = 1, x0 = 0, n;
+    int t = pv_track(), len = euc_tracks[t].len, step = live_view(t, pv_playing(), &sr), w = 1, x0 = 0, n;
     len = len < 1 ? 1 : len > 64 ? 64 : len;
     n = live_part_rows(t, rows);
     if (n) {

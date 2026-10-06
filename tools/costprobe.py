@@ -8,7 +8,7 @@ A call runs from its entry to the first block of the mod's code seen with
 the stack above the entry's (its return). Bytes of the blocks between,
 callees in the mod included (firmware callees, e.g. a draw's text, are not).
 Prints per snap segment and FN: calls, mean and max bytes, and the rhythm
-rebuilds (writes to live_rhythm_builds, if the build has it). --png DIR:
+rebuilds (writes to euc_builds, if the build has it). --png DIR:
 every snap as a panel PNG.
 """
 import os, sys
@@ -55,8 +55,8 @@ if __name__ == '__main__':
     for n in names:
         uc.hook_add(UC_HOOK_CODE, entry(n), begin=sym[n], end=sym[n])
     uc.hook_add(UC_HOOK_BLOCK, block, begin=lo, end=hi)
-    if 'live_rhythm_builds' in sym:
-        a = sym['live_rhythm_builds']
+    if 'euc_builds' in sym:
+        a = sym['euc_builds']
         uc.hook_add(UC_HOOK_MEM_WRITE, lambda *x: builds.append(s.ms), begin=a, end=a + 3)
     marks = keyscript.run(s, sym, open(script).read())
     if png:
@@ -76,4 +76,4 @@ if __name__ == '__main__':
             if b:
                 row.append('%s %d calls, mean %d, max %d' % (n, len(b), sum(b) // len(b), max(b)))
         nb = sum(1 for b in builds if prev_ms <= b < ms)
-        print('%-14s %s; rhythm builds %s' % (label, '; '.join(row) or '-', nb if 'live_rhythm_builds' in sym else '?'))
+        print('%-14s %s; rhythm builds %s' % (label, '; '.join(row) or '-', nb if 'euc_builds' in sym else '?'))

@@ -26,7 +26,6 @@
  * globals and the step-fire code differ per OS and come from mod.json. */
 #include "dn1_144.h"
 #include "live.h"
-#include <stddef.h>
 
 typedef unsigned (*proj_fn)(void *);    /* pointer results come back in d0 */
 typedef void (*rearm_fn)(int);
@@ -126,12 +125,6 @@ void le_tick(void *ctrl)
                 ((rearm_fn)REARM_AT)(t);
 }
 
-/* For the emulator tools (livecheck, freezecheck): struct live_track as this
- * compiler lays it out (gcc versions differ: 16 pads it to 0x280). */
-const unsigned short le_layout[5] = {
-    sizeof(struct live_track), offsetof(struct live_track, cfg), sizeof(struct parts_part),
-    offsetof(struct live_track, stored), offsetof(struct live_track, reg.pq)
-};
 
 /* UI task (the page's FUNC + EUCL off, then YES): freeze track t's loop as
  * the page and LEDs show it (live_snapshot) into its trigs, as the DN2's
@@ -194,9 +187,9 @@ int le_freeze(int t)
 void *le_notes_for(int t, int step, unsigned word, const unsigned char *trk)
 {
     int i;
-    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !(word & 1) || !live_tracks[t].p[LP_ON])
+    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !(word & 1) || !live_get(t, LP_ON))
         return 0;
-    if ((((const unsigned short *)trk)[step] & 1) && live_tracks[t].p[LP_PITCH] != LIVE_PITCH_REPL)
+    if ((((const unsigned short *)trk)[step] & 1) && live_get(t, LP_PITCH) != LIVE_PITCH_REPL)
         return 0;
     i = live_note(t, step);
     le_buf[t][0] = (signed char)(i >= 0 ? i : trk[0x3c0]);
@@ -226,7 +219,7 @@ int le_led_trig(void *trk, int step)
     if (!le_seen_pattern || !IN_DDR(trk))
         return stored;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
-    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !live_tracks[t].p[LP_ON])
+    if ((unsigned)t >= 4 || (unsigned)step >= 64 || !live_get(t, LP_ON))
         return stored;
     on = (int)((live_display_mask(t) >> step) & 1);     /* a change: every step at once */
     colour = on && !stored ? DN_LED_BLUE : !on && stored ? DN_LED_RED_HALF : 0;

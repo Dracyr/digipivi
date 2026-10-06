@@ -64,7 +64,7 @@ static int get(const struct pv_slot *b)
 {
     int t = pv_track(), v;
     if (b->kind == K_INFO && b->param) {    /* KBD */
-        v = live_tracks[t].kscale + 1;
+        v = tur_tracks[t].kscale + 1;
         return v < 0 || v > LIVE_KBD_SCALES ? 0 : v;
     }
     if (b->kind == K_INFO) {            /* KEY: base + root + FIFT's shift, as pitch.c's to_note */
@@ -160,7 +160,7 @@ const struct pv_section sec_quant = {
  * bits, the loop's generated trigs and the playhead under them */
 static void view_draw(void *bmp)
 {
-    int t = pv_track(), len = live_tracks[t].len, step, w, i;
+    int t = pv_track(), len = euc_tracks[t].len, step, w, i;
     gen_mask m = live_display_mask(t);
     step = draw_sr(bmp, t, 24);
     len = len < 1 ? 1 : len > 64 ? 64 : len;

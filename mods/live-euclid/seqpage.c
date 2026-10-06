@@ -237,8 +237,8 @@ void seqp_tick(void *ctrl)
         if (pv_sections[i]->tick && pv_sections[i]->tick(open_ && i == section))
             dirty = 1;
     if (open_ && pv_sections[section]->per_step) {
-        const struct live_track *tr = &live_tracks[pv_track()];
-        unsigned at = pv_playing() ? tr->ck.last ^ tr->ck.parity << 8 : ~0u;
+        const struct live_clock *ck = &live_clocks[pv_track()];
+        unsigned at = pv_playing() ? ck->last ^ ck->parity << 8 : ~0u;
         if (at != shown_step) {         /* a step played: redraw (only while open) */
             shown_step = at;
             dirty = 1;

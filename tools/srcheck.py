@@ -12,7 +12,7 @@ model. Step 0 of the first loop is prepared before the mod's masks exist and
 is left out.
 
 --pitch also captures the note each event plays (0x4009480a: notes at
-a2+0x18) and, at that moment, the engine's quantizer (live_tracks[0].pq,
+a2+0x18) and, at that moment, the engine's quantizer (tur_tracks[0].reg.pq,
 symbol from the .syx.map.json: scale, root, base, modal, fifths, range, ...,
 kmask) and the track's NOTE and keyboard bytes (track_t + 0x3c0, 0x3cb,
 0x3ce), and at every step the gate reads (0x40094580) the quantizer then.
@@ -49,7 +49,7 @@ PASSED_143 = 0x40094574 + (0x20 if _D144 else 0)
 GATE_143 = 0x40094560 + (0x20 if _D144 else 0)             # every step's first read (le_gate)
 EVENT_143 = 0x400947ea + (0x20 if _D144 else 0)          # the event is built: notes at a2 + 0x18
 PATDATA_PP_143 = 0x4138e214 + (0x1000 if _D144 else 0)
-LT_PQ = 216                                               # struct live_track: pq; read from le_layout
+TUR_PQ = 64                                               # struct tur_track: reg.pq; read from tur_layout
 
 
 def symbols(folder):
@@ -108,7 +108,7 @@ if __name__ == '__main__':
     s = sc.session(folder)
     uc = s.m.uc
     rd = lambda a, n: bytes(uc.mem_read(a, n))
-    LT_PQ = LC.layout(rd, sym)[4]   # the build's own layout (livecheck.layout)
+    TUR_PQ = LC.layout(rd, sym)[5]   # the build's own layout (livecheck.layout)
     pat = struct.unpack('>I', rd(PATDATA_PP_143, 4))[0]
     fires = []
 
@@ -120,7 +120,7 @@ if __name__ == '__main__':
 
     def gate_hook(uc_, addr, size, ud):
         if uc_.reg_read(UC_M68K_REG_D4) & 0xff == 0:
-            pq = rd(sym['live_tracks'] + LT_PQ, 16) if 'live_tracks' in sym else None
+            pq = rd(sym['tur_tracks'] + TUR_PQ, 16) if 'tur_tracks' in sym else None
             evals.append((uc_.reg_read(UC_M68K_REG_D3) & 0xff, pq))
     uc.hook_add(UC_HOOK_CODE, gate_hook, begin=GATE_143, end=GATE_143)
     played = []                 # (fire index, first note, pq bytes, NOTE, kb root, kb scale, eval index)
@@ -128,7 +128,7 @@ if __name__ == '__main__':
     def ev_hook(uc_, addr, size, ud):
         if uc_.reg_read(UC_M68K_REG_D4) & 0xff == 0:
             a2 = uc_.reg_read(UC_M68K_REG_A2)
-            pq = rd(sym['live_tracks'] + LT_PQ, 16) if 'live_tracks' in sym else None
+            pq = rd(sym['tur_tracks'] + TUR_PQ, 16) if 'tur_tracks' in sym else None
             kb = rd(pat + 0x3c0, 16)
             played.append((len(fires) - 1, rd(a2 + 0x18, 1)[0], pq, kb[0], kb[0xb], struct.unpack('b', kb[0xe:0xf])[0],
                            len(evals) - 1))

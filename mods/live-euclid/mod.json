@@ -12,6 +12,8 @@
   "le.c",
   "le.s",
   "live.c",
+  "euc.c",
+  "tur.c",
   "clock.c",
   "sreg.c",
   "parts.c",

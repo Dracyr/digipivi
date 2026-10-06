@@ -24,7 +24,7 @@ sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
-FILES = ('live.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c')
+FILES = ('live.c', 'euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c')
 
 
 def load():
@@ -311,7 +311,7 @@ def check_no_rhythm_rebuild(g, fails):
     """The register's settings (PROB, SEED, LEN, KILL, pitch) rebuild the register only, never
     the rhythm; a rhythm setting does."""
     lens = (ctypes.c_int * 8)(*([16] * 8))
-    builds = ctypes.c_uint.in_dll(g, 'live_rhythm_builds')
+    builds = ctypes.c_uint.in_dll(g, 'euc_builds')
     g.live_init()
     g.live_set(0, L.ON, 1)
     g.live_set(0, L.MODE, 1)
