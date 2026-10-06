@@ -28,13 +28,15 @@ for a in "$@"; do
 done
 
 mset=${EMU_SET:-pv} ok=1
+# VERBOSE (the Dagger module sets it): the build and boot logs as they run, each check as it ends
+logto() { if [[ -n ${VERBOSE:-} ]]; then tee "$1"; else cat > "$1"; fi; }
 b() { TARGET=dn1 scripts/build-mod.sh "$@"; }
 ver=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["version"])')
 case $mset in                           # pv: the release image (scripts/build-release.sh)
-  pv)      scripts/build-release.sh > out/emu-build.log 2>&1 || ok=; built=pv-$ver ;;
-  base)    built=pvbase; b pvbase > out/emu-build.log 2>&1 || ok= ;;
-  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-$ver.elemod; } > out/emu-build.log 2>&1 || ok= ;;
-  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-$ver.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  pv)      scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok=; built=pv-$ver ;;
+  base)    built=pvbase; b pvbase 2>&1 | logto out/emu-build.log || ok= ;;
+  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
   *)       echo "EMU_SET: pv, base, rhythm or pitch" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
@@ -55,7 +57,7 @@ if [[ ! -d $folder/snapshots || ( -n $full && ! -f out/check-emu-$mset/full ) ]]
   bootopt="--no-timing --no-boot-strict"; [[ -z $full ]] || bootopt=
   rm -rf out/check-emu-$mset
   (cd ref/digiemumac && "$py" -m emu.fwcheck "$OLDPWD/$syx" --out "$OLDPWD/out/check-emu-$mset" \
-     --script "$OLDPWD/tests/smoke-dn1.keys" $bootopt) > out/check-emu-$mset.log 2>&1
+     --script "$OLDPWD/tests/smoke-dn1.keys" $bootopt) 2>&1 | logto out/check-emu-$mset.log
   grep -q '^  boot       pass' out/check-emu-$mset.log || { grep -A8 '^build:' out/check-emu-$mset.log; exit 1; }
   # run: only stock's own 0x12a read is expected (docs/findings/seqpage09.md)
   if grep '^      - ' out/check-emu-$mset.log | grep -vq '0x0000012a'; then grep -A8 '^build:' out/check-emu-$mset.log; exit 1; fi
@@ -67,7 +69,8 @@ njobs=${EMU_JOBS:-8} fail=0
 run() {
   local n=$1; shift
   while (( $(jobs -rp | wc -l) >= njobs )); do wait -n; done
-  ( "$@" > out/emu-$n.log 2>&1; echo $? > out/emu-$n.status ) &
+  ( t=$SECONDS; "$@" > out/emu-$n.log 2>&1; echo $? > out/emu-$n.status
+    [[ -z ${VERBOSE:-} ]] || echo "   $n done in $((SECONDS - t)) s" ) &
 }
 # report(names...): after the jobs: each one's result line, its log's tail if it failed
 report() {

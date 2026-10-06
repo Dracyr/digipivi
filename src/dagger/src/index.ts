@@ -149,6 +149,7 @@ export class Digipivi {
       .withExec(["uv", "sync", "--frozen"])
       .withExec(["bash", "tools/install-patched-unicorn.sh"])
       .withWorkdir("/src")
+      .withEnvVariable("VERBOSE", "1")  // logs as they run (build, boot, each check)
       .withDirectory("/src", src)
   }
 
