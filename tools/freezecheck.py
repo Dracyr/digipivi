@@ -16,6 +16,7 @@ and that EUCL is off.
 import glob, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import keyscript
 import livecheck as LC
 from emu import fwcompare as fc, panel
 from emu.session import run_script
@@ -73,7 +74,7 @@ if __name__ == '__main__':
     uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
     uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
     uc.hook_add(UC_HOOK_CODE, event, begin=EVENT, end=EVENT)
-    marks = dict(run_script(s, fc.parse_script(open(script).read())))
+    marks = dict(keyscript.run(s, sym, open(script).read()))
     pat = struct.unpack('>I', rd(PATDATA, 4))[0]
     trk = pat + 976 * track
     length = struct.unpack('>H', rd(trk + 0x3c5, 2))[0]

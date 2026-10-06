@@ -14,6 +14,8 @@ and the arp's notes (a<note>), with their times.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import keyscript
+from livecheck import symbols
 from emu import fwcompare as fc, panel
 from emu.session import run_script
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
@@ -54,7 +56,8 @@ if __name__ == '__main__':
     uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
     uc.hook_add(UC_HOOK_CODE, event, begin=EVENT, end=EVENT)
     uc.hook_add(UC_HOOK_MEM_WRITE, write, begin=0x40000000, end=0x48000000)
-    marks = run_script(s, fc.parse_script(open(script).read()))
+    sym = symbols(folder)
+    marks = keyscript.run(s, sym, open(script).read())
     if PNG:
         os.makedirs(PNG, exist_ok=True)
         for label, ms in marks:

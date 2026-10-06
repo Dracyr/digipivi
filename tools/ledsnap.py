@@ -16,6 +16,8 @@ import json, os, struct, sys, zlib
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import snapcompare as sc
+import keyscript
+from livecheck import symbols
 from emu import fwcompare as fc, panel, panelleds
 
 SYM = {3: '#', 4: '+', 20: 'W', 23: 'Y', 9: 'G', 2: '.', 21: 'w', 14: 'B'}
@@ -100,7 +102,11 @@ def main():
             if not seen or seen[-1][1] != ix[:16]:
                 seen.append((round(s.ms), ix[:16]))
                 print('   %7.0f ms  %s' % (s.ms, keys_text(ix).split(' |')[0]))
-    for step in fc.parse_script(open(script).read()):
+    def steps(s_, steps_):
+        for step in steps_:
+            if one(step):
+                break
+    def one(step):
         kind = step[0]
         if kind == 'wait':
             wait(step[1])
@@ -120,7 +126,8 @@ def main():
             render(fb, ix, L.st.palette, os.path.join(out, step[1] + '.png'))
         if s.halted:
             print('halted:', s.halted)
-            break
+            return True
+    keyscript.run(s, symbols(folder), open(script).read(), steps_fn=steps)
     json.dump({'palette': L.st.palette, 'snaps': snaps}, open(os.path.join(out, 'leds.json'), 'w'))
     if watch:
         json.dump(seen, open(os.path.join(out, 'watch.json'), 'w'))

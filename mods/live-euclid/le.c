@@ -70,40 +70,6 @@ void le_init(void)
 #endif
     for (t = 0; t < LIVE_TRACKS; t++)
         le_lens[t] = 16;
-#if LE_TEST == 1
-    /* the emulator test: track 1 plays E(5,16), as the prototype did:
-     * boolean mode (0.8's default is locked), part 1 heard, density 80/256 =
-     * 5 of 16, clustering Euclid; a fixed seed (none is used) */
-    live_set(0, LP_MODE, PARTS_BOOLEAN);
-    live_set(0, LP_SR_SEED, 1);
-    live_set(0, LP_LEN, 16);
-    live_set(0, LP_DENS, 80);
-    live_set(0, LP_ON, 1);
-#elif LE_TEST == 2
-    /* the shift-register test: track 1 hears part 2, whose source is a 16-bit
-     * register at random probability, over the whole track; the pattern
-     * changes every loop (tools/live_ref.py predicts each loop from the seed) */
-    live_set(0, LP_MODE, PARTS_BOOLEAN);
-    live_set(0, LP_LISTEN, 1);
-    live_set_part(0, 1, LPP_SRC, 1);
-    live_set(0, LP_SR_LEN, 16);
-    live_set(0, LP_SR_SEED, 12345);
-    live_set(0, LP_SR_PROB, 128);
-    live_set(0, LP_ON, 1);
-#elif LE_TEST == 3
-    /* the pitch test: as 2, and generated trigs play the register's contour
-     * melody (pv.wtf defaults: pentatonic, range 24, intervals, 6 bits; 0.8:
-     * root and base from the track's NOTE, so tools/srcheck.py reads it) */
-    live_set(0, LP_MODE, PARTS_BOOLEAN);
-    live_set(0, LP_LISTEN, 1);
-    live_set_part(0, 1, LPP_SRC, 1);
-    live_set(0, LP_SR_LEN, 16);
-    live_set(0, LP_SR_SEED, 12345);
-    live_set(0, LP_SR_PROB, 128);
-    live_set(0, LP_PITCH, 1);
-    live_set(0, LP_P_SCALE, PITCH_PENTATONIC);  /* 0.7's default (0.8: KBD) */
-    live_set(0, LP_ON, 1);
-#endif
     le_ready = 1;
 }
 

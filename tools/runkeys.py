@@ -3,12 +3,15 @@
 
     ref/digiemumac/.venv/bin/python tools/runkeys.py FOLDER OUT SCRIPT [SCRIPT2 ...]
 
-Several SCRIPTs are concatenated (e.g. tests/sounding-setup.keys tests/x.keys).
+Several SCRIPTs are concatenated (e.g. tests/sounding-setup.keys tests/x.keys);
+set/setpart/poke lines as tools/keyscript.py.
 Prints the RMS per 0.25 s and, per snap, the emulated time it was taken at.
 """
 import json, math, os, sys, wave
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import keyscript
+from livecheck import symbols
 from emu import fwcompare as fc, panel
 
 
@@ -22,7 +25,9 @@ def levels(pcm, rate, win_s=0.25):
 if __name__ == '__main__':
     folder, out, scripts = sys.argv[1], sys.argv[2], sys.argv[3:]
     text = '\n'.join(open(s).read() for s in scripts)
-    r = sc.one(folder, text)
+    ses = sc.session(folder)
+    r = fc.Run(ses, keyscript.run(ses, symbols(folder), text))
+    ses.close()
     os.makedirs(out, exist_ok=True)
     for label, ms in r.marks:
         if r.screens.get(label):

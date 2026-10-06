@@ -7,15 +7,12 @@ mods/live-euclid is leuclid for core-dn1 2.2 (the main build): settings saved
 with the project (lepd.c), a Mod Menu entry, ev_hold, and the p-lockable
 DENS/CLU/ROT offsets on a mod page until 0.8 (plock.c, gone in 0.9).
 
-Each variant is mods/live-euclid-<name>/: symlinks to every source of the main
-mod, and its mod.json with another id and -DLE_TEST=N (le.c's boot presets):
-  test      (1) track 1 = E(5,16)
-  srtest    (2) track 1 = an evolving shift-register rhythm
-  pitchtest (3) as 2, plus the register's melody
-Test builds also draw the page's debug counters. Not for release. They
-build on core 2.2, like the main mod.
+The variant is mods/live-euclid-<name>/: symlinks to every source of the main
+mod, and its own mod.json. (The emulator test builds, test/srtest/pitchtest,
+are gone: the checks run on the release build and preset the engine from the
+key script, tools/keyscript.py.)
 
-And the core-dn1 2.0a fallback (the core elekloader v0.4.0 bundles):
+The core-dn1 2.0a fallback (the core elekloader v0.4.0 bundles):
   c20       leuclid 0.9-c20 (0.9's engine and page, unsaved): no project data, Mod Menu,
             parameter slots or mod page; the SOUND menu's SEQUENCER row (sound.s, item.s and their
             site) opens the page. CORE=2.0a scripts/build-mod.sh live-euclid-c20
@@ -26,10 +23,6 @@ import os
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mods')
 main = json.load(open(os.path.join(root, 'live-euclid', 'mod.json')))
-VARIANTS = [('test', 'leuclidt', 1, 'track 1 preset to E(5,16)'),
-            ('srtest', 'leuclids', 2, 'track 1 preset to an evolving shift-register pattern'),
-            ('pitchtest', 'leuclidp', 3, 'track 1 preset to an evolving shift-register pattern and its melody')]
-ids = [v[1] for v in VARIANTS]
 
 # core 2.2 only: sources, the hold handler, the tables core 2.0a does not have, their claims
 C22_SOURCES = ('lepd.c',)
@@ -83,16 +76,5 @@ def write(name, m):
         fh.write('\n')
     print('wrote', d)
 
-
-for name, mid, n, what in VARIANTS:
-    m = json.loads(json.dumps(main))
-    m['id'] = mid
-    m['title'] = 'Live Euclid (emulator test %d)' % n
-    m['category'] = 'Tests'
-    m['description'] = 'Live Euclid with %s at boot, for the emulator tests. Not for release.' % what
-    m['cflags'] = m['cflags'] + ['-DLE_TEST=%d' % n]
-    m['ports']['1.44']['cflags'] = m['ports']['1.44']['cflags'] + ['-DLE_TEST=%d' % n]
-    m['conflicts'] = ['leuclid'] + [i for i in ids if i != mid]
-    write(name, m)
 
 write('c20', core20(main))

@@ -20,6 +20,7 @@ With --png DIR every snap is written as a panel PNG.
 import glob, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import keyscript
 import live_ref as L
 import parts_ref as P
 from emu import fwcompare as fc, panel
@@ -114,7 +115,7 @@ if __name__ == '__main__':
     uc.hook_add(UC_HOOK_CODE, event, begin=EVENT, end=EVENT)
     uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
     uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
-    marks = run_script(s, fc.parse_script(open(script).read()))
+    marks = keyscript.run(s, sym, open(script).read())
     pat = struct.unpack('>I', rd(0x4138f214, 4))[0]
     track_len = struct.unpack('>H', rd(pat + 976 * track + 0x3c5, 2))[0]
     if not 1 <= track_len <= 64:

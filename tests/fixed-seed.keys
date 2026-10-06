@@ -1,0 +1,8 @@
+# A fixed register seed on tracks 1-4 (tools/keyscript.py), so the first ON
+# takes no seed from the hardware counter and screens compare across builds
+# (the counter's value at ON moves with the code's timing). Prefix a script:
+# runkeys.py FOLDER OUT tests/fixed-seed.keys tests/x.keys
+set 0 SR_SEED 1
+set 1 SR_SEED 1
+set 2 SR_SEED 1
+set 3 SR_SEED 1

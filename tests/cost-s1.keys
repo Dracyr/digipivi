@@ -1,0 +1,49 @@
+# split step 1 profile (tools/costprobe.py): BOOL with part 1 on SRC SR (a
+# live chain, evaluated at the gate), PTCH TRIG, playing; then PROB (SHIFT
+# REG C) and DENS (EUCLID B) turned. Segments: setup, playing idle, PROB
+# turns, DENS turns.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 300
+turn D +4
+wait 300
+tap FLTR
+wait 300
+turn G +1
+wait 300
+snap part1-sr
+tap SYN2
+wait 300
+turn A +1
+wait 300
+tap PLAY
+wait 1000
+snap setup
+wait 3000
+snap playing
+tap SYN1
+wait 300
+turn C -8 20
+wait 300
+turn C -8 20
+wait 300
+turn C +8 20
+wait 300
+snap prob
+tap TRIG
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+turn B -1
+wait 300
+snap dens
+tap STOP
+wait 300

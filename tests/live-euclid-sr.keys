@@ -1,4 +1,13 @@
-# Shift-register test (live-euclid-srtest): play ~3.5 loops of the 64-step track.
+# Shift-register test (release, preset below): play ~3.5 loops of the 64-step track.
+# the preset (tools/keyscript.py; was the live-euclid-srtest build): track 1
+# hears part 2 from a 16-bit register, seed 12345, PROB 128
+set 0 MODE 1
+set 0 LISTEN 1
+setpart 0 1 SRC 1
+set 0 SR_LEN 16
+set 0 SR_SEED 12345
+set 0 SR_PROB 128
+set 0 ON 1
 wait 1000
 tap PLAY
 wait 36000

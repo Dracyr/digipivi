@@ -3,8 +3,8 @@
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/srcheck.py FOLDER SCRIPT [TRACK_LEN] [--pitch]
 
-FOLDER is a settled live-euclid-srtest (or, with --pitch, live-euclid-pitchtest)
-build: track 1 preset to boolean mode, part 2 heard, source = a 16-bit register
+FOLDER is a settled release build; the script presets track 1
+(tests/live-euclid-sr.keys, pitch08.keys: set lines, tools/keyscript.py) to boolean mode, part 2 heard, source = a 16-bit register
 at seed 12345, probability 128, over the whole track (pitch: PTCH on,
 pentatonic). Hooks the step-fire gate (1.44 0x40094594), splits track 1's
 fires into loops (a wrap = a smaller step) and compares each loop with the
@@ -26,20 +26,20 @@ Steps with a stored note trig keep their own notes and are left out, unless
 --repl (the script sets PTCH REPL before PLAY): then they must play the
 register's note too.
 
-The script may hold `poke T OFF VAL` lines (hex): write byte VAL at track
-T's track_t + OFF (e.g. `poke 0 3ce 02`: keyboard SCALE PHRY), since the
-emulator's KEYBOARD page does not take encoder turns.
+The script may hold set/setpart/poke lines (tools/keyscript.py), e.g.
+`poke 0 3ce 02`: keyboard SCALE PHRY, since the emulator's KEYBOARD page
+does not take encoder turns.
 
 With --png DIR every snap is written as a panel PNG.
 """
 import glob, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare as sc
+import keyscript
 import livecheck as LC  # noqa: E402
 import live_ref as L
 import pitch_ref as Q
 from emu import fwcompare as fc, panel
-from emu.session import run_script
 from unicorn import UC_HOOK_CODE
 from unicorn.m68k_const import UC_M68K_REG_D3, UC_M68K_REG_D4, UC_M68K_REG_A2
 
@@ -92,21 +92,6 @@ def qcfg_of(pq):
                  delta=v[8], rho=v[9], window=v[10], anchor=v[11], invert=v[12], stretch=v[13], kmask=v[14])
 
 
-def parse(text):
-    """-> [('keys', steps) | ('poke', t, off, val)]"""
-    out, cur = [], []
-    for line in text.splitlines():
-        tok = line.split()
-        if tok and tok[0] == 'poke':
-            out.append(('keys', fc.parse_script('\n'.join(cur))))
-            cur = []
-            out.append(('poke', int(tok[1]), int(tok[2], 16), int(tok[3], 16)))
-        else:
-            cur.append(line)
-    out.append(('keys', fc.parse_script('\n'.join(cur))))
-    return out
-
-
 PNG = None
 if '--png' in sys.argv:                 # --png DIR: every snap as a panel PNG
     i = sys.argv.index('--png')
@@ -148,14 +133,7 @@ if __name__ == '__main__':
             played.append((len(fires) - 1, rd(a2 + 0x18, 1)[0], pq, kb[0], kb[0xb], struct.unpack('b', kb[0xe:0xf])[0],
                            len(evals) - 1))
     uc.hook_add(UC_HOOK_CODE, ev_hook, begin=EVENT_143, end=EVENT_143)
-    marks = []
-    for part in parse(open(script).read()):
-        if part[0] == 'keys':
-            marks += run_script(s, part[1])
-        else:
-            _, t, off, val = part
-            uc.mem_write(pat + 976 * t + off, bytes([val]))
-            print('poke track %d +0x%x = 0x%02x at %.0f ms' % (t + 1, off, val, s.ms))
+    marks = keyscript.run(s, sym, open(script).read(), pat=pat)
     stored = {i for i in range(64) if struct.unpack('>H', rd(pat + 2 * i, 2))[0] & 1}
     if PNG:
         os.makedirs(PNG, exist_ok=True)
