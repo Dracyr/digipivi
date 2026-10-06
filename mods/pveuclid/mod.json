@@ -1,0 +1,118 @@
+{
+ "id": "pveuclid",
+ "version": "0.1",
+ "title": "PV Euclid",
+ "category": "Sequencer",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "A live Euclidean rhythm generator per synth track, in the style of pv.wtf's (needs pvbase). Main density and clustering (start cluster, Euclid, end cluster), a rotation per part; MODE splits the track into 1-4 parts one after another (SPLT1-4) or chains 1-4 parts by their logic and plays the last (BOOL1-4), where a part's source can be Euclid, the track's own trigs (TRK) or, with pvturing, its shift register (SR). DENS shows the hits per loop and moves a pulse per detent. On the SEQUENCER page: TRIG = EUCLID (EUCL on/off; E-H part 1-4 density, FUNC: clustering; the pattern below), FLTR = PART (FLTR again steps the parts); FUNC while turning EUCL off freezes the loop into the track's trigs (YES). Generated trigs show blue on the trig keys and play the track's NOTE, or pvturing's melody. Saved with the project. Needs core-dn1 2.2.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "glue.c",
+  "sec_euclid.c",
+  "euc.c",
+  "parts.c",
+  "gen.c"
+ ],
+ "cflags": [
+  "-DPROJECT_PP_AT=0x419f0de0",
+  "-DPATDATA_PP_AT=0x4138f214",
+  "-DLEDMGR_AT=0x4014a540",
+  "-DFILLRECT_AT=0x400dd506",
+  "-DTEXTF_AT=0x400de0dc",
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DFONT5_AT=0x402319c8"
+ ],
+ "sites": [
+  {
+   "addr": "0x40048954",
+   "stock": "4eb940034ace",
+   "op": "jsr",
+   "target": "euc_led_trig"
+  }
+ ],
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "euc_ev_tick",
+   "order": 40
+  }
+ ],
+ "contribute": [
+  {
+   "to": "ev_step_gate",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_ev_gate",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 10,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:sec_euclid",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 10,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:sec_part",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_rhythm",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_rhythm",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_pd",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core",
+  "pvbase"
+ ],
+ "resources": {
+  "names": [
+   "projdata:PVEU"
+  ]
+ }
+}

@@ -9,6 +9,7 @@
 # scripts/emu-suite.sh [--full] [--update] [--golden-only] [names...] (names: features).
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
 # strict mode in the boot and the timed run (the render margin), and the cost probe.
+# The split mods (pvbase + pvturing + pveuclid) by default; EMU_SET=leuclid: leuclid 0.9.
 # Exit 1 if anything differs or fails.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -21,10 +22,17 @@ for a in "$@"; do
 done
 [[ ${#names[@]} -gt 0 ]] || names=($(ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_'))
 
-TARGET=dn1 scripts/build-mod.sh live-euclid > out/emu-build.log 2>&1 || { tail out/emu-build.log; exit 1; }
-syx=out/dn144-live-euclid.syx
+if [[ ${EMU_SET:-pv} == pv ]]; then          # the split mods: pvbase, pvturing, pveuclid in one image
+  { TARGET=dn1 scripts/build-mod.sh pvbase && TARGET=dn1 scripts/build-mod.sh pvturing out/pvbase-0.1.elemod &&
+    TARGET=dn1 scripts/build-mod.sh pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod; } > out/emu-build.log 2>&1 ||
+    { tail out/emu-build.log; exit 1; }
+  syx=out/dn144-pveuclid.syx
+else
+  TARGET=dn1 scripts/build-mod.sh live-euclid > out/emu-build.log 2>&1 || { tail out/emu-build.log; exit 1; }
+  syx=out/dn144-live-euclid.syx
+fi
 id=dn1-$(sha256sum $syx | cut -c1-10)
-folder=out/check-emu/work/build/$id
+folder=out/check-emu/work/build/$id     # (one work folder: a new build replaces the last)
 if [[ ! -d $folder/snapshots || ( -n $full && ! -f out/check-emu/full ) ]]; then
   echo "booting $id (fwcheck${full:+: strict boot, timed run, several minutes})"
   bootopt="--no-timing --no-boot-strict"; [[ -z $full ]] || bootopt=

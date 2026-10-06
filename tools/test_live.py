@@ -24,7 +24,7 @@ sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
-FILES = ('live.c', 'euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c')
+FILES = ('live.c', 'euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c')
 
 
 def load():
@@ -523,6 +523,108 @@ def check_lepd(fails):
     h.live_set_entropy(ENTROPY(0))
 
 
+PD_STUB = r"""
+#include "pv.h"
+extern const struct pv_register tur_register;
+extern const struct pv_rhythm euc_rhythm;
+struct live_clock pv_clocks[PV_TRACKS];
+int pv_lens[PV_TRACKS] = {16, 16, 16, 16, 16, 16, 16, 16};
+unsigned char pv_note[PV_SYNTH] = {60, 60, 60, 60};
+signed char pv_kscale[PV_SYNTH] = {-1, -1, -1, -1};
+unsigned char pv_kroot[PV_SYNTH] = {60, 60, 60, 60};
+gen_mask pv_stored[PV_SYNTH];
+int pv_ready;
+void pv_rearm(unsigned tracks) { (void)tracks; }
+const struct pv_register *const pv_register[2] = { &tur_register, 0 };
+const struct pv_rhythm *const pv_rhythm[2] = { &euc_rhythm, 0 };
+"""
+
+
+def check_pd_split(fails):
+    """The split mods' project blocks (pveuclid 'PVEU', pvturing 'PVTU'; src/pdblock.h) on the
+    host: version 1, sparse, never EP_LEN, TP_P_ROOT or TP_P_BASE; a seed rolled at ON is in
+    pvturing's block; a round trip restores both; another version is not read."""
+    import re
+    P = {}
+    for hdr, enum, pre in (('euc.h', 'euc_param', 'EP'), ('euc.h', 'euc_part_param', 'EPP'), ('tur.h', 'tur_param', 'TP')):
+        body = re.search(r'enum %s \{(.*?)\};' % enum, open(os.path.join(SRC, hdr)).read(), re.S).group(1)
+        names = [n.strip() for n in re.sub(r'/\*.*?\*/', '', body, flags=re.S).split(',') if n.strip()]
+        P[pre] = {n[len(pre) + 1:]: i for i, n in enumerate(names) if not n.endswith('_COUNT')}
+    d = tempfile.mkdtemp()
+    stub = os.path.join(d, 'stub.c')
+    open(stub, 'w').write(PD_STUB)
+    out = os.path.join(d, 'pd.so')
+    mods = os.path.join(here, '..', 'mods')
+    defs = ['-D%s=0x40000000' % n for n in ('LEDMGR_AT', 'PATDATA_PP_AT', 'PROJECT_PP_AT', 'TRANSPORT_AT')]
+    # the glue's firmware pointers are 32-bit casts: fine on the ColdFire, not compiled for a 64-bit host
+    defs += ['-Wno-unknown-warning-option', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast',
+             '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']
+    srcs = ['euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c']
+    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-o', out] + defs +
+                          [stub, os.path.join(mods, 'pveuclid', 'glue.c'), os.path.join(mods, 'pvturing', 'glue.c')] +
+                          [os.path.join(SRC, f) for f in srcs])
+    h = ctypes.CDLL(out)
+    for f in ('euc_get', 'euc_get_part', 'tur_get'):
+        getattr(h, f).restype = ctypes.c_int
+    eu = (ctypes.c_ubyte * 96).in_dll(h, 'euc_pd_data')
+    tu = (ctypes.c_ubyte * 48).in_dll(h, 'tur_pd_data')
+    val = [777777]
+    cb = ENTROPY(lambda: val[0])
+    EP, EPP, TP = P['EP'], P['EPP'], P['TP']
+
+    def loaded(found):
+        h.tur_pd_loaded(found)          # core's order: the register's block first
+        h.tur_set_entropy(cb)
+        h.euc_pd_loaded(found)
+
+    def ticks():
+        h.tur_ev_tick(None)
+        h.euc_ev_tick(None)
+
+    def entries(b):
+        b = bytes(b)
+        return b[0], set((b[2 + 3 * i], (b[3 + 3 * i] << 8 | b[4 + 3 * i])) for i in range(b[1]))
+
+    loaded(0)
+    ticks()
+    if entries(eu) != (1, set()) or entries(tu) != (1, set()):
+        fails.append('pd split: fresh engines pack %r %r' % (entries(eu), entries(tu)))
+    h.euc_set(0, EP['DENS'], 96)
+    h.euc_set(1, EP['ON'], 1)                   # takes a seed (through pv_register's use)
+    h.euc_set(3, EP['MODE'], 1)
+    h.euc_set_part(2, 1, EPP['DENS'], -40)
+    h.euc_set(0, EP['LEN'], 16)                 # never saved
+    h.tur_set(0, TP['P_FIFTHS'], 2)
+    h.tur_set(2, TP['PITCH'], 2)
+    h.tur_set_note(0, 63)                       # root/base: never saved
+    seed = L.entropy_seed(val[0])
+    ticks()
+    pf = EP['ROT'] + 1 + 1 * len(EPP) + EPP['DENS']
+    want_e = {(0 << 6 | EP['DENS'], 96), (1 << 6 | EP['ON'], 1), (3 << 6 | EP['MODE'], 1), (2 << 6 | pf, 0xffd8)}
+    want_t = {(1 << 6 | TP['SR_SEED'], seed), (0 << 6 | TP['P_FIFTHS'], 2), (2 << 6 | TP['PITCH'], 2)}
+    if entries(eu) != (1, want_e) or entries(tu) != (1, want_t):
+        fails.append('pd split: blocks %r %r, want %r %r' % (entries(eu), entries(tu), want_e, want_t))
+    saved_e, saved_t = bytes(eu), bytes(tu)
+    val[0] = 5                                  # a load must not keep a new roll
+    loaded(0)
+    for i, b in enumerate(saved_e):
+        eu[i] = b
+    for i, b in enumerate(saved_t):
+        tu[i] = b
+    loaded(1)
+    if (h.euc_get(0, EP['DENS']) != 96 or h.euc_get(1, EP['ON']) != 1 or h.euc_get(3, EP['MODE']) != 1
+            or h.euc_get_part(2, 1, EPP['DENS']) != -40 or h.euc_get(0, EP['LEN']) != 0
+            or h.tur_get(1, TP['SR_SEED']) != seed or h.tur_get(0, TP['P_FIFTHS']) != 2
+            or h.tur_get(2, TP['PITCH']) != 2 or h.tur_get(2, TP['SR_SEED']) != 0):
+        fails.append('pd split: a round trip did not restore (seed %d)' % h.tur_get(1, TP['SR_SEED']))
+    for v in (0, 2, 3):                         # not ours: the defaults
+        eu[0], eu[1], eu[2], eu[3], eu[4] = v, 1, EP['DENS'], 0, 99
+        loaded(1)
+        if h.euc_get(0, EP['DENS']) != 64:
+            fails.append('pd split: a v%d block was applied' % v)
+    h.tur_set_entropy(ENTROPY(0))
+
+
 def main():
     g = load()
     rnd = random.Random(int(os.environ.get('TEST_LIVE_SEED', '2')))
@@ -532,6 +634,7 @@ def main():
     check_dens_step(g, fails)
     check_seed_note(g, fails)
     check_lepd(fails)
+    check_pd_split(fails)
     for _ in range(1500):
         scenario(g, rnd, fails)
         if len(fails) > 5:

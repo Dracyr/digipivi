@@ -1,7 +1,6 @@
-# Split steps 1-3: engine modules, page frame and section descriptors, a cross-mod table (DN OS 1.44)
+# Split steps 1-4: leuclid as pvbase, pveuclid and pvturing (DN OS 1.44)
 
-Status: steps 1-3 of [docs/plans/split.md](../plans/split.md) done, still
-one mod (leuclid 0.9, core-dn1 2.2). Tags as in
+Status: steps 1-4 of [docs/plans/split.md](../plans/split.md) done: three mods (leuclid 0.9, core-dn1 2.2). Tags as in
 [seqpage08.md](seqpage08.md).
 
 ## Step 1: clock, register and rhythm modules (586bb0c)
@@ -172,3 +171,54 @@ A round went from ~30 min (three builds booted, one emulator at a time) to
 `make emu-full` keeps what the fast round drops: strict mode in the boot and
 the timed run (the render margin: 40.9% at 250 MHz for this build), plus the
 cost probe; ~8 min.
+
+## Step 4: three mods
+
+**4a, the engine in two** (still one mod): `src/euc.c` (the rhythm: its
+parameters EP_*, parts, masks, the live chain, the gate's decision) and
+`src/tur.c` (the register, melody, key and seed: TP_*), each reading the
+caller's step clocks; an SR part reads the register through `struct
+euc_reg` (none: silent). `src/live.c` became a facade with 0.9's API (LP_*
+= EP_* then TP_*) over both, keeping 0.9's behaviour exactly: test_live's
+1500 scenarios, every step and note, unchanged; the goldens and model
+checks on the leuclid build too. `gen.c` lost its register half to
+`gensr.c` (each engine its own symbols: a mod exports every global).
+
+**4b, the mods** (on core 2.2; interface `src/pv.h`, tables pvbase declares):
+
+| mod | owns | contributes |
+|---|---|---|
+| pvbase 0.1 | the step sites (gate, second read, notes, key-LED frame; pvbase.s), the step clocks (every synth track, every step), the pattern's per-track data (length, NOTE, keyboard, stored trigs) each tick, re-arm (once per tick, after the engines), the page frame (sections by page key from `pv_sections`; a key nobody fills: NOT INSTALLED; MUTATE its placeholder), the Mod Menu, ev_hold, TRIG twice | declares `ev_step_gate`, `ev_step_note`, `pv_sections`, `pv_register`, `pv_rhythm` |
+| pvturing 0.1 | tur.c, sreg.c, pitch.c; SHIFT REG (KILL), QUANTIZER, VIEW; the seed source; block 'PVTU' | a note handler, three sections, the register |
+| pveuclid 0.1 | euc.c, parts.c; EUCLID, PART, freeze; the trig-key LEDs (its site); block 'PVEU' | a gate handler, two sections, the rhythm |
+
+Together: RAM 62284 of 131072 bytes (leuclid 0.9: 58128). Project blocks
+are new (version 1, sparse, `src/pdblock.h`; no old block is read, as
+agreed); the register's loads first.
+
+Behaviour, all three installed, against leuclid 0.9 **[V]**:
+
+| check | result |
+|---|---|
+| model checks (livecheck x5, freezecheck, srcheck sr/pitch/repl) | all pass |
+| goldens | 8 of 9 the same: screens, LEDs, every fired step and note |
+| page | SHIFT REG and VIEW with EUCL off show the register one tick on: by design (below); re-recorded |
+| project blocks (host, test_live check_pd_split) | sparse, never EP_LEN/TP_P_ROOT/TP_P_BASE, the seed rolled at ON in 'PVTU', a round trip restores both, another version is not read |
+
+Changes by design:
+
+- **The clock runs for every step of every synth track** (0.9: only with
+  EUCL on), so the register ticks whatever the rhythm does, including the
+  step the stopped sequencer prepares. The melody works without a rhythm.
+- **PTCH REPL plays the register's note on every trig that fires, with or
+  without a rhythm** (0.9: only with EUCL on); TRIG still means the
+  generated trigs (a rhythm's).
+- A generated trig with no note handler plays the track's NOTE (pvbase).
+
+Found on the way: both engines asked for a re-arm in the same tick, and two
+re-arms made the stopped sequencer prepare step 0 twice (an extra fire in
+the goldens); pvbase now re-arms once per tick, after the engines.
+
+Not done yet (step 5): pvbase alone and the pairs (base + rhythm: SRC SR
+should show "-"; base + pitch) built and checked; the Mod Menu still says
+EUCLID SEQUENCER. leuclid 0.9 and its c20 fallback stay on the facade.

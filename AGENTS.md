@@ -40,7 +40,16 @@ in 0.9; the engine's offsets and locks stay, unused). `python3 scripts/mk-test-m
 `mods/live-euclid-c20` (leuclid 0.9-c20 = 0.9's engine and page, unsaved;
 core 2.0a, the SOUND-menu opener). The page is a frame (`seqpage.c`) and
 section descriptors (`sec_euclid.c`, `sec_turing.c`): split steps 1-2,
-docs/findings/split.md. `scripts/build-mod.sh` builds Digitone mods on core
+docs/findings/split.md.
+
+**The split** (docs/plans/split.md, docs/findings/split.md; steps 1-4):
+`mods/pvbase` (the step sites as events, the step clocks, the pattern's
+per-track data, the SEQUENCER page frame, the Mod Menu), `mods/pveuclid`
+(the rhythm: `src/euc.c`), `mods/pvturing` (the register and melody:
+`src/tur.c`), each 0.1; their interface is `src/pv.h` (tables pvbase
+declares). `make emu` tests the three together. leuclid 0.9 stays as it is
+(and live-euclid-c20 with it) on `src/live.c`, a facade with 0.9's API over
+the two engines, which the host tests use too. `scripts/build-mod.sh` builds Digitone mods on core
 2.2 by default; `CORE=2.0a` (automatic for `*-c20`) for the fallback.
 
 ## Setup
@@ -63,6 +72,11 @@ make smoke                    # Phase 0: core + hello-marker, booted in digiemu 
 make test                     # every host test (generators, parts, live engine, pitch)
 # with the ColdFire size checks, outside `devenv shell` (it has no host gcc):
 PATH="$PATH:$PWD/.devenv/profile/bin" ELEKLOADER_CROSS=m68k-unknown-linux-gnu- make test
+# the split mods (pvbase + pvturing + pveuclid, 0.1): each built against the ones it needs;
+# the last one's .syx holds all three -> out/dn144-pveuclid.syx
+TARGET=dn1 scripts/build-mod.sh pvbase
+TARGET=dn1 scripts/build-mod.sh pvturing out/pvbase-0.1.elemod
+TARGET=dn1 scripts/build-mod.sh pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod
 TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
 TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
 make emu      # the emulator suite on the release build: goldens + model checks, ~4 min (~2.5 booted)

@@ -1,0 +1,122 @@
+{
+ "id": "pvturing",
+ "version": "0.1",
+ "title": "PV Turing",
+ "category": "Sequencer",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "A live, Turing-style shift register per synth track and a melody from it in the track's key (needs pvbase). The register ticks once per step as the step plays (LEN, PROB: 256 locked .. 128 random .. 0 inverting, SEED); the quantizer turns it into notes (SCAL: 8 scales or the keyboard's, KEY from the track's NOTE or the keyboard's ROOT, FIFT a circle-of-fifths transpose, RNGE in octaves, absolute or interval contour). PTCH picks the trigs that play it: TRIG the generated ones (with pveuclid), REPL every trig that fires, stored ones too (their locks kept). On the SEQUENCER page: SYN1 = SHIFT REG (PROB's push held writes 0s: KILL), SYN2 = QUANTIZER, LFO = VIEW. With pveuclid a part's source can be the register. Saved with the project. Needs core-dn1 2.2.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "glue.c",
+  "sec_turing.c",
+  "tur.c",
+  "sreg.c",
+  "pitch.c",
+  "gensr.c"
+ ],
+ "cflags": [
+  "-DTRANSPORT_AT=0x4138f208",
+  "-DFILLRECT_AT=0x400dd506",
+  "-DTEXTF_AT=0x400de0dc",
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DFONT5_AT=0x402319c8"
+ ],
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "tur_ev_tick",
+   "order": 30
+  }
+ ],
+ "contribute": [
+  {
+   "to": "ev_step_note",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:tur_ev_note",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 10,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:sec_shift",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 10,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:sec_quant",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 10,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:sec_view",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_register",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:tur_register",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 39,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:tur_pd",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core",
+  "pvbase"
+ ],
+ "resources": {
+  "names": [
+   "projdata:PVTU"
+  ]
+ }
+}

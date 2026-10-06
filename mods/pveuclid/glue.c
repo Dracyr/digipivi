@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* pveuclid: the Euclidean rhythm (src/euc.c) on pvbase (src/pv.h).
+ *   ev_tick (order 40, after the register's): the stored note trigs from
+ *     pvbase -> euc_tick; re-arm while stopped. A part with source SR reads
+ *     pvturing's register (pv_register), or is silent without one.
+ *   ev_step_gate: a track whose EUCL is on fires where its pattern has a hit.
+ *   pv_rhythm: the loop as shown, for VIEW (pvturing).
+ *   The trig-key LEDs of a gated track (grid view): what fires in the loop
+ *     playing, generated trigs blue, stored ones that stay silent half red
+ *     (docs/findings/live-leds.md).
+ *   Freeze: FUNC + EUCL off, then YES (sec_euclid.c) writes the loop into
+ *     the track's trigs.
+ *   Project data: block 'PVEU' (src/pdblock.h; euc.h's EP_* then the parts'
+ *     EPP_*, never EP_LEN: the track's length is used). */
+#include "dn1_144.h"
+#include "pv.h"
+#include "euc.h"
+#include "tur.h"
+#include "pdblock.h"
+
+typedef int (*stepflag_fn)(void *, int);
+typedef unsigned (*getter_fn)(void);   /* the firmware returns pointers in d0 */
+typedef int (*ledid_fn)(int);
+typedef void (*ledset_fn)(void *, int, int, int);
+typedef void (*trig_fn)(void *track, int step, int on);
+
+#define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
+#define EUC_PD_SIZE 96
+#define PD_FIELDS (EP_COUNT + PARTS_N * EPP_COUNT)
+
+static int inited;
+
+static const struct euc_reg *reg_now(void)
+{
+    return pv_register[0] ? &pv_register[0]->reg : 0;
+}
+
+/* ---- project data ------------------------------------------------------- */
+unsigned euc_pd_data[EUC_PD_SIZE / 4];  /* core copies this to/from the project */
+static unsigned char pd_tmp[EUC_PD_SIZE];
+static short pd_def[PDB_TRACKS * PD_FIELDS];
+static unsigned pd_gen = ~0u;           /* euc_gen when the block was packed */
+unsigned euc_pd_loads, euc_pd_found;    /* evidence */
+
+static int pd_skip(int f)
+{
+    return f == EP_LEN;
+}
+
+static int pd_get(int t, int f)
+{
+    if (f < EP_COUNT)
+        return euc_get(t, f);
+    f -= EP_COUNT;
+    return euc_get_part(t, f / EPP_COUNT, f % EPP_COUNT);
+}
+
+static void pd_set(int t, int f, int v)
+{
+    if (f < EP_COUNT)
+        euc_set(t, f, v);
+    else {
+        f -= EP_COUNT;
+        euc_set_part(t, f / EPP_COUNT, f % EPP_COUNT, v);
+    }
+}
+
+static struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 1,
+                         pd_get, pd_set, pd_skip, 0 };
+
+static void init(void)
+{
+    euc_init(pv_clocks);
+    euc_set_reg(reg_now());
+    pdb_defaults(&pd);
+    inited = 1;
+}
+
+/* core: after a project's data is in RAM or a new project (found 0): the
+ * defaults, then a block of ours on top. */
+void euc_pd_loaded(int found)
+{
+    euc_pd_loads++;
+    init();
+    if (found && pdb_apply(&pd))
+        euc_pd_found++;
+    pd_gen = ~0u;
+}
+
+struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
+const struct pv_pd_desc euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE, euc_pd_data, euc_pd_loaded };
+
+/* ---- the tick ----------------------------------------------------------- */
+void euc_ev_tick(void *ctrl)
+{
+    int t;
+    (void)ctrl;
+    if (!inited)
+        init();
+    euc_set_reg(reg_now());
+    if (euc_gen != pd_gen) {            /* a save holds the settings as they are */
+        pd_gen = euc_gen;
+        pdb_store(&pd);
+    }
+    if (!pv_ready)
+        return;
+    for (t = 0; t < PV_SYNTH; t++)      /* a TRK source: only a change rebuilds */
+        euc_set_stored(t, pv_stored[t]);
+    pv_rearm(euc_tick(pv_lens));
+}
+
+/* ---- the step fire (interrupt level) ------------------------------------ */
+int euc_ev_gate(int t, int step, int first, unsigned word)
+{
+    (void)first; (void)word;
+    if (!inited)
+        return -1;
+    return euc_gate(t, step, pv_clocks[t].parity);
+}
+
+/* ---- the rhythm, for VIEW ----------------------------------------------- */
+static int on_of(int t)
+{
+    return euc_get(t, EP_ON);
+}
+
+const struct pv_rhythm euc_rhythm = { euc_display_mask, euc_now, on_of };
+
+/* ---- the trig-key LEDs -------------------------------------------------- */
+/* UI task: the grid view's LED update (1.44 0x4004842c) calls this in place
+ * of its note-trig test, stepFlag(trk, step, 1), for each visible trig key
+ * (step = page * 16 + key) and draws a key red when it returns 1. The update
+ * runs every UI frame and the first LED set in a frame wins (the playhead is
+ * set before the keys), so a mask change shows on the next frame.
+ * Gated synth track: 1 where the step fires in the current loop; a step that
+ * fires with no stored note trig is set blue here, a stored note trig that
+ * fires stays stock red, one that does not fire is set half red. Other
+ * tracks: the stock answer. */
+int euc_led_trig(void *trk, int step)
+{
+    int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on, colour;
+    void *mgr;
+    if (!inited || !pv_ready || !IN_DDR(trk))
+        return stored;
+    t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
+    if ((unsigned)t >= PV_SYNTH || (unsigned)step >= 64 || !euc_get(t, EP_ON))
+        return stored;
+    on = (int)((euc_display_mask(t) >> step) & 1);     /* a change: every step at once */
+    colour = on && !stored ? DN_LED_BLUE : !on && stored ? DN_LED_RED_HALF : 0;
+    if (colour) {
+        mgr = (void *)((getter_fn)LEDMGR_AT)();
+        if (IN_DDR(mgr))                /* first setter wins: stock's red comes after */
+            ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(step & 15), DN_LED_MODE_ON, colour);
+    }
+    return on;
+}
+
+/* ---- freeze ------------------------------------------------------------- */
+/* UI task (the page's FUNC + EUCL off, then YES): freeze track t's loop as
+ * the page and LEDs show it into its trigs, as the DN2's FUNC + Euclidean
+ * off: a note trig on every step that fires, none on the others (clearTrig,
+ * its locks too; lock trigs stay), through the firmware's setTrig/clearTrig
+ * (they notify the grid and LEDs). With a register and PTCH TRIG a new trig
+ * gets the note it played, with REPL every trig does (no chord, as it
+ * played); a stored trig kept with TRIG keeps its own. Then EUCL off. The
+ * Track object comes from [V] fields only (Project + 0x1184 + 0x38c * the
+ * current pattern, + 0x70 + 0x58 * t) and must own track t's data in the
+ * working pattern. -> 0, or -1 (nothing written). */
+unsigned euc_frozen;                    /* evidence: freezes done */
+gen_mask euc_frozen_mask;               /* evidence: the last freeze's loop */
+
+static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
+{
+    return (p[0] << 8) | p[1];
+}
+
+int euc_freeze(int t)
+{
+    unsigned char *pat = *(unsigned char **)PATDATA_PP_AT, *proj = *(unsigned char **)PROJECT_PP_AT, *trk, *tobj;
+    const struct pv_register *r = pv_register[0];
+    gen_mask m, next;
+    unsigned par;
+    int cur, len, s, repl;
+    if ((unsigned)t >= PV_SYNTH || !IN_DDR(pat) || !IN_DDR(proj))
+        return -1;
+    cur = (int)((unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF) << 16 | (unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF + 2));
+    if ((unsigned)cur >= 128)
+        return -1;
+    tobj = proj + DN_PROJ_PATTERN0_OFF + DN_PATTERN_OBJ_SIZE * cur + DN_PAT_TRACK0_OFF + DN_TRACK_OBJ_SIZE * t;
+    trk = pat + DN_TRACK_STRIDE * t;
+    if (*(unsigned char **)(tobj + DN_OBJ_DATA_OFF) != trk || *(int *)(tobj + DN_TRACK_OBJ_INDEX_OFF) != t)
+        return -1;
+    len = euc_snapshot(t, &m, &next);
+    if (len != pv_lens[t])
+        return -1;                      /* built for another length: the next tick fixes it */
+    par = pv_clocks[t].parity & 1;
+    repl = r && r->pitch(t) == TUR_PITCH_REPL;
+    for (s = 0; s < len; s++) {
+        int has = trk[DN_TR_STEPS + 2 * s + 1] & DN_STEP_TRIG, want = (int)(m >> s & 1), i;
+        int note = r ? r->note(t, (next >> s & 1) ? par ^ 1 : par, s) : -1;
+        unsigned char *nb = trk + DN_TR_NOTE_LOCK + 8 * s;
+        if (want && !has)
+            ((trig_fn)DN_SET_TRIG)(tobj, s, 1);     /* a new trig: the step's defaults */
+        else if (!want && has)
+            ((trig_fn)DN_CLEAR_TRIG)(tobj, s, 0);
+        if (want && note >= 0 && (!has || repl)) {
+            nb[0] = (unsigned char)note;
+            for (i = 1; i < 8; i++)
+                nb[i] = 0;
+        }
+    }
+    euc_frozen_mask = m;
+    euc_frozen++;
+    euc_set(t, EP_ON, 0);
+    return 0;
+}

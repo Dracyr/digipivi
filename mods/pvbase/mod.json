@@ -1,0 +1,142 @@
+{
+ "id": "pvbase",
+ "version": "0.1",
+ "title": "PV base",
+ "category": "Sequencer",
+ "author": "digi-euclid",
+ "license": "GPL-2.0-or-later",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: hold a track key (Mod Menu) > EUCLID SEQUENCER, or TRIG pressed twice; TRIG..LFO pick a section, NO closes. On its own it changes nothing. Needs core-dn1 2.2.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "pvbase.s",
+  "pvbase.c",
+  "seqpage.c",
+  "trigkey.c",
+  "clock.c"
+ ],
+ "cflags": [
+  "-DPATDATA_PP_AT=0x4138f214",
+  "-DTRANSPORT_AT=0x4138f208",
+  "-DREARM_AT=0x40094be2",
+  "-DFILLRECT_AT=0x400dd506",
+  "-DTEXTF_AT=0x400de0dc",
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DFONT5_AT=0x402319c8",
+  "-DACTIVE_TRACK_AT=0x41368ce0"
+ ],
+ "defsym": {
+  "VIEWLEDS": "0x400e5f96"
+ },
+ "sites": [
+  {
+   "addr": "0x40094580",
+   "stock": "30330a00c280",
+   "op": "jsr",
+   "target": "pv_site_gate"
+  },
+  {
+   "addr": "0x400945f2",
+   "stock": "d48334332a00",
+   "op": "jsr",
+   "target": "pv_site_word"
+  },
+  {
+   "addr": "0x4009461e",
+   "stock": "43f308004280",
+   "op": "jsr",
+   "target": "pv_site_notes"
+  },
+  {
+   "addr": "0x40018332",
+   "stock": "4eb9400e5f96",
+   "op": "jsr",
+   "target": "pv_site_leds"
+  }
+ ],
+ "collections": {
+  "ev_step_gate": 4,
+  "ev_step_note": 4,
+  "pv_sections": 4,
+  "pv_register": 4,
+  "pv_rhythm": 4
+ },
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "pv_tick",
+   "order": 10
+  },
+  {
+   "event": "ev_tick",
+   "fn": "pv_tick_end",
+   "order": 50
+  },
+  {
+   "event": "ev_key",
+   "fn": "seqp_key",
+   "order": 40
+  },
+  {
+   "event": "ev_key",
+   "fn": "seqp_trig_key",
+   "order": 45
+  },
+  {
+   "event": "ev_enc",
+   "fn": "seqp_enc",
+   "order": 40
+  },
+  {
+   "event": "ev_tick",
+   "fn": "seqp_tick",
+   "order": 60
+  },
+  {
+   "event": "ev_draw",
+   "fn": "seqp_draw",
+   "order": 90
+  },
+  {
+   "event": "ev_hold",
+   "fn": "pv_hold",
+   "order": 40
+  }
+ ],
+ "contribute": [
+  {
+   "to": "core_menu",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:pv_menu",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "pv_sections",
+   "order": 99,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:pv_sec_mutate",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "names": [
+   "ui:TRIG page:TRIG"
+  ]
+ }
+}
