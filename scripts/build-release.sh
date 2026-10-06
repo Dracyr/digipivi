@@ -22,5 +22,8 @@ logto() { if [[ -n ${VERBOSE:-} ]]; then tee "$1"; else cat > "$1"; fi; }
 cp out/dn144-pveuclid.syx out/dn144-pv-$ver.syx
 cp out/dn144-pveuclid.syx.map.json out/dn144-pv-$ver.syx.map.json
 grep -E '^OK: links' $log | tail -1
+# each entry point's worst-case stack (tools/stackcheck.py; budgets: tests/stack.budget)
+python3 tools/stackcheck.py --json out/stack.json > out/stack.txt || { cat out/stack.txt; exit 1; }
+tail -1 out/stack.txt
 sha256sum out/core-2.2-os1.44.elemod out/pvbase-$ver.elemod out/pvturing-$ver.elemod out/pveuclid-$ver.elemod \
   out/dn144-pv-$ver.syx

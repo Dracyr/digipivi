@@ -27,9 +27,9 @@ if [[ ! -f $core ]]; then
 fi
 work=out/build/$name
 rm -rf "$work" && mkdir -p "$work" && cp -rL "mods/$name/." "$work/" && cp src/*.h src/*.c "$work/"  # shared sources: list e.g. "gen.c" in mod.json
-# every mod: no warnings (the code is unchanged by these flags)
+# every mod: no warnings; frames and calls for tools/stackcheck.py (the code is unchanged by these)
 python3 -c 'import json, sys; p = sys.argv[1]; m = json.load(open(p))
-m["cflags"] = m.get("cflags", []) + ["-Wextra", "-Werror"]; json.dump(m, open(p, "w"), indent=1)' "$work/mod.json"
+m["cflags"] = m.get("cflags", []) + ["-Wextra", "-Werror", "-fcallgraph-info=su"]; json.dump(m, open(p, "w"), indent=1)' "$work/mod.json"
 (cd "$el" && python3 -m elekloader.sdk.build "$root/$work" --stock "$stock")
 # code that Unicorn's ARM64 JIT (digiemu on a Mac) dies on with SIGILL: a subx whose borrow
 # comes from a constant (gcc: ((u64)1 << n) - 1; use gen_low). tools/ucbug.py runs each

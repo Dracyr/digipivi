@@ -1,0 +1,34 @@
+# Indirect calls, for tools/stackcheck.py: MOD:CALLER TARGET... Targets: table:T, the functions
+# the mods contribute to table T (through their data), T@i only word i of each entry's struct;
+# data:MOD:SYM, the functions SYM's data points to; fn:MOD:NAME, one function; fw, a firmware
+# call (outside the bound). A new indirect call fails the check until it is listed here.
+# pv_register's words (src/pv.h struct pv_register): 0 bits, 1 len, 2 builds, 3 use, 4 pending,
+# 5 note, 6 pitch.
+pvbase:pv_gate          table:ev_step_gate
+pvbase:pv_notes         table:ev_step_note
+pvbase:pv_tick_end      fw                      # REARM
+pvbase:seqp_draw        fw table:pv_sections    # FILLRECT, TEXTF, TEXTBOX; a section's draw, title, slots
+pvbase:seqp_enc         table:pv_sections
+pvbase:seqp_key         table:pv_sections
+pvbase:seqp_tick        table:pv_sections
+pvbase:seqpage_close    table:pv_sections
+pvbase:seqp_leds        fw                      # the LED manager
+pveuclid:chain_bit      table:pv_register@0 table:pv_register@1
+pveuclid:init           data:pveuclid:pd
+pveuclid:cells          fw
+pveuclid:draw_pattern   fw
+pveuclid:euclid_draw    fw
+pveuclid:part_title     fw
+pveuclid:euc_ev_tick    data:pveuclid:pd
+pveuclid:euc_freeze     table:pv_register@5 table:pv_register@6 fw    # trig set/clear
+pveuclid:euc_led_trig   fw
+pveuclid:euc_part_rows  table:pv_register@4
+pveuclid:euc_pd_loaded  data:pveuclid:pd
+pveuclid:euc_set        table:pv_register@3
+pveuclid:euc_snapshot   table:pv_register@4
+pveuclid:euc_tick       table:pv_register@1 table:pv_register@2
+pvturing:init           data:pvturing:pd
+pvturing:shift_draw     fw
+pvturing:tur_ev_tick    data:pvturing:pd
+pvturing:tur_pd_loaded  data:pvturing:pd
+pvturing:tur_use        fn:pvturing:entropy

@@ -1,0 +1,7 @@
+# Stack budgets for tools/stackcheck.py: MOD:ENTRY BYTES  # where it runs. default: every other
+# entry (core's events, menu and project data; the UI task, whose smallest stack is 0x800).
+default                 1024
+pvbase:pv_gate           256    # the sequencer interrupt: pv_site_gate, pv_site_word (+ the stub's 40)
+pvbase:pv_notes          256    # the sequencer interrupt: pv_site_notes
+pvbase:seqp_leds        1024    # the key-LED frame site (pv_site_leds)
+pveuclid:euc_led_trig   1024    # the trig-LED site
