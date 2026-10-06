@@ -1,0 +1,39 @@
+# The trig keys in grid recording (RECORD): a generated trig is blue, a
+# stored one red; DENS turned on the page shows at once; PAGE (with the
+# page open) moves the trig page, the page LEDs follow; playing, the
+# playhead is white.
+include tests/golden/_open.keys
+turn A +1
+wait 300
+tap NO
+wait 300
+tap RECORD
+wait 300
+snap rec
+tap TRIG
+wait 300
+tap TRIG
+wait 400
+turn B +2
+wait 300
+snap rec-dens
+tap PAGE
+wait 400
+snap rec-page2
+tap PAGE
+wait 400
+tap PAGE
+wait 400
+tap PAGE
+wait 400
+snap rec-page1
+tap NO
+wait 300
+tap PLAY
+wait 1000
+snap playing
+tap STOP
+wait 500
+tap RECORD
+wait 300
+snap norec

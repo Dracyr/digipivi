@@ -1,0 +1,41 @@
+# Freeze: FUNC held while turning EUCL off asks FREEZE TO TRIGS?; NO keeps
+# it on; asked again, YES writes the loop (and its melody) into the track's
+# trigs and turns EUCL off, so the track plays them as a plain sequence.
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn B +3
+wait 300
+tap SYN2
+wait 300
+turn A +1
+wait 300
+tap TRIG
+wait 300
+tap PLAY
+wait 3000
+snap playing
+press FUNC
+wait 100
+turn A -1
+wait 300
+release FUNC
+wait 300
+snap ask
+tap NO
+wait 300
+snap kept
+press FUNC
+wait 100
+turn A -1
+wait 300
+release FUNC
+wait 300
+tap YES
+wait 400
+snap frozen
+wait 4000
+snap playing-frozen
+tap STOP
+wait 500
+snap stopped

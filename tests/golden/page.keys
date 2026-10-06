@@ -1,0 +1,59 @@
+# Opening and moving around the page. Hold T1: the Mod Menu; YES: EUCLID.
+# TRIG..LFO pick a section, its key lit red, the others dark; NO closes;
+# TRIG pressed twice on the TRIG page opens it again; T2 changes the track
+# and the page follows; KEYBOARD and GLOBAL close it at the first press and
+# open their own pages.
+include tests/fixed-seed.keys
+wait 1000
+press T1
+wait 900
+snap mod-menu
+release T1
+wait 300
+tap YES
+wait 400
+snap euclid
+tap SYN1
+wait 300
+snap shift-reg
+tap SYN2
+wait 300
+snap quantizer
+tap FLTR
+wait 300
+snap part
+tap AMP
+wait 300
+snap mutate
+tap LFO
+wait 300
+snap view
+tap NO
+wait 400
+snap closed
+tap TRIG
+wait 300
+tap TRIG
+wait 400
+snap trig-twice
+tap T2
+wait 400
+snap track2
+tap T1
+wait 400
+snap track1
+tap KEYBOARD
+wait 600
+snap keyboard
+tap NO
+wait 300
+tap TRIG
+wait 300
+tap TRIG
+wait 400
+tap GLOBAL
+wait 600
+snap global
+tap NO
+wait 400
+snap end

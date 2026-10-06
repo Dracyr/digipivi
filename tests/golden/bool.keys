@@ -1,0 +1,50 @@
+# MODE BOOL1-4: parts 1..n chained by their LOGIC, the last heard; a row per
+# part in the pattern. A part's SRC: EUC (Euclid), SR (the shift register at
+# a tap) or TRK (the track's own trigs); DENS and CLUS show "-" when the
+# source is not Euclid. BOOL2: part 2 ORs the register into part 1, then
+# part 1 is the track's trigs; then BOOL3 (part 3 Euclid, logic NONE: heard
+# alone). Each played.
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn D +2
+wait 300
+snap bool2
+tap FLTR
+wait 300
+tap FLTR
+wait 300
+snap part2
+turn F +1
+wait 300
+turn F +1
+wait 300
+snap part2-or
+turn G +1
+wait 300
+snap part2-sr
+tap TRIG
+wait 300
+snap bool2-sr
+tap PLAY
+wait 4500
+snap playing-sr
+tap STOP
+wait 500
+tap FLTR
+wait 300
+snap part1
+turn G +2
+wait 300
+snap part1-trk
+tap TRIG
+wait 300
+turn D +1
+wait 300
+snap bool3
+tap PLAY
+wait 4500
+snap playing-trk
+tap STOP
+wait 500
+snap stopped

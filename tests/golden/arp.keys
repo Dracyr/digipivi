@@ -1,0 +1,40 @@
+# The arpeggiator (FUNC + SYN1) on generated trigs: their notes join the
+# arp's held notes for the trig's length, PTCH's melody too.
+include tests/golden/_open.keys
+turn A +1
+wait 300
+tap NO
+wait 300
+press FUNC
+wait 100
+tap SYN1
+wait 300
+release FUNC
+wait 300
+turn A +16 100
+wait 100
+turn A +16 100
+wait 300
+snap arp-page
+tap NO
+wait 300
+tap PLAY
+wait 4000
+snap arp
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 300
+tap SYN2
+wait 300
+turn A +1
+wait 300
+tap NO
+wait 300
+wait 4000
+snap arp-ptch
+tap STOP
+wait 500
+snap stopped

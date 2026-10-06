@@ -11,4 +11,8 @@ test:
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
 
-.PHONY: smoke test
+# the emulator suite on the release build: goldens (tests/golden) and model checks
+emu:
+	scripts/emu-suite.sh
+
+.PHONY: smoke test emu
