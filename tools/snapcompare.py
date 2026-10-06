@@ -13,9 +13,29 @@ sys.path.insert(0, emu_root)
 from emu import bootstrap as bs, device as devmod, fwcompare as fc
 
 
+def _fast_idle():
+    """digiemu's Session builds with fast_idle=False: every pass of the firmware's
+    idle spin is a Python call (~6M per emulated second, ~60% of a run). With it
+    on, as digiemu's own window runs, an idle spin ends the step and is credited
+    as spent: ~2.7x faster, the same fires and screens (docs/findings/split.md).
+    DIGIEMU_EXACT=1 keeps digiemu's default."""
+    from emu import session as sesmod
+    if os.environ.get('DIGIEMU_EXACT') or getattr(sesmod.longrun.build, 'fast_idle', False):
+        return
+    build = sesmod.longrun.build
+
+    def fast(*a, **k):
+        k['fast_idle'] = True
+        return build(*a, **k)
+    fast.fast_idle = True
+    sesmod.longrun.build = fast
+
+
 def session(folder):
-    """-> a fresh Session on FOLDER's settled snapshot, with fwcheck's run settings."""
+    """-> a fresh Session on FOLDER's settled snapshot, with fwcheck's run settings
+    (and fast_idle, _fast_idle)."""
     from emu.session import Session
+    _fast_idle()
     syx = glob.glob(os.path.join(folder, '*.syx'))[0]
     paths = bs.FirmwarePaths(folder, os.path.basename(syx), os.path.join(emu_root, 'devices'))
     os.environ.update(paths.env())

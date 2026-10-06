@@ -11,8 +11,12 @@ test:
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
 
-# the emulator suite on the release build: goldens (tests/golden) and model checks
+# the emulator suite on the release build: goldens (tests/golden) and model checks, ~3 min
 emu:
 	scripts/emu-suite.sh
 
-.PHONY: smoke test emu
+# the same after a bigger change: strict boot, timed run (render margin), cost probe
+emu-full:
+	scripts/emu-suite.sh --full
+
+.PHONY: smoke test emu emu-full

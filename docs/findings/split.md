@@ -155,3 +155,20 @@ So pvbase can declare `pv_sections` and the step events and the other mods
 contribute to them, with no change to elekloader. Rebuild:
 `TARGET=dn1 scripts/build-mod.sh spike-base`, then
 `TARGET=dn1 scripts/build-mod.sh spike-sec out/spkbase-0.1-os1.44.elemod`.
+
+## Test speed
+
+A round went from ~30 min (three builds booted, one emulator at a time) to
+**~4 min** (`make emu`, a fresh boot; ~2.5 min for a build already booted)
+**[V]**. What it took, measured:
+
+| | |
+|---|---|
+| where the time went | digiemu's `Session` builds with `fast_idle=False`: each pass of the firmware's idle spin was a Python call (`longrun.do_halt`, 23.7M calls per 4 s of device time, ~60% of the wall time). `hle` made no difference (49 vs 51 s, one story) |
+| `fast_idle` (as digiemu's own window runs) | patched in by `tools/snapcompare.py` (`DIGIEMU_EXACT=1`: off): a story 49 s -> 18 s; all goldens the same but register's `kill-held` LEDs (the playhead's key a frame apart); goldens re-recorded with it |
+| parallel sessions | sessions never write the work folder (the +Drive's writes stay in memory: `Card.close` does not flush), so they share it: 8 at a time on an 11-core M3 Pro (~4.4 cores busy) |
+| the boot | fwcheck `--no-boot-strict`: 74 s instead of ~200 s; the snapshot runs every golden the same |
+
+`make emu-full` keeps what the fast round drops: strict mode in the boot and
+the timed run (the render margin: 40.9% at 250 MHz for this build), plus the
+cost probe; ~8 min.

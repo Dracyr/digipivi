@@ -65,7 +65,8 @@ make test                     # every host test (generators, parts, live engine,
 PATH="$PATH:$PWD/.devenv/profile/bin" ELEKLOADER_CROSS=m68k-unknown-linux-gnu- make test
 TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
 TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
-make emu      # the emulator suite on the release build, ~10-15 min: goldens + model checks
+make emu      # the emulator suite on the release build: goldens + model checks, ~4 min (~2.5 booted)
+make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost probe
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
 ```
@@ -88,8 +89,11 @@ ARM64 JIT (digiemu on a Mac, stock Unicorn too) dies on with SIGILL, a `subx`
 borrowing from a constant, which gcc makes of `((u64)1 << n) - 1`. Use
 `gen_low(n)` (gen.h) for such masks.
 
-Emulator: one digiemu run at a time (wait with
-`pgrep -f '^\S*python\S* -m emu'`); a mod must leave idle UI ticks cheap,
+Emulator: sessions run in parallel (`make emu` runs 8; a session takes ~1.5
+cores and only reads its work folder). Our tools run digiemu with
+`fast_idle` (an idle spin ends the step, as digiemu's own window runs:
+~2.7x faster, the same fires and screens; `DIGIEMU_EXACT=1` for digiemu's
+exact default, tools/snapcompare.py). A mod must leave idle UI ticks cheap,
 or fwcheck's first-boot settle (which skips idle time) runs out of budget
 (docs/findings/plocks.md, "Idle cost").
 
