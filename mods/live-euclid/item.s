@@ -24,7 +24,6 @@ seqp_label:
 
 | select(payload, item): payload holds the menu (core_additem)
 seqp_select:
-        addq.l  #1, seqp_n_select
         clr.l   -(%sp)                  | section 0
         jsr     seqpage_open
         addq.l  #4, %sp
@@ -42,7 +41,3 @@ seqp_row:
 str_label:
         .asciz  "SEQUENCER"
 
-        .section .bss
-        .balign 4
-        .globl  seqp_n_select
-seqp_n_select:  .skip 4

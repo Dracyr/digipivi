@@ -18,6 +18,8 @@
   "pitch.c",
   "gen.c",
   "seqpage.c",
+  "sec_euclid.c",
+  "sec_turing.c",
   "trigkey.c",
   "item.s",
   "sound.s"

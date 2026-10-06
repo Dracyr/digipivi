@@ -146,12 +146,9 @@ void le_pd_loaded(int found)
 }
 
 /* ---- the Mod Menu (core_menu) ------------------------------------------- */
-unsigned seqp_n_select;                 /* the page's "s" counter: item.s's in 2.0a builds */
-
 static void menu_open(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
-    seqp_n_select++;
     seqpage_open(0);
 }
 
