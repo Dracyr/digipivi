@@ -4,11 +4,12 @@
 #   golden checks: tests/golden/*.keys, what a user sees and hears per feature
 #     (tools/golden.py; --update records the current build as the golden)
 #   model checks: every step fired vs the engine's model (livecheck, srcheck, freezecheck)
+#   cost (pv set): each entry point's executed bytes per call under tests/cost-s1.ceil
 # The checks run EMU_JOBS at a time (default 8, measured on an 11-core M3 Pro: a session takes
 # ~1.5 cores, the main CPU and the DSP's thread; sessions only read the work folder). Usage:
 # scripts/emu-suite.sh [--full] [--update] [--golden-only] [names...] (names: features).
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
-# strict mode in the boot and the timed run (the render margin), and the cost probe.
+# strict mode in the boot and the timed run (the render margin), and the cost probe's table.
 # EMU_SET: which mods (split step 5: each works without the others):
 #   pv (default) the release image (make release): all three; goldens tests/golden/, every story
 #                and model check
@@ -98,10 +99,14 @@ if [[ -z $golden_only && -z $update && ( $mset == pv || $mset == rhythm ) ]]; th
     run repl09 "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl
     model+=(sr pitch08 repl09)
   fi
+  if [[ $mset == pv ]]; then              # every entry point it times is in the release image
+    run cost "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil
+    model+=(cost)
+  fi
   report "${model[@]}"
 fi
-if [[ -n $full ]]; then
-  echo "== cost (tools/costprobe.py: executed bytes per call; docs/findings/split.md has the last figures)"
-  "$py" tools/costprobe.py "$folder" tests/cost-s1.keys | sed 's/^/  /'
+if [[ -n $full && $mset == pv && -z $golden_only && -z $update ]]; then
+  echo "== cost (tools/costprobe.py: executed bytes per call, tests/cost-s1.ceil)"
+  sed 's/^/  /' out/emu-cost.log
 fi
 exit $fail

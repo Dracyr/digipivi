@@ -70,9 +70,10 @@ make test                     # every host test (generators, parts, live engine,
                               # with $CC (default cc); ColdFire size checks with the cross compiler
 make release  # the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-0.10.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
-make emu      # the emulator suite on the release image: goldens + model checks, ~4 min (~2.5 booted)
+make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings
+              # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), pv (all; default)
-make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost probe
+make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
 ```

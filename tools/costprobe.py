@@ -9,7 +9,8 @@ the stack above the entry's (its return). Bytes of the blocks between,
 callees in the mod included (firmware callees, e.g. a draw's text, are not).
 Prints per snap segment and FN: calls, mean and max bytes, and the rhythm
 rebuilds (writes to euc_builds, if the build has it). --png DIR:
-every snap as a panel PNG.
+every snap as a panel PNG. --ceil FILE: lines `FN BYTES`; exit 1 when an
+FN's max over the run is above its ceiling.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,10 +23,18 @@ from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from unicorn.m68k_const import UC_M68K_REG_A7
 
 if __name__ == '__main__':
-    png = None
+    png = ceil = None
     if '--png' in sys.argv:
         i = sys.argv.index('--png')
         png = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+    if '--ceil' in sys.argv:
+        i = sys.argv.index('--ceil')
+        ceil = {}
+        for line in open(sys.argv[i + 1]):
+            f = line.split('#')[0].split()
+            if f:
+                ceil[f[0]] = int(f[1])
         del sys.argv[i:i + 2]
     folder, script = sys.argv[1:3]
     names = sys.argv[3:] or ['pv_gate', 'tur_tick', 'euc_tick', 'seqp_enc']
@@ -77,3 +86,12 @@ if __name__ == '__main__':
                 row.append('%s %d calls, mean %d, max %d' % (n, len(b), sum(b) // len(b), max(b)))
         nb = sum(1 for b in builds if prev_ms <= b < ms)
         print('%-14s %s; rhythm builds %s' % (label, '; '.join(row) or '-', nb if 'euc_builds' in sym else '?'))
+    if ceil:
+        over = 0
+        for n, c in ceil.items():
+            m = max((x[2] for x in calls if x[1] == n), default=None)
+            if m is None or m > c:
+                over = 1
+            print('%-14s max %s of %d%s' % (n, m, c, '' if m is not None and m <= c else '  OVER' if m else '  NOT CALLED'))
+        print('%s: %d entry points against their ceilings' % ('OVER' if over else 'OK', len(ceil)))
+        sys.exit(over)
