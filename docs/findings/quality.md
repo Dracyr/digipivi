@@ -40,3 +40,34 @@ fix), Digitone mk1 OS 1.44.
   trig keys now pass through with the page open (PV: place trigs while watching the
   rhythm). TEMPO, PTN and BANK passed through draw under the page (it draws the whole
   frame; PTN + a trig key changed the pattern unseen), so they close it, as before.
+
+## TigerStyle pass (2026-10-06; docs/tiger-style.md)
+
+Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
+
+- **[V] The engines kept 8 tracks, 4 of them never played.** The gate runs for the synth
+  tracks only (`pv_gate`: `t >= PV_SYNTH` returns); `EUC_TRACKS`, `TUR_TRACKS` now 4.
+  RAM 61800 -> 55820 bytes (the release link; host build bss 10176 -> 4592).
+- **[V] The BOOL rows and a live chain's rows and forced steps were kept per buffer, the same
+  in both** (no register in them): one copy.
+- **[V] DENS and LEN stepping give the values they gave**: HEAD's linear scan against the
+  galloping search, 95342 random calls through live.c, values and masks equal. A plain
+  bisection was slower than the scan on cost-s1 (`seqp_enc` 19528 vs 10776 executed bytes):
+  a count spans few values there.
+- **[D] A LEN pattern was rebuilt for every repeat over the track** (LEN 1 on 64 steps: 64
+  `parts_rows`); built once now unless a part reads the stored trigs.
+- **[D] The trig LEDs evaluated a live track's loop step by step, twice per key, 16 keys a
+  frame.** Its masks are now evaluated once per change (`mask_of`, `stale`). Costs against
+  0.10: `pv_gate` 768 (838), `seqp_enc` 10586 (10776), `euc_tick` 90406 (94972).
+- **[D] tests/golden/split.keys turned 2-3 detents at once**, and its snaps moved with the
+  build's timing (a lost detent: DENS 18/64 for 16/64; a re-arm more or less), passing or
+  failing on code that only moved. Now one detent at a time; re-recorded: the fires while
+  stopped (a re-arm per detent), EUCL's ON label timed out at `splt1`, TEMPO's blink.
+  Replays the same with `DIGIEMU_EXACT=1`. bool, euclid, freeze and melody still turn
+  several at once [O].
+- **[O] `-Os`** halves the code (the release's RAM 61800 -> 41236 bytes) but calls libgcc's
+  `__ashldi3` and `__lshrdi3` (pvbase would export them: a draft in 32-bit halves passed an
+  exhaustive host check) and raises executed bytes ~45% (`seqp_enc` 22274, `euc_tick`
+  139164: over their ceilings). Not taken.
+- **[O] `PV_ASSERT`** stops host tests; on the device it compiles out. A counter the emulator
+  suite reads would check it there too.

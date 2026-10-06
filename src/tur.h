@@ -14,7 +14,7 @@
 #include "clock.h"
 #include "sreg.h"
 
-#define TUR_TRACKS 8
+#define TUR_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH) */
 #define TUR_DEFAULT_NOTE 60
 #define TUR_KBD_SCALES 35
 

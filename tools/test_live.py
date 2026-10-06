@@ -71,7 +71,7 @@ PART_FIELDS = {L.EN: 'enabled', L.PDENS: 'density', L.PLEN: 'length', L.PCLU: 'c
 
 
 def scenario(g, rnd, fails):
-    t = rnd.randint(0, 7)
+    t = rnd.randint(0, 3)
     track_len = rnd.choice([16, 16, 32, 64, rnd.randint(1, 64)])
     lens = (ctypes.c_int * 8)(*([16] * 8))
     lens[t] = track_len

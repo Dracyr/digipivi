@@ -21,7 +21,7 @@
 #include "euc.h"
 #include "tur.h"
 
-#define LIVE_TRACKS 8
+#define LIVE_TRACKS 4
 
 /* track parameters */
 enum live_param {

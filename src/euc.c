@@ -3,6 +3,7 @@
  * checks it, through live.c's facade, against tools/live_ref.py. */
 #include "euc.h"
 #include <stddef.h>
+#include "pvassert.h"
 
 struct euc_track euc_tracks[EUC_TRACKS];
 unsigned euc_gen;
@@ -91,6 +92,7 @@ void euc_init(const struct live_clock *clocks)
         tr->chain.n = 0;
         tr->next_seen = 0;
         tr->reg_builds = 0;
+        tr->stale = 0;
         tr->dirty = 1;
     }
 }
@@ -195,31 +197,47 @@ static int loop_n(const struct euc_track *tr, int track_len)
  * register is live instead, see euc_chain). */
 static const unsigned no_bits[2 * GEN_MAX_STEPS];
 
+/* Does a part read the track's stored trigs (source TRK, boolean mode)? */
+static int uses_trk(const struct parts_cfg *c)
+{
+    int i;
+    if (c->mode != PARTS_BOOLEAN)
+        return 0;
+    for (i = 0; i < PARTS_N; i++)
+        if (c->p[i].sr == PARTS_SRC_TRK)
+            return 1;
+    return 0;
+}
+
 /* One loop's mask for a track of track_len steps: a pattern of n steps
  * (LEN or the track's) repeated over the track; each repeat reads the
  * stored trigs of its own steps. rows (or 0): each part's pattern over the
- * loop, in the same pass. */
+ * loop, in the same pass. Only the stored trigs differ between repeats, so
+ * without a TRK part the pattern is built once. */
 static gen_mask loop_mask(const struct parts_cfg *c, int srlen, gen_mask trk, int n, int track_len,
                           gen_mask *rows)
 {
-    gen_mask r = 0, f = gen_low(track_len), q[PARTS_N], *o;
+    gen_mask r = 0, f = gen_low(track_len), q[PARTS_N], one = 0, *o;
     const gen_mask *p;
-    int i;
+    int i, per_repeat = uses_trk(c);
+    PV_ASSERT(n >= 1 && n <= track_len);
+    PV_ASSERT(track_len <= GEN_MAX_STEPS);
     for (o = rows; o && o < rows + PARTS_N; o++)
         *o = 0;
     for (i = 0; i < track_len; i += n) {
-        r |= parts_rows(c, no_bits, srlen, trk >> i, n, rows ? q : 0) << i;
+        if (i == 0 || per_repeat)
+            one = parts_rows(c, no_bits, srlen, trk >> i, n, rows ? q : 0);
+        r |= one << i;
         for (o = rows, p = q; o && o < rows + PARTS_N; o++, p++)
             *o |= (*p << i) & f;
     }
     return r & f;
 }
 
-/* The page's BOOL rows (euc_part_rows) of a track that is not live: per
- * track and buffer, each part's pattern as loop_mask builds it. */
-static gen_mask rows[EUC_TRACKS][2][PARTS_N];
-/* Buffer b of track t's rows. */
-#define ROWS(t, b) ((b) ? rows[t][1] : rows[t][0])
+/* The page's BOOL rows (euc_part_rows) of a track that is not live: each
+ * part's pattern as loop_mask builds it. One copy serves both buffers: no
+ * register is in them. */
+static gen_mask rows[EUC_TRACKS][PARTS_N];
 
 static void put_words(unsigned *w, gen_mask m)
 {
@@ -253,11 +271,10 @@ static int logic1(int p, int c, int op)
 static int chain_bit(int t, const struct euc_track *tr, unsigned b, int s, int *outs)
 {
     const struct euc_chain *ch = &tr->chain;
-    const unsigned (*row)[2] = b & 1 ? ch->row[1] : ch->row[0];
-    const unsigned (*fon)[2] = b & 1 ? ch->fon[1] : ch->fon[0];
-    const unsigned (*foff)[2] = b & 1 ? ch->foff[1] : ch->foff[0];
+    const unsigned (*row)[2] = ch->row, (*fon)[2] = ch->fon, (*foff)[2] = ch->foff;
     const struct euc_reg *r = reg;
     int k, prev = 0, w = s >> 5, sh = s & 31, n = ch->n;
+    PV_ASSERT((unsigned)s < GEN_MAX_STEPS);
     for (k = 0; k < n; k++) {
         int o;
         if (ch->src[k] == PARTS_SRC_SR) {
@@ -284,9 +301,9 @@ static int chain_bit(int t, const struct euc_track *tr, unsigned b, int s, int *
 }
 
 /* Is the track live (boolean, a part with source SR in the heard chain)? If
- * so set up its chain: the parts' settings, and in both buffers the parts'
- * own rows and forced steps over the loop (the same in both: they do not
- * depend on the register). */
+ * so set up its chain: the parts' settings, and the parts' own rows and
+ * forced steps over the loop (one copy for both buffers: they do not depend
+ * on the register). */
 static int chain_setup(struct euc_track *tr)
 {
     const struct parts_cfg *c = &tr->cfg;
@@ -305,8 +322,11 @@ static int chain_setup(struct euc_track *tr)
         const struct parts_part *p = &c->p[k];
         gen_mask row = 0, on = 0, off = 0, pon = p->force_on & gen_low(ln),
                  poff = p->force_off & ~p->force_on & gen_low(ln);
+        gen_mask one = 0;
         for (i = 0; i < len; i += ln) {
-            row |= parts_source(c, k, tr->stored >> i, ln) << i;
+            if (i == 0 || p->sr == PARTS_SRC_TRK)   /* only the stored trigs differ per repeat */
+                one = parts_source(c, k, tr->stored >> i, ln);
+            row |= one << i;
             on |= pon << i;
             off |= poff << i;
         }
@@ -314,29 +334,39 @@ static int chain_setup(struct euc_track *tr)
         ch->logic[k] = p->logic;
         ch->invert[k] = p->invert;
         ch->rot[k] = (short)(c->rotation + p->rotation);
-        put_words(ch->row[0][k], row & f);
-        put_words(ch->row[1][k], row & f);
-        put_words(ch->fon[0][k], on & f);
-        put_words(ch->fon[1][k], on & f);
-        put_words(ch->foff[0][k], off & f);
-        put_words(ch->foff[1][k], off & f);
+        put_words(ch->row[k], row & f);
+        put_words(ch->fon[k], on & f);
+        put_words(ch->foff[k], off & f);
     }
     ch->n = (unsigned char)n;
     return 1;
 }
 
-/* The loop in buffer b as the gate plays it (a live track: composed from
- * its chain and the register's bits in b). */
-static gen_mask mask_of(int t, const struct euc_track *tr, unsigned b)
+/* A live track's loop in buffer b: its chain over the register's bits in b. */
+static gen_mask chain_mask(int t, const struct euc_track *tr, unsigned b)
 {
     gen_mask m = 0;
     int s;
-    if (!tr->chain.n)
-        return get_words(b & 1 ? tr->mask[1] : tr->mask[0]);
+    PV_ASSERT(tr->chain.n);
     for (s = 0; s < tr->len; s++)
         if (chain_bit(t, tr, b, s, 0))
             m |= (gen_mask)1 << s;
     return m;
+}
+
+/* UI task: the loop in buffer b as the gate plays it. A live track's is
+ * chain_mask, kept in mask[]: its chain and the register's buffers change
+ * only in the ticks, so it is evaluated once per change (euc_tick: the next
+ * loop's; here: a buffer it marked stale), not per call (the trig LEDs ask
+ * once per key, every frame). */
+static gen_mask mask_of(int t, struct euc_track *tr, unsigned b)
+{
+    unsigned *w = b & 1 ? tr->mask[1] : tr->mask[0];
+    if (tr->chain.n && (tr->stale >> (b & 1) & 1)) {
+        put_words(w, chain_mask(t, tr, b));
+        tr->stale &= ~(1u << (b & 1));
+    }
+    return get_words(w);
 }
 
 /* The rest of the gate's loop (buffer par; its steps played keep their
@@ -346,18 +376,14 @@ static void rebuild(int t, struct euc_track *tr, unsigned par)
     int len = tr->len, from = tr->now + 1, boolean = tr->cfg.mode == PARTS_BOOLEAN;
     unsigned *cur = par ? tr->mask[1] : tr->mask[0], *nxt = par ? tr->mask[0] : tr->mask[1];
     gen_mask keep, m;
+    PV_ASSERT(len >= 1 && len <= GEN_MAX_STEPS);
     euc_builds++;
     if (chain_setup(tr))
         return;
     if (from > len)
         from = len;
     keep = gen_low(from);
-    m = loop_mask(&tr->cfg, reg_len(t), tr->stored, loop_n(tr, len), len, boolean ? ROWS(t, par) : 0);
-    if (boolean) {                      /* the same rows in both buffers: no register in them */
-        gen_mask *a = ROWS(t, par), *b = ROWS(t, !par), *e = a + PARTS_N;
-        for (; a < e; a++, b++)
-            *b = *a;
-    }
+    m = loop_mask(&tr->cfg, reg_len(t), tr->stored, loop_n(tr, len), len, boolean ? rows[t] : 0);
     put_words(cur, (get_words(cur) & keep) | (m & ~keep));
     put_words(nxt, m);
 }
@@ -383,9 +409,11 @@ unsigned euc_tick(const int *track_len)
             built = 1;
         }
         if (built || (regbuilt && tr->chain.n)) {
+            gen_mask nx;
+            tr->stale = 3;              /* live: both buffers' masks (the gate reads the chain) */
             /* a change: re-arm; a wrap alone: only if the next loop differs (an evolving
              * register), so a steady pattern costs the stopped sequencer nothing */
-            gen_mask nx = mask_of(t, tr, tr->seen ^ 1);
+            nx = mask_of(t, tr, tr->seen ^ 1);
             if (set || nx != tr->next_seen)
                 changed |= 1u << t;
             tr->next_seen = nx;
@@ -401,17 +429,6 @@ gen_mask euc_current_mask(int t)
     return mask_of(t, &euc_tracks[t], clk[t].parity);
 }
 
-static int uses_trk(const struct euc_track *tr)
-{
-    int i;
-    if (tr->cfg.mode != PARTS_BOOLEAN)
-        return 0;
-    for (i = 0; i < PARTS_N; i++)
-        if (tr->cfg.p[i].sr == PARTS_SRC_TRK)
-            return 1;
-    return 0;
-}
-
 void euc_set_stored(int t, gen_mask m)
 {
     struct euc_track *tr;
@@ -421,7 +438,7 @@ void euc_set_stored(int t, gen_mask m)
     if (tr->stored == m)
         return;
     tr->stored = m;
-    if (uses_trk(tr))
+    if (uses_trk(&tr->cfg))
         tr->dirty = 1;
 }
 
@@ -467,9 +484,8 @@ int euc_snapshot(int t, gen_mask *m, gen_mask *next)
 int euc_part_rows(int t, gen_mask *out)
 {
     struct euc_track *tr;
-    gen_mask past, *o;
     unsigned par;
-    int n, p;
+    int n, p, k;
     if ((unsigned)t >= EUC_TRACKS)
         return 0;
     tr = &euc_tracks[t];
@@ -478,11 +494,11 @@ int euc_part_rows(int t, gen_mask *out)
     catch_up(t, tr);
     par = clk[t].parity & 1;
     n = clampi(tr->cfg.listen, 0, PARTS_N - 1) + 1;
-    p = shown_past(t, tr);
     if (tr->chain.n) {                  /* live: each part's bit, step by step */
-        int s, k, outs[PARTS_N];
-        for (o = out; o < out + n; o++)
-            *o = 0;
+        int s, outs[PARTS_N];
+        p = shown_past(t, tr);
+        for (k = 0; k < n; k++)
+            out[k] = 0;
         for (s = 0; s < tr->len; s++) {
             chain_bit(t, tr, s <= p ? par ^ 1 : par, s, outs);
             for (k = 0; k < n; k++)
@@ -491,18 +507,14 @@ int euc_part_rows(int t, gen_mask *out)
         }
         return n;
     }
-    past = p < 0 ? 0 : gen_low(p + 1);
-    {
-        const gen_mask *nx = ROWS(t, !par), *cu = ROWS(t, par);
-        for (o = out; o < out + n; o++)
-            *o = (*nx++ & past) | (*cu++ & ~past);
-    }
+    for (k = 0; k < n; k++)
+        out[k] = rows[t][k];
     return n;
 }
 
 int euc_hits(int t)
 {
-    const struct euc_track *tr = &euc_tracks[t];
+    struct euc_track *tr = &euc_tracks[t];
     gen_mask m = mask_of(t, tr, (clk[t].parity & 1) ^ 1);  /* the next loop: all of it built with the values now */
     int h = 0;
     for (; m; m &= m - 1)
@@ -516,16 +528,23 @@ void euc_part_counts(int t, int *lens, int *pulses)
     parts_counts(&tr->cfg, loop_n(tr, tr->len), lens, pulses);
 }
 
-/* The Euclid pulses a density gives: part k's (k >= 0, d its offset), or
- * (k < 0, d the main density) the sum over the Euclid parts in play. */
-static int dens_pulses(struct euc_track *tr, int k, int d)
+enum { STEP_DENS, STEP_LEN };
+
+/* What a detent of `what` counts with value w (tried, then put back):
+ * STEP_DENS the Euclid pulses a density gives, part k's (k >= 0, w its
+ * offset) or (k < 0, w the main density) the sum over the Euclid parts in
+ * play; STEP_LEN part k's length with its LEN weight offset w. */
+static int step_count(struct euc_track *tr, int what, int k, int w)
 {
     struct parts_cfg *c = &tr->cfg;
-    short *at = k >= 0 ? &c->p[k].density : &c->density, was = *at;
+    short *at = what == STEP_LEN ? &c->p[k].length : k >= 0 ? &c->p[k].density : &c->density, was = *at;
     int lens[PARTS_N], pulses[PARTS_N], i, n = 0;
-    *at = (short)d;                     /* tried, then put back */
+    PV_ASSERT(what == STEP_DENS || k >= 0);
+    *at = (short)w;
     parts_counts(c, loop_n(tr, tr->len), lens, pulses);
     *at = was;
+    if (what == STEP_LEN)
+        return lens[k];
     if (k >= 0)
         return pulses[k];
     for (i = 0; i < PARTS_N; i++)
@@ -534,74 +553,69 @@ static int dens_pulses(struct euc_track *tr, int k, int d)
     return n;
 }
 
-int euc_dens_step(int t, int k, int steps)
+/* The last value from w towards dir (to the end lim) whose count is still w's.
+ * The count grows with the value (pulses with density, length with weight):
+ * a galloping search, 1, 2, 4.. away until the count changes, then a
+ * bisection. A count often spans a few values: a bisection of the whole
+ * range would cost more than the scan it replaces. */
+static int step_edge(struct euc_track *tr, int what, int k, int w, int dir, int lim)
 {
-    struct euc_track *tr = &euc_tracks[t];
-    int lo = k < 0 ? 0 : -GEN_ONE, v = k < 0 ? tr->cfg.density : tr->cfg.p[k].density;
-    int dir = steps < 0 ? -1 : 1, a, b, c;
-    if (k >= PARTS_N)
-        return 0;
-    for (; steps; steps -= dir) {
-        c = dens_pulses(tr, k, v);
-        for (a = v; a + dir >= lo && a + dir <= GEN_ONE && dens_pulses(tr, k, a) == c; a += dir)
-            ;
-        c = dens_pulses(tr, k, a);
-        if (c == dens_pulses(tr, k, v))
-            break;                      /* no other count that way */
-        for (b = a; b + dir >= lo && b + dir <= GEN_ONE && dens_pulses(tr, k, b + dir) == c; b += dir)
-            ;
-        v = (a + b) / 2;                /* the middle of its range: robust to rounding */
+    int c = step_count(tr, what, k, w), lo = w, hi = w, d;  /* lo: same count; hi: not */
+    for (d = 1; hi != lim; d *= 2) {
+        hi = (lim - w) * dir <= d ? lim : w + d * dir;
+        if (step_count(tr, what, k, hi) != c)
+            break;
+        lo = hi;
     }
-    return k < 0 ? euc_set(t, EP_DENS, v) : euc_set_part(t, k, EPP_DENS, v);
-}
-
-/* Part k's length with its LEN weight offset w (tried, then put back). */
-static int len_steps(struct euc_track *tr, int k, int w)
-{
-    struct parts_cfg *c = &tr->cfg;
-    short was = c->p[k].length;
-    int lens[PARTS_N], pulses[PARTS_N];
-    c->p[k].length = (short)w;
-    parts_counts(c, loop_n(tr, tr->len), lens, pulses);
-    c->p[k].length = was;
-    return lens[k];
-}
-
-/* The last weight from w towards dir (to the end lim) whose length is still len_steps(w):
- * the length grows with the weight, so a binary search. */
-static int len_edge(struct euc_track *tr, int k, int w, int dir, int lim)
-{
-    int c = len_steps(tr, k, w), lo = w, hi = lim;  /* lo: same length; hi: maybe not */
-    if (len_steps(tr, k, hi) == c)
-        return hi;
+    if (lo == lim)
+        return lim;
     while ((hi - lo) * dir > 1) {
         int mid = lo + (hi - lo) / 2;
-        if (len_steps(tr, k, mid) == c)
+        if (step_count(tr, what, k, mid) == c)
             lo = mid;
         else
             hi = mid;
     }
+    PV_ASSERT(step_count(tr, what, k, lo) == c);
+    PV_ASSERT(step_count(tr, what, k, lo + dir) != c);
     return lo;
+}
+
+/* From v, steps times: to the middle of the range of the next count towards
+ * the sign of steps, between lo and hi; stops where the count no longer changes. */
+static int step_value(struct euc_track *tr, int what, int k, int v, int steps, int lo, int hi)
+{
+    int dir = steps < 0 ? -1 : 1, lim = dir < 0 ? lo : hi, a;
+    for (; steps; steps -= dir) {
+        a = step_edge(tr, what, k, v, dir, lim);
+        if (a == lim)
+            break;                      /* no other count that way */
+        a += dir;                       /* the first value of the next count */
+        v = (a + step_edge(tr, what, k, a, dir, lim)) / 2;   /* the middle of its range: robust to rounding */
+    }
+    return v;
+}
+
+int euc_dens_step(int t, int k, int steps)
+{
+    struct euc_track *tr = &euc_tracks[t];
+    if (k >= PARTS_N)
+        return 0;
+    if (k < 0)
+        return euc_set(t, EP_DENS, step_value(tr, STEP_DENS, k, tr->cfg.density, steps, 0, GEN_ONE));
+    return euc_set_part(t, k, EPP_DENS, step_value(tr, STEP_DENS, k, tr->cfg.p[k].density, steps, -GEN_ONE, GEN_ONE));
 }
 
 int euc_len_step(int t, int k, int steps)
 {
     struct euc_track *tr = &euc_tracks[t];
-    int v = tr->cfg.p[k].length, dir = steps < 0 ? -1 : 1, lim = dir * PARTS_WONE, a;
-    for (; steps; steps -= dir) {
-        a = len_edge(tr, k, v, dir, lim);
-        if (a == lim)
-            break;                      /* no other length that way */
-        a += dir;                       /* the first weight of the next length */
-        v = (a + len_edge(tr, k, a, dir, lim)) / 2;   /* the middle of its range */
-    }
-    return euc_set_part(t, k, EPP_LEN, v);
+    return euc_set_part(t, k, EPP_LEN, step_value(tr, STEP_LEN, k, tr->cfg.p[k].length, steps, -PARTS_WONE, PARTS_WONE));
 }
 
 int euc_part_pulse_diff(int t, int k)
 {
     struct euc_track *tr = &euc_tracks[t];
-    return dens_pulses(tr, k, tr->cfg.p[k].density) - dens_pulses(tr, k, 0);
+    return step_count(tr, STEP_DENS, k, tr->cfg.p[k].density) - step_count(tr, STEP_DENS, k, 0);
 }
 
 int euc_now(int t)

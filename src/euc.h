@@ -16,7 +16,7 @@
 #include "parts.h"
 #include "clock.h"
 
-#define EUC_TRACKS 8
+#define EUC_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH): the gate runs for these */
 
 /* track parameters */
 enum euc_param {
@@ -60,9 +60,9 @@ struct euc_chain {
     signed char src[PARTS_N], logic[PARTS_N];
     signed char invert[PARTS_N];
     short rot[PARTS_N];         /* SR parts: main + part rotation, the tap (mod the register length) */
-    /* [buffer][part][word]: a part's own bits (Euclid or TRK, rotated) and its forced steps,
-     * over the whole loop (a LEN pattern repeated) */
-    unsigned row[2][PARTS_N][2], fon[2][PARTS_N][2], foff[2][PARTS_N][2];
+    /* [part][word]: a part's own bits (Euclid or TRK, rotated) and its forced steps, over
+     * the whole loop (a LEN pattern repeated); the same in both buffers */
+    unsigned row[PARTS_N][2], fon[PARTS_N][2], foff[PARTS_N][2];
 };
 
 struct euc_track {
@@ -72,11 +72,13 @@ struct euc_track {
     int now;                    /* the step of the clock's loop the rhythm is at; -1 before its first */
     unsigned seen;              /* the clock parity the rhythm last acted on */
     int dirty;                  /* rhythm parameters changed: rebuild both buffers */
-    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b (not live tracks) */
+    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b; a live track's
+                                 * for the UI only (euc_tick builds it from the chain) */
     struct euc_chain chain;     /* live tracks (chain.n > 0) */
     gen_mask next_seen;         /* the next loop as last reported to the glue (re-arm) */
     gen_mask stored;            /* the track's stored note trigs (euc_set_stored): source TRK */
     unsigned reg_builds;        /* the register's builds as last seen */
+    unsigned stale;             /* live: bit b, mask[b] is to evaluate (mask_of) */
 };
 
 extern struct euc_track euc_tracks[EUC_TRACKS];

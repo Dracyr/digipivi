@@ -22,6 +22,14 @@ mk1), built as an elekloader format-2 mod on top of `core`.
    subject of 50 characters or fewer, no prefix, a body saying why; fold
    fixes into the commit they fix.
 
+## Style
+
+TigerStyle, applied to C on the ColdFire: `docs/tiger-style.md`. In
+short: static allocation sized to the hardware, a named bound on every loop,
+no recursion, one writer per shared word, `PV_ASSERT` on invariants, limits
+(stack, cost, RAM) that fail the build; compute in the tick what hooks read
+many times; one source of truth per value.
+
 ## Targets
 
 | unit | OS (PV's units are up to date) | core |
