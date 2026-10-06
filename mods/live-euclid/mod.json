@@ -19,6 +19,7 @@
   "parts.c",
   "pitch.c",
   "gen.c",
+  "gensr.c",
   "seqpage.c",
   "sec_euclid.c",
   "sec_turing.c",

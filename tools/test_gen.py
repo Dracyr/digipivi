@@ -31,7 +31,7 @@ class SR(ctypes.Structure):
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'gen.so')
     subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'gen.c')])
+                           os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c')])
     g = ctypes.CDLL(out)
     for name, args in (('gen_euclid', [ctypes.c_int] * 2), ('gen_anti_start', [ctypes.c_int] * 2),
                        ('gen_anti_end', [ctypes.c_int] * 2), ('gen_morph', [ctypes.c_int] * 3),

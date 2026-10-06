@@ -41,7 +41,7 @@ class SR(ctypes.Structure):
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'pitch.so')
     subprocess.check_call(['gcc', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'pitch.c'), os.path.join(SRC, 'gen.c')])
+                           os.path.join(SRC, 'pitch.c'), os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c')])
     g = ctypes.CDLL(out)
     pc, pk, ps = ctypes.POINTER(Cfg), ctypes.POINTER(Contour), ctypes.POINTER(SR)
     for name, args, res in (('pitch_degrees', [pc], ctypes.c_int),
