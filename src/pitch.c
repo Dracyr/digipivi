@@ -54,11 +54,25 @@ static int mod(int a, int n)
     return a < 0 ? a + n : a;
 }
 
+/* notes_of's count without building the notes: pitch_degrees runs twice a
+ * step (the contour, the note), to_note's notes_of once. */
+static int scale_size(const struct pitch_cfg *q)
+{
+    unsigned m;
+    int n = 0;
+    if (q->scale != PITCH_MASK)
+        return scale_len[scale_of(q)];
+    m = (q->kmask & 0xfffu) | 1u;
+    if (m == 1u)
+        return 12;
+    for (; m; m &= m - 1)
+        n++;
+    return n;
+}
+
 int pitch_degrees(const struct pitch_cfg *q)
 {
-    const unsigned char *t;
-    unsigned char buf[12];
-    int d = range_of(q) * notes_of(q, &t, buf) / 12;
+    int d = range_of(q) * scale_size(q) / 12;
     return d < 1 ? 1 : d;
 }
 
