@@ -14,8 +14,6 @@ clone() {  # github-repo dir commit: that commit alone; an existing clone elsewh
   [[ $(git -C "$d" rev-parse HEAD) == "$3" ]] || echo "warning: $d is not at $3" >&2
 }
 clone irpina/elekloader elekloader 6f378ce437f42481b80a5404f43bb135a2459b6c
-clone irpina/digihealth digihealth 6d2a95605901f4f5ea6301dbad16e573380331a6
-clone Bezronczek/digikit digikit 76fe843def57ab6d6de8ff85df30ddb3ee88c38e
 # digiemu: irpina/digiemu (0.3.0+: Digitone OS 1.44, MIDI). It is cloned as ref/digiemumac,
 # the name the tools use (it replaced the orwell68/digiemumac fork, which stops at 0.2).
 clone irpina/digiemu digiemumac c1b5735835923e328f8b4950d6ba927875e5b669
@@ -28,7 +26,7 @@ fetch() {  # zip-name syx-name sha256 [upload month]
 }
 fetch Digitakt_OS1.54_dist Digitakt_OS1.54.syx f78ba80fa7b1da5fb0e1ff61ad61e9e71aafe79f4364fc49679f3651353e3cf6
 fetch Digitone_and_Digitone_Keys_OS1.44_dist Digitone_and_Digitone_Keys_OS1.44.syx d4f200d04484333d82822db7744e6484d0def8f2db8ddf55ee2b780cc13c9659
-# Digitone mk1 1.43: only to find 1.44 addresses by their 1.43 bytes (digihealth's dn143.inc).
+# Digitone mk1 1.43: TARGET=dn143 (scripts/build-mod.sh).
 fetch Digitone_and_Digitone_Keys_OS1.43_dist Digitone_and_Digitone_Keys_OS1.43.syx c5a54cc05b921f2e4bd814834c5365c2a5aa01d7772a9a2961fac1c3095bf9aa 2026/09
 # The Digitone cores our mods build on, from the elekloader commit each came from (a worktree
 # of ref/elekloader per version, ref/elekloader-core-<v>), into out/. Needs the ColdFire cross

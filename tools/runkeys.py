@@ -3,7 +3,7 @@
 
     ref/digiemumac/.venv/bin/python tools/runkeys.py FOLDER OUT SCRIPT [SCRIPT2 ...]
 
-Several SCRIPTs are concatenated (e.g. tests/sounding-setup.keys tests/x.keys);
+Several SCRIPTs are concatenated (e.g. tests/golden/_open.keys tests/x.keys);
 set/setpart/poke lines as tools/keyscript.py.
 Prints the RMS per 0.25 s and, per snap, the emulated time it was taken at.
 """
