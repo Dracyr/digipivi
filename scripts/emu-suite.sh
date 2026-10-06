@@ -5,6 +5,7 @@
 #     (tools/golden.py; --update records the current build as the golden)
 #   model checks: every step fired vs the engine's model (livecheck, srcheck, freezecheck)
 #   cost (pv set): each entry point's executed bytes per call under tests/cost-s1.ceil
+#   abi (pv set): every patch site keeps the registers, SR and stack its caller relies on
 # The checks run EMU_JOBS at a time (default 8, measured on an 11-core M3 Pro: a session takes
 # ~1.5 cores, the main CPU and the DSP's thread; sessions only read the work folder). Usage:
 # scripts/emu-suite.sh [--full] [--update] [--golden-only] [names...] (names: features).
@@ -101,7 +102,8 @@ if [[ -z $golden_only && -z $update && ( $mset == pv || $mset == rhythm ) ]]; th
   fi
   if [[ $mset == pv ]]; then              # every entry point it times is in the release image
     run cost "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil
-    model+=(cost)
+    run abi "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys
+    model+=(cost abi)
   fi
   report "${model[@]}"
 fi

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Every call of the mods' patch sites keeps what the firmware around it relies on.
+
+    DNOS=1.44 ref/digiemumac/.venv/bin/python tools/abicheck.py FOLDER SCRIPT...
+
+Runs each SCRIPT (a fresh session each) and, at each firmware site the mods patch (the .elemod files' `sites`: a jsr
+over stock instructions), records D0-D7, A0-A6, SP, SR and the caller's 64 bytes above SP;
+at the site's return it checks that only the site's own registers changed (SITES: what the
+stock instructions write, or the free registers the stub's comment names, or a C call's
+scratch), the condition codes aside (the next instruction sets them at every site, checked
+2026-10-06), that SP, SR's system byte (S, the interrupt mask) and the caller's stack are
+as they were, and reports the deepest stack each site used (vs tools/stackcheck.py's bound).
+Exit 1 on any difference or a site never called.
+"""
+import glob, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import snapcompare as sc
+import keyscript
+from livecheck import symbols
+from unicorn import UC_HOOK_CODE, UC_HOOK_BLOCK
+import unicorn.m68k_const as K
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+# site target -> registers it may change (mods/pvbase/pvbase.s; a C call: d0-d1/a0-a1)
+C_CALL = {'d0', 'd1', 'a0', 'a1'}
+SITES = {'pv_site_gate': {'d0', 'd1'},           # over move.w (a3,d0.l*2),d0; and.l d0,d1
+         'pv_site_word': {'d0', 'd2'},           # over add.l d3,d2; move.w (a3,d2.l*2),d2; d0 free
+         'pv_site_notes': {'d0', 'd1', 'a0', 'a1'},   # over lea (a3,d0.l),a1; clr.l d0; d1, a0 free
+         'pv_site_leds': C_CALL,                 # over jsr VIEWLEDS (a tail jump to it)
+         'euc_led_trig': C_CALL}                 # over jsr stepFlag
+REGS = ['d%d' % i for i in range(8)] + ['a%d' % i for i in range(7)]
+RID = {r: getattr(K, 'UC_M68K_REG_' + r.upper()) for r in REGS}
+CALLER = 64
+
+
+def sites():
+    ver = json.load(open(os.path.join(ROOT, 'mods', 'pvbase', 'mod.json')))['version']
+    out = []
+    for f in glob.glob(os.path.join(ROOT, 'out', 'pv*-%s.elemod' % ver)):
+        for st in json.load(open(f))['sites']:
+            tgt = st['relocs'][0][2].split(':', 1)[1]
+            if tgt not in SITES:
+                sys.exit('%s: a site with no rule in SITES (tools/abicheck.py)' % tgt)
+            out.append((int(st['addr'], 16), st['len'], tgt))
+    return out
+
+
+if __name__ == '__main__':
+    folder, scripts = sys.argv[1], sys.argv[2:]
+    sym = symbols(folder)
+    open_ = {}                      # sp at the jsr -> (site, regs, sr, caller bytes, [min sp])
+    calls, bad, deep = {}, [], {}
+    active = []
+
+    def enter(site):
+        def f(uc_, addr, size, ud):
+            sp = uc_.reg_read(K.UC_M68K_REG_A7)
+            regs = {r: uc_.reg_read(RID[r]) for r in REGS}
+            rec = [site, regs, uc_.reg_read(K.UC_M68K_REG_SR), bytes(uc_.mem_read(sp, CALLER)), sp]
+            open_[sp] = rec
+            active.append(rec)
+        return f
+
+    def leave(uc_, addr, size, ud):
+        sp = uc_.reg_read(K.UC_M68K_REG_A7)
+        rec = open_.pop(sp, None)
+        if rec is None:
+            return
+        active.remove(rec)
+        site, regs, sr, caller, low = rec
+        calls[site] = calls.get(site, 0) + 1
+        deep[site] = max(deep.get(site, 0), sp - low)
+        if len(bad) < 20:
+            for r in REGS:
+                v = uc_.reg_read(RID[r])
+                if r not in SITES[site] and v != regs[r]:
+                    bad.append('%s: %s %08x -> %08x' % (site, r, regs[r], v))
+            nsr = uc_.reg_read(K.UC_M68K_REG_SR)
+            if (nsr ^ sr) & 0xff00:
+                bad.append('%s: SR %04x -> %04x' % (site, sr, nsr))
+            if bytes(uc_.mem_read(sp, CALLER)) != caller:
+                bad.append('%s: the caller\'s stack changed above %08x' % (site, sp))
+
+    def low(uc_, addr, size, ud):   # the deepest sp inside any open site (ours and what it calls)
+        if active:
+            sp = uc_.reg_read(K.UC_M68K_REG_A7)
+            for rec in active:
+                if sp < rec[4]:
+                    rec[4] = sp
+    for script in scripts:
+        s = sc.session(folder)
+        uc = s.m.uc
+        open_.clear()
+        del active[:]
+        for addr, ln, tgt in sites():
+            uc.hook_add(UC_HOOK_CODE, enter(tgt), begin=addr, end=addr)
+            uc.hook_add(UC_HOOK_CODE, leave, begin=addr + ln, end=addr + ln)
+        uc.hook_add(UC_HOOK_BLOCK, low, begin=0x47be0000, end=sym['__bss_start'])
+        keyscript.run(s, sym, open(script).read())
+        s.close()
+    for addr, ln, tgt in sites():
+        n = calls.get(tgt, 0)
+        print('%-14s %6d calls, deepest stack %4d bytes' % (tgt, n, deep.get(tgt, 0)))
+        if not n:
+            bad.append('%s: never called' % tgt)
+    for b in bad:
+        print('  ' + b)
+    print('%s: %d sites, %d calls' % ('FAILED' if bad else 'OK', len(SITES), sum(calls.values())))
+    sys.exit(1 if bad else 0)
