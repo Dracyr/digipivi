@@ -11,6 +11,9 @@ same in every build). Per snap it records
   - every key LED (palette indices, tools/ledsnap.py; TEMPO, blinking on the
     beat, is left out of the compare),
   - the steps fired since the snap before, every track: [track, step, note],
+While the sequencer plays, a snap first waits for the middle of track 1's
+step (from its last two steps): a screen or LED drawn near a step boundary
+shows one step or the next depending on the code's timing, not on the mod.
 writes out/golden/NAME/ (golden.json and a PNG per snap: the OLED over the
 trig keys and page LEDs) and compares with tests/golden/NAME/golden.json:
 per snap "same" or what differs. --update makes the run the golden (also
@@ -48,9 +51,30 @@ def record(folder, script, out):
         f = last.pop(u.reg_read(UC_M68K_REG_D4) & 0xff, None)
         if f:
             f[2] = bytes(u.mem_read(u.reg_read(UC_M68K_REG_A2) + 0x18, 1))[0]
+    steps_at = []                       # when track 1's steps were evaluated (ms)
+
+    def gate(u, a, n, d):
+        if u.reg_read(UC_M68K_REG_D4) & 0xff == 0:
+            steps_at.append(s.ms)
     uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
     uc.hook_add(UC_HOOK_CODE, event, begin=EVENT, end=EVENT)
+    uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
     snaps = []
+
+    def mid_step(label):
+        """playing (a step in the last 400 ms): run on to the middle of track 1's step (this
+        one before its middle, else the next). Near the middle itself either can happen: warn,
+        so the story moves the snap."""
+        if len(steps_at) < 2 or s.ms - steps_at[-1] > 400:
+            return
+        period = steps_at[-1] - steps_at[-2]
+        if not 20 < period < 400:
+            return
+        phase = s.ms - steps_at[-1]
+        if abs(phase - period / 2) < 0.15 * period:
+            print('  warning: snap %s is %.0f ms into a %.0f ms step, near its middle: move it ~%.0f ms'
+                  % (label, phase, period, period / 2), file=sys.stderr)
+        s.run_ms(period / 2 - phase if phase < period / 2 else period * 1.5 - phase)
 
     def steps(s_, todo):
         for st in todo:
@@ -66,6 +90,7 @@ def record(folder, script, out):
             elif kind == 'turn':
                 s.turn(s.encoder(st[1]), st[2], after_ms=st[3])
             elif kind == 'snap':
+                mid_step(st[1])
                 ix = leds.read()
                 fb = s.frames[-1][1] if s.frames else None
                 snaps.append({'snap': st[1], 'ms': round(s.ms),

@@ -14,6 +14,7 @@ tap TRIG
 wait 300
 tap PLAY
 wait 3000
+wait 90
 snap playing
 press FUNC
 wait 100
@@ -21,9 +22,11 @@ turn A -1
 wait 300
 release FUNC
 wait 300
+wait 90
 snap ask
 tap NO
 wait 300
+wait 90
 snap kept
 press FUNC
 wait 100
@@ -35,6 +38,7 @@ tap YES
 wait 400
 snap frozen
 wait 4000
+wait 90
 snap playing-frozen
 tap STOP
 wait 500

@@ -24,11 +24,13 @@ turn D +1
 wait 300
 snap range
 wait 4000
+wait 90
 snap playing-moved
 turn A +1
 wait 300
 snap ptch-repl
 wait 4000
+wait 90
 snap playing-repl
 tap STOP
 wait 500

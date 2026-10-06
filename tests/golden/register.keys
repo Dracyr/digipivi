@@ -27,16 +27,19 @@ snap len8-prob128
 tap PLAY
 wait 2000
 snap playing
-press C
+# while playing: every snap and key a whole number of steps (125 ms at the
+# factory 120 BPM) after "playing", so none lands near a step boundary
+press C 0
 wait 1500
 snap kill-held
-release C
-wait 300
+release C 0
+wait 375
 snap kill-released
 wait 1500
 snap after-kill
-tap LFO
-wait 300
+tap LFO 100 0
+wait 400
+wait 90
 snap view-playing
 tap STOP
 wait 500
