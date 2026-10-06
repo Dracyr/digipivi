@@ -42,6 +42,12 @@ if command -v "$od" >/dev/null && [ -x "$py" ]; then
 else
   echo "warning: $od or $py missing: the Unicorn crash check is skipped" >&2
 fi
+# instructions our code must not hold: traps (gcc's for a path it proves undefined), FPU,
+# EMAC, privileged (tools/opsweep.py)
+if command -v "$od" >/dev/null; then
+  python3 tools/opsweep.py "$(command -v "$od")" "$work"/out/*.work/*.o || {
+    echo "instructions above are not allowed in a mod (tools/opsweep.py)" >&2; exit 3; }
+fi
 mod=$(ls -t "$work"/out/*.elemod | head -1)
 cp "$mod" out/
 mod=out/$(basename "$mod")
