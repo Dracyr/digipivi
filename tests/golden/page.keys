@@ -17,13 +17,13 @@ wait 400
 snap euclid
 tap SYN1
 wait 300
-snap shift-reg
+snap part
 tap SYN2
 wait 300
-snap quantizer
+snap shift-reg
 tap FLTR
 wait 300
-snap part
+snap quantizer
 tap AMP
 wait 400
 snap amp-stock

@@ -32,9 +32,9 @@ Check the files against these sha256 before using them (`shasum -a 256
 
 ```
 c55b9506cf4fb8eb61859241dfd7f856a0f324a47d439991410a0eab3e4ddf65  pvbase-0.10.elemod
-5232b5c499679026427164d528cec3c02859044c5a4713d14442236f80262934  pvturing-0.10.elemod
-46e9d250d542d57d228f04c131e45f47fb6afae22c3e271159b93db6ff1b37b1  pveuclid-0.10.elemod
-0e42804ab43a896e0731c6b5820b56f4b4c210ac54e016ce6e6f6529533829a0  dn144-pv-0.10.syx
+1e531fefe5765a2ebe6594f86b3ffbdbae4102d6dbb08e1a9694b6aee8b6bc97  pvturing-0.10.elemod
+060f3283f13f4cb1c54fd27daf1bd64b3091fe571444134d5179962f412a0762  pveuclid-0.10.elemod
+886aead9a249c0ded5abceac6387cdb854e45ded4066873ee835b6cdb2cf79a4  dn144-pv-0.10.syx
 d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
 ```
 
@@ -85,7 +85,7 @@ and sounds stock.
 
 Open it: **hold a track key** (T1-T4, about half a second) on its own: the
 **MOD MENU** lists **1 EUCLID SEQUENCER** and **2 TURING MACHINE** (UP/DOWN,
-**YES** opens; each opens the page on its own section). The header shows
+**YES** opens; EUCLID SEQUENCER opens the page on EUCLID, TURING MACHINE on SHIFT REG). The header shows
 the track (`T1`), the section and its place among the installed ones
 (`1/4`). The section keys are lit while the page is open: the open one
 green, the others the mods provide blue. A short press of T1-T4 switches
@@ -96,11 +96,13 @@ PAGE work with the page open.
 | key | section | A | B | C | D | E | F | G | H |
 |---|---|---|---|---|---|---|---|---|---|
 | TRIG | EUCLID | EUCL (on/off) | DENS | CLUS | MODE | part 1 DENS | part 2 DENS | part 3 DENS | part 4 DENS |
-| FLTR | PART n | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
-| SYN1 | SHIFT REG | P.MODE (ABS/INT) | LEN | PROB | DLTA | RHO | WIN | ANCH | SEED |
-| SYN2 | QUANTIZER | PTCH (OFF/TRIG/REPL) | SCAL | MODE (modal) | RNGE (octaves) | FIFT | KEY (shown) | KBD (shown) | - |
+| SYN1 | PART n | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
+| SYN2 | SHIFT REG | P.MODE (ABS/INT) | LEN | PROB | DLTA | RHO | WIN | ANCH | SEED |
+| FLTR | QUANTIZER | PTCH (OFF/TRIG/REPL) | SCAL | MODE (modal) | RNGE (octaves) | FIFT | KEY (shown) | KBD (shown) | - |
 
-EUCLID and PART come with pveuclid, SHIFT REG and QUANTIZER with pvturing.
+EUCLID and PART come with pveuclid, SHIFT REG and QUANTIZER with pvturing;
+the keys stay put when only one is installed (the others are then the
+stock pages' keys).
 
 - **EUCLID**: **DENS** shows the hits in a loop (`16/64`) and moves one
   pulse per detent (in SPLT1; in SPLT2-4 the parts move together). Push a
@@ -111,7 +113,7 @@ EUCLID and PART come with pveuclid, SHIFT REG and QUANTIZER with pvturing.
   (FUNC held: its CLUS); a push without turning resets it. The pattern
   below shows the loop (SPLT: the parts' bounds; BOOL: a row per part) and
   the playhead.
-- **PART** (FLTR, again: the next part in play): DENS as the part's pulses
+- **PART** (SYN1, again: the next part in play): DENS as the part's pulses
   over its length, LEN (SPLT), CLUS, ROT, INV, LOGIC (BOOL, parts 2-4), SRC
   (BOOL: EUC, SR with pvturing, TRK = the track's own trigs). `-` = does not
   apply in this MODE (the knob does nothing).
@@ -134,12 +136,12 @@ EUCLID and PART come with pveuclid, SHIFT REG and QUANTIZER with pvturing.
 1. **Play** the factory pattern. Hold T1, YES: **EUCL** (A) on: track 1
    plays the generated pattern.
 2. **DENS**, **CLUS**, **MODE** to SPLT1, then DENS a detent at a time.
-3. **FLTR**: PART 1, again: PART 2 (in SPLT2+): its DENS, LEN, ROT.
-4. **MODE** BOOL2, PART 2 **SRC** SR: part 2 reads the shift register (SHIFT
+3. **SYN1**: PART 1, again: PART 2 (in SPLT2+): its DENS, LEN, ROT.
+4. **MODE** BOOL2, PART 2 (SYN1 twice) **SRC** SR: part 2 reads the shift register (SHIFT
    REG: PROB 256 keeps it, 128 changes it, 0 inverts).
-5. **QUANTIZER** PTCH TRIG: the melody; change the NOTE on the TRIG page or
+5. **QUANTIZER** (FLTR) PTCH TRIG: the melody; change the NOTE on the TRIG page or
    the keyboard's SCALE/ROOT: it follows.
-6. Without EUCL: QUANTIZER **PTCH REPL** on a pattern of your own: its trigs
+6. Without EUCL: QUANTIZER (FLTR) **PTCH REPL** on a pattern of your own: its trigs
    play the register's melody.
 7. **Freeze** a loop you like (FUNC + EUCL off, YES).
 8. **Saving**: SETTINGS > PROJECT > SAVE, reload: the settings and seeds

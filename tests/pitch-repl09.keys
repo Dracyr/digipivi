@@ -20,7 +20,7 @@ release T1
 wait 300
 tap YES
 wait 300
-tap SYN2
+tap FLTR
 wait 300
 wait 1000
 turn A +1

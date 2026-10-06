@@ -3,7 +3,7 @@
 # on steps 6 and 16), so each trig that fires plays the register's note.
 # With pveuclid installed EUCL stays off.
 include tests/golden/_open.keys
-tap SYN2
+tap FLTR
 wait 300
 snap quantizer
 turn A +1
@@ -11,7 +11,7 @@ wait 300
 turn A +1
 wait 300
 snap ptch-repl
-tap SYN1
+tap SYN2
 wait 300
 snap shift-reg
 tap PLAY

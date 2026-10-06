@@ -13,12 +13,12 @@ turn A +1
 wait 300
 turn D +4
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 turn G +1
 wait 300
 snap part1-sr
-tap SYN2
+tap FLTR
 wait 300
 turn A +1
 wait 300
@@ -27,7 +27,7 @@ wait 1000
 snap setup
 wait 3000
 snap playing
-tap SYN1
+tap SYN2
 wait 300
 turn C -8 20
 wait 300

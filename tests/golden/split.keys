@@ -1,5 +1,5 @@
 # MODE (EUCLID D) SPLT1-4: the loop split into 1-4 parts one after another,
-# their bounds as ticks in the pattern. FLTR opens PART 1 and steps through the
+# their bounds as ticks in the pattern. SYN1 opens PART 1 and steps through the
 # parts in play (PART n/m); a part's DENS (pulses over its length), LEN, CLUS,
 # ROT. Back on EUCLID, E-H turn part 1-4's DENS (FUNC held: CLUS) and a push
 # with no turn resets it. Then a loop of SPLT2 playing.
@@ -17,10 +17,10 @@ wait 300
 snap splt3
 turn D -1
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 snap part1
-tap FLTR
+tap SYN1
 wait 300
 snap part2
 turn A +2
@@ -35,7 +35,7 @@ snap part2-clus
 turn D +2
 wait 300
 snap part2-rot
-tap FLTR
+tap SYN1
 wait 300
 snap part1-again
 tap TRIG

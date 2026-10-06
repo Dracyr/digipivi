@@ -10,9 +10,9 @@ wait 300
 turn D +2
 wait 300
 snap bool2
-tap FLTR
+tap SYN1
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 snap part2
 turn F +1
@@ -31,7 +31,7 @@ steps 26
 snap playing-sr
 tap STOP
 wait 500
-tap FLTR
+tap SYN1
 wait 300
 snap part1
 turn G +2

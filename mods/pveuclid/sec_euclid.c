@@ -16,9 +16,9 @@
  *                   DN2's FUNC + Euclidean off): YES writes the loop into
  *                   the track's trigs and turns EUCL off (glue.c euc_freeze);
  *                   NO, any other key or a turn cancels.
- *   PART n (FLTR):  DENS LEN CLUS ROT / INV LOGIC SRC - (part n's own
+ *   PART n (SYN1):  DENS LEN CLUS ROT / INV LOGIC SRC - (part n's own
  *                   values, DENS as the part's pulses over its length;
- *                   SRC EUC, SR (with pvturing) or TRK: the track's own trigs; FLTR again
+ *                   SRC EUC, SR (with pvturing) or TRK: the track's own trigs; SYN1 again
  *                   steps through the active parts)
  * A value that does not apply in the track's MODE shows "-" and ignores its
  * knob: a part's LEN (locked only), LOGIC (boolean, parts 2-4), SRC
@@ -91,7 +91,7 @@ static void split_set(int t, int v)
         euc_set_part(t, i, EPP_EN, v >= 4 || i <= v);
 }
 
-/* the parts in play: FLTR steps through these */
+/* the parts in play: SYN1 again steps through these */
 static int nparts(void)
 {
     int v = split_get(pv_track());
@@ -356,11 +356,11 @@ static int part_turn(int n)
 
 static void part_again(void)
 {
-    part = (part + 1) % nparts();       /* FLTR again: the next active part */
+    part = (part + 1) % nparts();       /* SYN1 again: the next active part */
 }
 
 const struct pv_section sec_part = {
     .name = "PART", .slot = part_slot, .rows = 2,
     .get = get, .add = add, .applies = applies,
-    .title = part_title, .draw = part_draw, .turn = part_turn, .again = part_again, .per_step = 1, .page = 3,
+    .title = part_title, .draw = part_draw, .turn = part_turn, .again = part_again, .per_step = 1, .page = 1,
 };

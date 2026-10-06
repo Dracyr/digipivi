@@ -278,3 +278,12 @@ PV, after step 5:
   dnfires). Git history keeps them; the findings that cite them describe
   their versions. `src/live.c` stays: the host tests drive the engines
   through it. The Digitakt smoke (make smoke) stays.
+
+## The section keys (PV)
+
+The rhythm's two sections first, then the register's: TRIG EUCLID, SYN1
+PART (again: the next part), SYN2 SHIFT REG, FLTR QUANTIZER (was SYN1 SHIFT
+REG, SYN2 QUANTIZER, FLTR PART). A section's key is its descriptor's
+`page`; the keys stay put when one mod is missing (pveuclid alone: TRIG and
+SYN1, pvturing alone: SYN2 and FLTR; the rest are the stock pages').
+TURING MACHINE opens the page on SHIFT REG.

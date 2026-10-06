@@ -59,10 +59,10 @@ turn F -1 60
 wait 200
 release FUNC
 wait 500
-tap FLTR
+tap SYN1
 wait 300
 snap part1
-tap FLTR
+tap SYN1
 wait 300
 snap part2
 tap PLAY
@@ -73,9 +73,9 @@ wait 300
 turn D +3
 wait 500
 snap bool4
-tap FLTR
+tap SYN1
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 snap bool-part2
 wait 2000

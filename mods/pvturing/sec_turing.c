@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pvturing's sections of pvbase's SEQUENCER page (src/pv.h descriptors),
  * bound to the register engine (src/tur.h) of the active synth track:
- *   SHIFT REG (SYN1): P.MODE LEN PROB DLTA / RHO WIN ANCH SEED; the
+ *   SHIFT REG (SYN2): P.MODE LEN PROB DLTA / RHO WIN ANCH SEED; the
  *                     register's bits (newest left) at the step playing.
  *                     PROB's push (C) held writes 0 at the register's head
  *                     (KILL).
- *   QUANTIZER (SYN2): PTCH SCAL MODE RNGE / FIFT KEY KBD - (PTCH: OFF, TRIG
+ *   QUANTIZER (FLTR): PTCH SCAL MODE RNGE / FIFT KEY KBD - (PTCH: OFF, TRIG
  *                     generated trigs, REPL every trig: enum tur_pitch)
  *                     (SCAL: our 8 scales or KBD, the default: the track's
  *                     keyboard scale; KEY, KBD: read only, the key the
@@ -145,19 +145,19 @@ static void shift_draw(void *bmp)
 const struct pv_section sec_shift = {
     .name = "SHIFT REG", .slot = shift_slot, .rows = 2,
     .get = get, .add = add, .applies = applies, .label = shift_label,
-    .draw = shift_draw, .push = shift_push, .close = kill_off, .per_step = 1, .page = 1,
+    .draw = shift_draw, .push = shift_push, .close = kill_off, .per_step = 1, .page = 2,
 };
 
 const struct pv_section sec_quant = {
     .name = "QUANTIZER", .slot = quant_slot, .rows = 2,
-    .get = get, .add = add, .applies = applies, .page = 2,
+    .get = get, .add = add, .applies = applies, .page = 3,
 };
 
 /* the Mod Menu entry (core_menu): the page on SHIFT REG */
 static void menu_open(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
-    seqpage_open(1);
+    seqpage_open(2);
 }
 
 const struct pv_menu_entry tur_menu = { "TURING MACHINE", menu_open };

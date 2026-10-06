@@ -1,7 +1,7 @@
 # leuclid 0.9 (release build): ON with the defaults (MODE SPLT4) on the
-# factory pattern's 64-step track 1, part 2's density offset +32 (FLTR,
-# FLTR = PART 2, A +4), then BOOL1 (E +1: part 1 heard), then part 1's
-# source TRK (FLTR, G +2): the track plays its own stored trigs. Read with
+# factory pattern's 64-step track 1, part 2's density offset +32 (SYN1,
+# SYN1 = PART 2, A +4), then BOOL1 (E +1: part 1 heard), then part 1's
+# source TRK (SYN1, G +2): the track plays its own stored trigs. Read with
 # tools/livecheck.py (every step vs the model of the engine's settings and
 # its stored-trig mask).
 wait 1000
@@ -27,9 +27,9 @@ release T1
 wait 300
 tap YES
 wait 300
-tap FLTR
+tap SYN1
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 wait 500
 turn A +4
@@ -59,7 +59,7 @@ release T1
 wait 300
 tap YES
 wait 300
-tap FLTR
+tap SYN1
 wait 300
 wait 500
 turn G +2

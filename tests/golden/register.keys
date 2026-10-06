@@ -1,4 +1,4 @@
-# SHIFT REG (SYN1): the register's bits, newest left, move a step per step
+# SHIFT REG (SYN2): the register's bits, newest left, move a step per step
 # played. LEN, PROB (256 locked, 128 random, 0 inverts; a detent is 8), SEED,
 # a detent each (a fast many-detent turn loses detents in the firmware's
 # encoder dead zone: set lines put the register at 8 bits, PROB 128). Holding PROB's
@@ -6,7 +6,7 @@
 include tests/golden/_open.keys
 turn A +1
 wait 300
-tap SYN1
+tap SYN2
 wait 300
 snap shift-reg
 turn B -1
@@ -20,7 +20,7 @@ wait 300
 snap seed2
 set 0 SR_LEN 8
 set 0 SR_PROB 128
-tap SYN1
+tap SYN2
 wait 300
 snap len8-prob128
 tap PLAY

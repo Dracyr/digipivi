@@ -1,11 +1,11 @@
-# QUANTIZER (SYN2): PTCH TRIG, the generated trigs play the register's
+# QUANTIZER (FLTR): PTCH TRIG, the generated trigs play the register's
 # melody in the scale (SCAL), KEY its key; FIFT moves it round the circle of
 # fifths, RNGE its range in octaves; PTCH REPL: every trig that fires plays
 # the register's note, the track's own trigs too. Notes in the golden fires.
 include tests/golden/_open.keys
 turn A +1
 wait 300
-tap SYN2
+tap FLTR
 wait 300
 snap quantizer
 turn A +1

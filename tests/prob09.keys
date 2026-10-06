@@ -12,11 +12,11 @@ tap YES
 wait 400
 turn A +1
 wait 300
-tap SYN2
+tap FLTR
 wait 300
 turn A +1
 wait 300
-tap SYN1
+tap SYN2
 wait 300
 tap PLAY
 wait 3000
