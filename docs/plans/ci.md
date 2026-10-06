@@ -32,9 +32,9 @@ Every check runs by hand on PV's Mac today (`make test`, `make release`,
   targets and scripts; it holds no test logic. A check that matters runs the
   same way locally.
 - **Cache only what a hash pins.** Layers order the work so source changes
-  rebuild only what follows them (oreades' stale-beams lesson). The one cache
-  volume allowed holds downloads checked by sha256 on every use (firmware):
-  a stale entry fails the check instead of shipping.
+  rebuild only what follows them (oreades' stale-beams lesson). No cache
+  volumes: the downloads sit in a layer keyed by `fetch-refs.sh`, which
+  pins every commit and file hash.
 
 ## Container
 
@@ -50,7 +50,7 @@ One Debian bookworm image:
    base: uv's Python and the Unicorn wheel expect an FHS loader.
 3. Refs and firmware: `scripts/fetch-refs.sh` alone copied in and run,
    before the source, so the layer holds until the script (its pins)
-   changes. Firmware in a cache volume, checked by the script's sha256 lines.
+   changes.
 4. digiemu: `uv sync` and `install-patched-unicorn.sh` (a few minutes once;
    cached with the digiemu pin).
 5. The source last.
@@ -84,22 +84,24 @@ enabled in its Forgejo settings. No secrets: every download is public.
 ## Refs
 
 `fetch-refs.sh` pins each clone to the commits above (fetch the commit,
-not the head), so CI and a new checkout get what the Mac has. digikit and
-digihealth are reference reading only; the build does not use them, but the
-script fetches them anyway: one path, small.
+not the head), so CI and a new checkout get what the Mac has. It fetches
+only what a build or test uses: digikit, digihealth and the Digitone II OS
+were reading references and left it.
 
 ## Open questions
 
-- **[O] Golden parity on x86_64.** Goldens were recorded on ARM64 (Unicorn's
-  ARM64 JIT). If x86_64 replays differ, that is a finding for
-  `docs/findings/`, not a re-recording: the screens a user sees do not
-  depend on the host.
+- **[D] Golden parity on x86_64.** Goldens were recorded on ARM64 (Unicorn's
+  ARM64 JIT). `emu --platform=linux/amd64` under Rosetta (2026-10-06): all
+  11 goldens and 9 model checks pass, 9m44s including setup. The runner is
+  the second check. A difference there is a finding for `docs/findings/`,
+  not a re-recording: the screens a user sees do not depend on the host.
 - **[O] Runner time.** Estimate 12-20 min for `emu` at 2 sessions on 4 vCPU,
   more when the runner's second job runs. If too slow for PRs: `emu` on
   `main` only, PRs run `test` and `release`.
 - **[O] Elektron's URLs.** Downloads come from `wp-content/uploads/<month>/`;
-  a re-upload moves them. The cache volume hides that until it is evicted;
-  the sha256 check then fails loudly, and the fix is a new month in the script.
+  a re-upload moves them. The layer hides that until it is evicted or the
+  script changes; the download then fails loudly, and the fix is a new
+  month in the script.
 
 ## Build order
 

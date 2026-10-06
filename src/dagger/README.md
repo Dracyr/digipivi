@@ -1,0 +1,34 @@
+# Dagger module
+
+CI for digipivi. The module sets up a machine and runs the Makefile; the
+checks themselves are `make test`, `make release` and `make emu`. Plan and
+reasoning: `docs/plans/ci.md`.
+
+```sh
+dagger call test --src=.      # host tests, ~1 min cold
+dagger call release --src=.   # the release image's hashes
+dagger call emu --src=.       # goldens and model checks, ~4 min on an M3 Pro
+dagger call pr --src=.        # all three, as CI runs them
+dagger call emu --src=. --platform=linux/amd64   # the runner's architecture, under Rosetta
+```
+
+Nothing built leaves the engine: functions return logs, never a `.syx` or
+`.elemod` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
+
+## Layers
+
+Debian bookworm, the m68k toolchain copied from a `nixos/nix` stage at
+devenv.lock's nixpkgs (the Mac's gcc 16.2; the release builds to the same
+bytes), then `scripts/fetch-refs.sh` alone, then digiemu with its patched
+Unicorn, then the source. Everything before the source holds until
+`fetch-refs.sh` changes, so a source change reruns only the checks.
+
+Debian, not NixOS, as the base: uv's Python and the Unicorn wheel expect an
+FHS loader.
+
+## Engine version
+
+v0.21.9 or later. Older engines cannot load TypeScript modules since
+OpenTelemetry Go v1.47.0 (2026-10-02, an import cycle,
+open-telemetry/opentelemetry-go#9071). The runner's engine is pinned in
+nixos-config (`hosts/pumba/forgejo-runner-vm.nix`).
