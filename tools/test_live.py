@@ -61,6 +61,8 @@ def load():
     g.live_part_counts.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
     g.live_dens_step.argtypes = [ctypes.c_int] * 3
     g.live_dens_step.restype = ctypes.c_int
+    g.live_len_step.argtypes = [ctypes.c_int] * 3
+    g.live_len_step.restype = ctypes.c_int
     return g
 
 
@@ -390,6 +392,40 @@ def check_dens_step(g, fails):
                 fails.append('DENS step len %d part %d: %s' % (n, k, seen))
 
 
+def check_len_step(g, fails):
+    """LEN turns part k's length to the next one it can have per step (SPLT2-4, loops 5-64):
+    not every length is reachable (whole steps from weights), so the lengths seen over every
+    weight; from the shortest through each in turn to the longest, then back; no turn past
+    the ends."""
+    cl, cp = (ctypes.c_int * 4)(), (ctypes.c_int * 4)()
+    for n in (5, 16, 23, 64):
+        lens = (ctypes.c_int * 8)(*([16] * 8))
+        lens[0] = n
+        for split in (1, 3):
+            for k in range(split + 1):
+                g.live_init()
+                g.live_set(0, L.ON, 1)
+                for i in range(4):
+                    g.live_set_part(0, i, L.EN, int(i <= split))
+
+                def length(w=None):
+                    if w is not None:
+                        g.live_set_part(0, k, L.PLEN, w)
+                    g.live_tick(lens)
+                    g.live_part_counts(0, cl, cp)
+                    return cl[k]
+                reach = sorted({length(w) for w in range(-1280, 1281)})
+                length(-1280)
+                seen, want = [length()], [0]
+                for d in [1] * (len(reach) + 1) + [-1] * (len(reach) + 1):
+                    g.live_len_step(0, k, d)
+                    seen.append(length())
+                    want.append(max(0, min(len(reach) - 1, want[-1] + d)))
+                want = [reach[i] for i in want]
+                if seen != want:
+                    fails.append('LEN step loop %d SPLT%d part %d: %s, want %s' % (n, split + 1, k, seen, want))
+
+
 def check_seed_note(g, fails):
     """0.8: the first ON of a track with no seed takes one from the entropy source (once);
     SEED set by hand re-seeds; NOTE sets root/base and only a change rebuilds."""
@@ -565,6 +601,7 @@ def main():
     check_no_rhythm_rebuild(g, fails)
     check_trk(g, fails)
     check_dens_step(g, fails)
+    check_len_step(g, fails)
     check_seed_note(g, fails)
     check_pd_split(fails)
     for _ in range(1500):

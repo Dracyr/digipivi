@@ -555,6 +555,55 @@ int euc_dens_step(int t, int k, int steps)
     return k < 0 ? euc_set(t, EP_DENS, v) : euc_set_part(t, k, EPP_DENS, v);
 }
 
+/* Part k's length with its LEN weight offset w (tried, then put back). */
+static int len_steps(struct euc_track *tr, int k, int w)
+{
+    struct parts_cfg *c = &tr->cfg;
+    short was = c->p[k].length;
+    int lens[PARTS_N], pulses[PARTS_N];
+    c->p[k].length = (short)w;
+    parts_counts(c, loop_n(tr, tr->len), lens, pulses);
+    c->p[k].length = was;
+    return lens[k];
+}
+
+/* The last weight from w towards dir (to the end lim) whose length is still len_steps(w):
+ * the length grows with the weight, so a binary search. */
+static int len_edge(struct euc_track *tr, int k, int w, int dir, int lim)
+{
+    int c = len_steps(tr, k, w), lo = w, hi = lim;  /* lo: same length; hi: maybe not */
+    if (len_steps(tr, k, hi) == c)
+        return hi;
+    while ((hi - lo) * dir > 1) {
+        int mid = lo + (hi - lo) / 2;
+        if (len_steps(tr, k, mid) == c)
+            lo = mid;
+        else
+            hi = mid;
+    }
+    return lo;
+}
+
+int euc_len_step(int t, int k, int steps)
+{
+    struct euc_track *tr = &euc_tracks[t];
+    int v = tr->cfg.p[k].length, dir = steps < 0 ? -1 : 1, lim = dir * PARTS_WONE, a;
+    for (; steps; steps -= dir) {
+        a = len_edge(tr, k, v, dir, lim);
+        if (a == lim)
+            break;                      /* no other length that way */
+        a += dir;                       /* the first weight of the next length */
+        v = (a + len_edge(tr, k, a, dir, lim)) / 2;   /* the middle of its range */
+    }
+    return euc_set_part(t, k, EPP_LEN, v);
+}
+
+int euc_part_pulse_diff(int t, int k)
+{
+    struct euc_track *tr = &euc_tracks[t];
+    return dens_pulses(tr, k, tr->cfg.p[k].density) - dens_pulses(tr, k, 0);
+}
+
 int euc_now(int t)
 {
     if ((unsigned)t >= EUC_TRACKS)

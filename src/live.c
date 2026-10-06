@@ -184,6 +184,16 @@ int live_dens_step(int t, int k, int steps)
     return v;
 }
 
+int live_len_step(int t, int k, int steps)
+{
+    int v;
+    if ((unsigned)t >= LIVE_TRACKS || (unsigned)k >= PARTS_N)
+        return 0;
+    v = euc_len_step(t, k, steps);
+    live_gen++;
+    return v;
+}
+
 int live_view(int t, int playing, struct gen_sr *sr)
 {
     const struct gen_sr *now;

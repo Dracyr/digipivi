@@ -123,6 +123,11 @@ void euc_part_counts(int t, int *lens, int *pulses);
  * summed over the Euclid parts in play), set to the middle of the range
  * giving the new count. -> the value set. */
 int euc_dens_step(int t, int k, int steps);
+/* UI task: part k's LEN weight turned by steps of its length, one step a detent
+ * (locked mode), set to the middle of the range giving the new length. */
+int euc_len_step(int t, int k, int steps);
+/* What part k's DENS offset does: its pulses less those with no offset. */
+int euc_part_pulse_diff(int t, int k);
 /* The gate's step of track t's loop, or -1 (off, or not reached yet). */
 int euc_now(int t);
 /* The mask of the loop playing (tests). */

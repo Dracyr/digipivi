@@ -136,6 +136,8 @@ void live_part_counts(int t, int *lens, int *pulses);
  * giving the new count; stops where the count can change no more. -> the
  * value set. */
 int live_dens_step(int t, int k, int steps);
+/* LEN turned a step of part k's length per detent (euc_len_step). */
+int live_len_step(int t, int k, int steps);
 /* A free-running source for LP_SR_SEED (the glue: a hardware counter);
  * 0 = none (host tests): the seed then stays 0 and the register runs on
  * 1 + t. Read once per track, at its first LP_ON 1 with no seed; the seed
