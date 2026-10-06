@@ -5,9 +5,10 @@
  * a descriptor other mods put in the table pv_sections (src/pv.h struct
  * pv_section; pveuclid, pvturing), found by its page key. A page key no
  * installed mod fills is the stock page's (it closes the page, as any stock
- * key); the title counts the installed sections (EUCLID 1/4).
+ * key).
  * While open:
- *   ev_draw clears the composed frame and draws the title bar, the
+ *   ev_draw clears the composed frame and draws the top (the track, the
+ *     section's title on a white bar), the
  *     section's own drawing and its slots (name over value);
  *   ev_key offers each key to the section first; then takes only the
  *     page's keys: TRIG..LFO pick the section (its key again: its again()),
@@ -310,25 +311,27 @@ static void draw_slot(void *bmp, const struct pv_section *sec, const struct pv_s
 void seqp_draw(void *bmp, void *ctrl)
 {
     const struct pv_section *sec = sec_of(section);   /* open: always an installed one */
-    int i, n, k;
+    int i;
     (void)ctrl;
     if (!open_)
         return;
     FILLRECT(bmp, 0, 0, 127, 63, 0);                   /* the whole frame is ours */
-    FILLRECT(bmp, 0, 54, 127, 63, 1);                  /* title bar */
-    FILLRECT(bmp, 1, 55, 126, 62, 0);
+    /* the top, rows 55-63 (PV's frame): the track in a rounded box (x 0-13), and
+     * the section's title black on a white bar (x 16-127, its right end rounded) */
+    FILLRECT(bmp, 1, 63, 12, 63, 1);
+    FILLRECT(bmp, 1, 55, 12, 55, 1);
+    FILLRECT(bmp, 0, 56, 0, 62, 1);
+    FILLRECT(bmp, 13, 56, 13, 62, 1);
     TEXTF(bmp, FONT5, 3, 57, -1, "T%d", pv_track() + 1);
     if (sec->title)
         sec->title(bmp);
     else
-        TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "%s", sec->name);
-    for (i = n = k = 0; i < PV_SECTIONS; i++)  /* the installed sections: this one's place */
-        if (sec_of(i)) {
-            n++;
-            if (i <= section)
-                k = n;
-        }
-    TEXTF(bmp, FONT5, 110, 57, -1, "%d/%d", k, n);
+        TEXTBOX(bmp, FONT5, PV_TITLE_X, 57, 1, 0, "XXXXXXXXXX", "%s", sec->name);
+    FILLRECT(bmp, 16, 55, 127, 63, -1);                /* white text on black, inverted */
+    FILLRECT(bmp, 127, 63, 127, 63, 0);                /* the right end rounded, */
+    FILLRECT(bmp, 127, 55, 127, 55, 0);
+    FILLRECT(bmp, 15, 63, 15, 63, 1);                  /* the top and bottom rows from x 15 */
+    FILLRECT(bmp, 15, 55, 15, 55, 1);
     if (sec->draw)
         sec->draw(bmp);
     for (i = 0; sec->slot && i < 4 * sec->rows; i++)

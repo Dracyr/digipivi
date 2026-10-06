@@ -287,3 +287,11 @@ REG, SYN2 QUANTIZER, FLTR PART). A section's key is its descriptor's
 `page`; the keys stay put when one mod is missing (pveuclid alone: TRIG and
 SYN1, pvturing alone: SYN2 and FLTR; the rest are the stock pages').
 TURING MACHINE opens the page on SHIFT REG.
+
+## The top (PV's frame)
+
+As the stock pages: rows 55-63 hold the track in a rounded box (x 0-13,
+white outline, `T1` white) and the section's title black on a white bar (x
+15/16-127, the right end rounded); the bar is drawn as white text on black
+and inverted (fillRect with a negative colour). The n/n count is gone. The
+sections draw below as before (titles centre on `PV_TITLE_X`, 72).

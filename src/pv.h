@@ -69,6 +69,7 @@ extern const struct pv_register *const pv_register[];
 #define PV_KEY_YES  13
 #define PV_KEY_NO   14
 #define PV_SW_TICKS 30                  /* ~1 s of UI ticks: a switch's ON/OFF, an error */
+#define PV_TITLE_X 72                   /* a title's centre (on the bar, x 16-127; y 57) */
 
 /* a slot's value as drawn: the section's get() */
 enum {
@@ -97,7 +98,8 @@ struct pv_section {
     int (*applies)(const struct pv_slot *b);        /* 0: "-", and the knob does nothing */
     /* optional (0: none) */
     const char *(*label)(const struct pv_slot *b);  /* the name shown in b->name's place, or 0 */
-    void (*title)(void *bmp);           /* the title in name's place */
+    void (*title)(void *bmp);           /* the title in name's place: white text at y 57, centred on
+                                         * PV_TITLE_X (the frame inverts the bar after it) */
     void (*draw)(void *bmp);            /* before the slots */
     int (*key)(int id, unsigned flags); /* first refusal on a key with the section shown: 1 taken */
     int (*turn)(int n);                 /* before encoder n's turn: 1 taken (the turn does nothing) */

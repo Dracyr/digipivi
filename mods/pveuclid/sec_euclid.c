@@ -339,7 +339,7 @@ const struct pv_section sec_euclid = {
 static void part_title(void *bmp)
 {
     part_clamp();
-    TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "PART %d/%d", part + 1, nparts());
+    TEXTBOX(bmp, FONT5, PV_TITLE_X, 57, 1, 0, "XXXXXXXXXX", "PART %d/%d", part + 1, nparts());
 }
 
 static void part_draw(void *bmp)

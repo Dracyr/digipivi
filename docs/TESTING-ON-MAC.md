@@ -31,10 +31,10 @@ Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
-c55b9506cf4fb8eb61859241dfd7f856a0f324a47d439991410a0eab3e4ddf65  pvbase-0.10.elemod
+37bbdb17f771ebd9e77fc6b824116146249430e0dbe007dd183fa54e0edaf90b  pvbase-0.10.elemod
 1e531fefe5765a2ebe6594f86b3ffbdbae4102d6dbb08e1a9694b6aee8b6bc97  pvturing-0.10.elemod
-060f3283f13f4cb1c54fd27daf1bd64b3091fe571444134d5179962f412a0762  pveuclid-0.10.elemod
-886aead9a249c0ded5abceac6387cdb854e45ded4066873ee835b6cdb2cf79a4  dn144-pv-0.10.syx
+28496f896d4b471a0123d20058b2f154e432d54dcac93642265f149b03fd7df0  pveuclid-0.10.elemod
+1b02e46ab65ee341f58aa8468288a7cd171f5660a26627dde0e63927b2724d1e  dn144-pv-0.10.syx
 d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
 ```
 
@@ -85,9 +85,9 @@ and sounds stock.
 
 Open it: **hold a track key** (T1-T4, about half a second) on its own: the
 **MOD MENU** lists **1 EUCLID SEQUENCER** and **2 TURING MACHINE** (UP/DOWN,
-**YES** opens; EUCLID SEQUENCER opens the page on EUCLID, TURING MACHINE on SHIFT REG). The header shows
-the track (`T1`), the section and its place among the installed ones
-(`1/4`). The section keys are lit while the page is open: the open one
+**YES** opens; EUCLID SEQUENCER opens the page on EUCLID, TURING MACHINE on SHIFT REG). The top shows
+the track (`T1`, boxed) and the section's name on a white bar, as the
+stock pages do. The section keys are lit while the page is open: the open one
 green, the others the mods provide blue. A short press of T1-T4 switches
 the page to that track; **NO** closes it; any other key (AMP, LFO, KEYBOARD,
 GLOBAL, ...) closes it and does its own job. PLAY, STOP, RECORD, FUNC and
