@@ -104,19 +104,14 @@ were reading references and left it.
 
 ## Open questions
 
-- **[D] Golden parity on x86_64.** Goldens were recorded on ARM64 (Unicorn's
-  ARM64 JIT). `emu --platform=linux/amd64` under Rosetta (2026-10-06): all
-  11 goldens and 9 model checks pass, 9m44s including setup. The runner is
-  the second check. A difference there is a finding for `docs/findings/`,
-  not a re-recording: the screens a user sees do not depend on the host.
-- **[O] Runner time.** Estimate 12-20 min for `emu` at 2 sessions on 4 vCPU,
-  more when the runner's second job runs. If too slow for PRs: `emu` on
-  `main` only, PRs run `test` and `release`.
+- **[V] Golden parity on x86_64**, on the runner and under Rosetta
+  (docs/findings/ci.md).
+- **[D] Runner time.** 15m10s cold for `pr`; warm unmeasured
+  (docs/findings/ci.md). Fine for PRs so far.
 - **[O] Elektron's URLs.** Downloads come from `wp-content/uploads/<month>/`;
   a re-upload moves them. The layer hides that until it is evicted or the
   script changes; the download then fails loudly, and the fix is a new
   month in the script.
-
 - **[O] The workflow token.** Whether Forgejo's automatic token may create
   releases is unchecked; if not, a repo secret with a scoped token.
 
