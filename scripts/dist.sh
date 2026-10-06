@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # What a release distributes, after make release: out/dist/ with the three mods' .elemod files,
-# SHA256SUMS and NOTES.md (the OS and the core they are built against). Only .elemod files:
+# SHA256SUMS, NOTES.md (the OS and the core they are built against) and the resource report
+# (RESOURCES.md, resources.json: tools/resources.py). Only .elemod files:
 # never a .syx, .bin or anything else built from the stock OS (AGENTS.md, rule 1).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,6 +11,8 @@ os=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["os"
 rm -rf out/dist && mkdir -p out/dist
 for m in pvbase pvturing pveuclid; do cp "out/$m-$ver.elemod" out/dist/; done
 (cd out/dist && sha256sum *.elemod > SHA256SUMS)
+# memory, stack and (after make load) load per mod: modwerk's resource fields
+python3 tools/resources.py out/dist > /dev/null
 cat > out/dist/NOTES.md <<EOF
 pv $ver: pvbase, pveuclid (EUCLID SEQUENCER) and pvturing (TURING MACHINE) for the
 Digitone mk1 and Digitone Keys, OS $os only (elekloader refuses another OS).
@@ -22,5 +25,7 @@ release): build it with elekloader's SDK at that commit (\`mods/core-dn1\`); its
 \`\`\`
 $(cat out/dist/SHA256SUMS)
 \`\`\`
+
+$(cat out/dist/RESOURCES.md)
 EOF
 ls out/dist

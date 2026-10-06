@@ -70,10 +70,11 @@ make test                     # every host test (generators, parts, live engine,
                               # with $CC (default cc); ColdFire size checks with the cross compiler
 make release  # the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-0.10.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
-make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings
+make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), pv (all; default)
-make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table
+make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
+make load     # each mod's CPU share on digiemu's cycle model (~12 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
 ```
@@ -101,6 +102,11 @@ encoder dead zone); put a value in place with a `set` line (skipped when
 its engine is not installed). Goldens must replay the same with
 `DIGIEMU_EXACT=1` (docs/findings/split.md).
 
+`make release` also bounds each entry point's stack (`tools/stackcheck.py`, from gcc's call
+graphs: budgets in `tests/stack.budget`, indirect calls resolved in `tests/stack.calls`; a new
+one fails until listed), and `scripts/dist.sh` writes the resource report modwerk asks for
+(`tools/resources.py`: memory, stack, load).
+
 `scripts/build-mod.sh` runs `tools/ucbug.py`: it refuses code that Unicorn's
 ARM64 JIT (digiemu on a Mac, stock Unicorn too) dies on with SIGILL, a `subx`
 borrowing from a constant, which gcc makes of `((u64)1 << n) - 1`. Use
@@ -119,7 +125,9 @@ Emulator tools (DNOS=1.44, a settled fwcheck work folder; scripts as
 of a track vs the model of the engine's settings read from RAM, plus notes),
 `tools/srcheck.py --pitch` (the register's rhythm and melody vs the model;
 the quantizer read from RAM per note), `tools/freezecheck.py`,
-`tools/costprobe.py` (executed bytes per call of the mod's entry points), `tools/ledsnap.py`,
+`tools/costprobe.py` (executed bytes per call of the mod's entry points, against
+`tests/cost-s1.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
+(each patch site keeps the registers, SR and stack its caller relies on), `tools/ledsnap.py`,
 `tools/kbdtable.py` (the firmware's keyboard scales vs the mod's copy); livecheck
 and srcheck take `--png DIR`, `tools/runkeys.py` writes PNGs for the rest. Note: `ref/digiemumac`
 resolves to a path outside the repo, so pass fwcheck absolute paths (a

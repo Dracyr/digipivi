@@ -1,7 +1,8 @@
 # Plan: quality gates, and the numbers modwerk publishes
 
-Status: plan (2026-10-06). PV: all five checks wanted; publish on modwerk
-(elekloader is merging into it) once the Forgejo repo is public.
+Status: checks 1-6 done (2026-10-06; results: docs/findings/quality.md); the modwerk
+submission open. PV: all checks wanted; publish on modwerk (elekloader is merging into
+it) once the Forgejo repo is public.
 
 ## Why
 
@@ -36,11 +37,13 @@ modwerk itself has no stack, cycle or ABI analysis for ColdFire mods
    (interrupt), `seqp_enc` 10776, `euc_tick` 94900, `tur_tick` 283768.
    Ceilings sit above these with room for the seed's variation; a deliberate
    slowdown raises one in the same commit, with the reason.
-3. **The resource report**, printed by CI and written next to the release:
+3. **The resource report** (`tools/resources.py`, in `scripts/dist.sh`), written next
+   to the release:
    per mod, `memoryBytes` (`.run` + `.bss` + its table entries, from the link)
    and `fastBytes`; the stack bound per entry point; the load: the mods'
-   share of the main CPU's executed instructions while cost-s1's pattern
-   plays (method `emulator`, those conditions).
+   share of the main CPU's core cycles on digiemu's cycle model
+   (`tools/loadprobe.py`, ~12 min: `make load`, emu-full and releases only)
+   while cost-s1's pattern plays (method `emulator`, those conditions).
 4. **Stack bounds.** gcc's `-fcallgraph-info=su` (code unchanged: checked with
    `-fstack-usage`, the same bytes) gives each function's frame and calls;
    `tools/stackcheck.py` walks them from each entry point, resolving our
@@ -48,15 +51,16 @@ modwerk itself has no stack, cycle or ABI analysis for ColdFire mods
    and fails above a budget. Firmware callees (the text and rectangle calls)
    are outside the bound and named. Largest frames now: `gen_interp` 404,
    `euc_tick` 236, `draw_pattern` 156.
-5. **The hook ABI** under Unicorn, after modwerk's
-   `sdk/elemod/core/tests/events-cpu.py`: each `pv_site_*` stub and event
-   handler entered with SR and scratch registers dirtied; asserts the
-   callee-saved registers, SR (the stubs replace stock instructions whose
-   flags the caller may test), SP, the caller's stack and EMAC state come back
-   unchanged, and a guard below the stack is intact.
+5. **The hook ABI**, after modwerk's `sdk/elemod/core/tests/events-cpu.py` but on
+   real calls: `tools/abicheck.py` checks every call of each patch site during
+   two stories (5478 calls): only the site's own registers change, SR's system
+   byte, SP and the caller's stack stay. Unicorn exposes no EMAC registers, so
+   EMAC is check 6's: no EMAC instruction in our code. The event handlers are
+   gcc's C, whose ABI the compiler keeps; the risk was the assembly stubs.
 6. **The opcode sweep.** elekloader rejects ILLEGAL, LINEF and FPU opcodes at
-   patch sites only; sweep each mod's own code with its decoder
-   (`isa/coldfire.py`), as `tools/ucbug.py` does for its pattern.
+   patch sites only; `tools/opsweep.py` sweeps each mod's code (objdump, the
+   inline switch tables skipped by gcc's own bound) for traps, FPU, EMAC and
+   privileged instructions. It found three `trap #7`s gcc planted.
 
 ## Build order
 

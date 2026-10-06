@@ -14,6 +14,8 @@ const NIX_IMAGE = "nixos/nix:2.35.2"
 const DEBIAN_IMAGE = "debian:bookworm"
 const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
+// make emu with sessions for two thirds of the cores (~1.5 cores each)
+const EMU = ["bash", "-c", "EMU_JOBS=$(( $(nproc) * 2 / 3 > 0 ? $(nproc) * 2 / 3 : 1 )) make emu"]
 
 // Source filter for every `src` argument. The TS introspector evaluates decorator
 // arguments without module-level bindings, so the literal is repeated. Keep in sync:
@@ -60,7 +62,7 @@ export class Digipivi {
     platform?: Platform,
   ): Promise<string> {
     return await this.emulator(src, platform)
-      .withExec(["bash", "-c", 'EMU_JOBS=$(( $(nproc) * 2 / 3 > 0 ? $(nproc) * 2 / 3 : 1 )) make emu'])
+      .withExec(EMU)
       .stdout()
   }
 
@@ -80,7 +82,7 @@ export class Digipivi {
 
   /**
    * What a release distributes (scripts/dist.sh): the three mods' .elemod files,
-   * SHA256SUMS and NOTES.md. Never a .syx.
+   * SHA256SUMS, NOTES.md and the resource report (no load: that is the release's). Never a .syx.
    */
   @func()
   mods(
@@ -103,15 +105,19 @@ export class Digipivi {
     repo = "pv/digipivi",
   ): Promise<string> {
     await this.pr(src)
-    return await this.dist(src)
+    return await this.dist(src, undefined, true)
       .withSecretVariable("FORGEJO_TOKEN", token)
       .withExec(["scripts/publish-release.sh", tag, server, repo])
       .stdout()
   }
 
-  dist(src: Directory, platform?: Platform): Container {
-    return this.emulator(src, platform)
-      .withExec(["make", "release"])
+  /**
+   * out/dist (scripts/dist.sh). load: with each mod's CPU share (make load, ~12 min on
+   * make emu's boot, the same exec as emu's so its cache holds), for releases.
+   */
+  dist(src: Directory, platform?: Platform, load = false): Container {
+    const built = this.emulator(src, platform)
+    return (load ? built.withExec(EMU).withExec(["make", "load"]) : built.withExec(["make", "release"]))
       .withExec(["scripts/dist.sh"])
   }
 

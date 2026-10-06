@@ -31,16 +31,16 @@ def _fast_idle():
     sesmod.longrun.build = fast
 
 
-def session(folder):
+def session(folder, timing=None):
     """-> a fresh Session on FOLDER's settled snapshot, with fwcheck's run settings
-    (and fast_idle, _fast_idle)."""
+    (and fast_idle, _fast_idle). timing: emu.cftiming.CycleClock's options (the cycle clock)."""
     from emu.session import Session
     _fast_idle()
     syx = glob.glob(os.path.join(folder, '*.syx'))[0]
     paths = bs.FirmwarePaths(folder, os.path.basename(syx), os.path.join(emu_root, 'devices'))
     os.environ.update(paths.env())
     dev, _ = devmod.identify(paths.syx)
-    return Session(paths.gui, paths.syx, hle=False, ddr=dev.ddr_bytes or 128 << 20)
+    return Session(paths.gui, paths.syx, hle=False, ddr=dev.ddr_bytes or 128 << 20, timing=timing)
 
 
 def one(folder, text):
