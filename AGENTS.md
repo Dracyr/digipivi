@@ -63,9 +63,8 @@ scripts/fetch-refs.sh
 ```bash
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
-make test                     # every host test (generators, parts, live engine, pitch)
-# with the ColdFire size checks, outside `devenv shell` (it has no host gcc):
-PATH="$PATH:$PWD/.devenv/profile/bin" ELEKLOADER_CROSS=m68k-unknown-linux-gnu- make test
+make test                     # every host test (generators, parts, live engine, pitch), built
+                              # with $CC (default cc); ColdFire size checks with the cross compiler
 make release  # the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-0.10.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks, ~4 min (~2.5 booted)

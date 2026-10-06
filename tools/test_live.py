@@ -29,7 +29,7 @@ FILES = ('live.c', 'euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'live.so')
-    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out] +
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out] +
                           [os.path.join(SRC, f) for f in FILES])
     g = ctypes.CDLL(out)
     g.live_init.argtypes = []
@@ -493,7 +493,7 @@ def check_pd_split(fails):
     defs += ['-Wno-unknown-warning-option', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast',
              '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']
     srcs = ['euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c']
-    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-o', out] + defs +
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-o', out] + defs +
                           [stub, os.path.join(mods, 'pveuclid', 'glue.c'), os.path.join(mods, 'pvturing', 'glue.c')] +
                           [os.path.join(SRC, f) for f in srcs])
     h = ctypes.CDLL(out)

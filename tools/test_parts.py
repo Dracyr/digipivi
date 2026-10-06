@@ -32,7 +32,7 @@ class CCfg(ctypes.Structure):
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'parts.so')
-    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
                            os.path.join(SRC, 'parts.c'), os.path.join(SRC, 'gen.c')])
     g = ctypes.CDLL(out)
     g.parts_pattern.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int]
