@@ -1,0 +1,129 @@
+# Split steps 1 and 2: engine modules, page frame and section descriptors (DN OS 1.44)
+
+Status: steps 1 and 2 of [docs/plans/split.md](../plans/split.md) done, still
+one mod (leuclid 0.9, core-dn1 2.2). Tags as in
+[seqpage08.md](seqpage08.md).
+
+## Step 1: clock, register and rhythm modules (586bb0c)
+
+The emulator suite was still running at step 1's commit; it is closed here,
+on the step-1 release build (`dn144-live-euclid.syx` 43ea31d7, which also
+has the DENS pulse step, 2beb96a) and the pitch-test build of the same code.
+
+| check | result |
+|---|---|
+| fwcheck (release, test, pitch-test, and the pre-split 51a8a10 baseline) | boot pass; run: only stock's documented 0x12a read |
+| livecheck clus09, partsview09, lock09, dens09, prob09 | 66, 66, 325, 64, 41 steps, 0 differ **[V]** |
+| freezecheck freeze09 | OK (mask = stored trigs) |
+| srcheck pitch08 --pitch, pitch-repl09 --repl (pitch-test build) | 8 loops MATCH, 186 notes; 58 notes **[V]** |
+| arpprobe arp09, ledsnap (seqpage09, page-rec09, live-leds08) | as 0.9's findings |
+
+**Cost** (`tools/costprobe.py`, executed code bytes per call of the mod's own
+code; `tests/cost-s1.keys`: BOOL with part 1 on SRC SR, PTCH TRIG, playing,
+then PROB and DENS turned) **[D]**:
+
+| | pre-split (51a8a10) | step 1 |
+|---|---|---|
+| `live_gate`, per call | mean 71, max 138 | mean 195, max 582 (SR parts evaluated at the gate) |
+| `live_tick` playing, idle | mean 1462, max 2798 | mean 2434, max 3766 |
+| `live_tick`, PROB turns | max 225560 | max 194386, **0 rhythm rebuilds** |
+| `live_tick`, DENS turns | max 210996 | max 62196 |
+
+The gate costs ~4x more but stays under 600 bytes (tens of instructions per
+part); a register change no longer rebuilds the rhythm (counted by writes to
+`live_rhythm_builds`).
+
+## Step 2: the page frame and section descriptors
+
+`seqpage.c` is now the frame only: open/close, key routing, encoders (the
+4-count detent, the push's 4x), the section-key LEDs, the per-step redraw,
+the title bar and the generic slot drawing (name over value: number,
+signed, text, note, switch, a/b, CLUS slider). It knows nothing of the
+engine's settings. Each section is a `struct pv_section` (seqpage.h):
+its 8 slots, `get`/`add`/`applies`, and optional `label`, `title`, `draw`,
+`key` (first refusal), `turn`, `push` (to the section the encoder was pushed
+on), `again`, `close`, `tick` and `per_step`.
+
+- `sec_euclid.c`: EUCLID and PART (the split, part pages, E-H, the pattern,
+  freeze and its YES/NO).
+- `sec_turing.c`: SHIFT REG (KILL), QUANTIZER and VIEW.
+- MUTATE stays the frame's placeholder.
+
+The table `pv_sections[6]` is what step 4 turns into a cross-mod table.
+Gone with it: the page's debug counters (they were drawn only in the test
+builds).
+
+Check: every script of step 1's suite on the step-2 release build, and each
+screen and LED frame compared with step 1's.
+
+| | result |
+|---|---|
+| model checks (livecheck x5, freeze, srcheck pitch/repl/sr, arp) | all pass, as step 1 **[V]** |
+| screens, LED frames | identical, except where the register's seed or an encoder's timing differs (below) |
+| cost | `seqp_enc` per turn 704-714 bytes (step 1: 1108-1116); gate and tick unchanged |
+
+Two things made builds look different when they were not:
+
+- **The seed.** A track's first ON takes its seed from a hardware counter
+  (`le_entropy`); its value moves with the code's timing, so every screen
+  showing the register differed (seed 5700 vs 26646). `tests/fixed-seed.keys`
+  sets the seed first; with it seqpage09, encpush09 and the LED frames are
+  identical.
+- **Encoder timing.** The same key script turned single detents into
+  different results on two builds of the same engine: on step 1 euclid-view09's
+  `turn G +1` / `turn F +1` on PART 4 were lost (SRC stayed EUC), on step 2
+  they landed; prob09's snap 30 ms after an 8-detent turn showed PROB 136 on
+  one and 200 on the other (the same 1.5 s later). The firmware's encoder
+  driver has a dead zone with a time-based recovery (digiemu's
+  devices/digitone.toml), so where a turn falls against it depends on the
+  code before it. **[D]** Scripts must give a turn time to land and snap
+  after it settles.
+
+Also: some 0.9 scripts no longer test what they name: seqpage09 turns E for
+MODE (MODE is D since the E-H part knobs), so its "split2" screen shows
+SPLT4 with part 1's DENS changed.
+
+## Testing: the release build only
+
+The emulator test builds (test, srtest, pitchtest: `-DLE_TEST` presets at
+boot) are gone. A key script presets the engine itself
+(`tools/keyscript.py`): `set T NAME V` / `setpart T K NAME V` run the mod's
+own `live_set` / `live_set_part` on the emulated CPU at its next UI tick
+(the arguments pushed, a return to `le_tick`, the stack restored there), so
+derived state follows as for a knob. Every tool takes such scripts.
+Checked: srcheck pitch08 on the release build with the preset as set lines:
+the same 8 loops and 186 notes as the pitch-test build **[V]**. (Setting the
+preset on top of the pitch-test build's own one re-seeds a running register
+and fails, as it should.)
+
+One boot per round instead of three: fwcheck's first-boot settle is ~150 s
+of a ~200 s check per build, and a check script runs at about a third of
+real time, one emulator at a time.
+
+## Goldens per feature
+
+`make emu` (`scripts/emu-suite.sh`): build, boot (skipped for a build
+already booted), then
+- **goldens**, `tests/golden/*.keys`: page, euclid, split, bool, register,
+  melody, freeze, leds, arp, each written as what a user does, with a fixed
+  seed. Per snap `tools/golden.py` records the screen, the key LEDs and the
+  steps fired with their notes, and compares with
+  `tests/golden/NAME/golden.json` (PNGs beside it, for review);
+- **model checks**: livecheck (lock09, clus09, partsview09, dens09, prob09),
+  freezecheck (freeze09), srcheck (sr, pitch08, pitch-repl09).
+
+Recorded on the final build of this change, then replayed **[V]**:
+
+| replay | result |
+|---|---|
+| the same build again | 9 features, 88 snaps: all the same (a run is deterministic) |
+| the step-2 build | all the same but the TEMPO LED (blinks on the beat; left out of the compare) |
+| the step-1 build | all the same |
+
+So step 2 (the frame and descriptors) and the counters' removal change
+nothing a user sees or hears. Each golden's PNGs were read: every story
+does what it says (the first draft of two did not: euclid ran in SPLT4,
+where a DENS detent moves all four parts, and register's fast turns lost
+detents; both fixed). The 0.4-0.8 scripts, the 0.9 screen scripts the
+goldens replace and the stock-firmware probes are gone (git history keeps
+them; the findings that cite them describe their versions).

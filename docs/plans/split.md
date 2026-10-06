@@ -1,6 +1,6 @@
 # Plan: split leuclid into pvbase, pveuclid (rhythm) and pvturing (pitch)
 
-Status: plan (2026-10-05), not started. PV: worth doing; the parts must keep
+Status: plan (2026-10-05); steps 1-2 done (2026-10-06, see "Order of work"). PV: worth doing; the parts must keep
 working together: generated trigs get the register's pitch, and set trigs
 (with their p-locks) stay distinct from overlaid ones.
 
@@ -135,6 +135,9 @@ and read after a pattern load.
   `core_patdata`; pvbase would then shrink to the page frame.
 
 ## Order of work (each step shippable, the suite green at each)
+
+Status (2026-10-06): steps 1 and 2 done (docs/findings/split.md); the
+suite is `make emu` (goldens per feature + model checks, release build).
 
 1. **Refactor inside the one mod, no behaviour change.** Split `live.c` into
    `clock` (gate parity/last), `rhythm` (parts, masks, rows, freeze snapshot)
