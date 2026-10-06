@@ -1,0 +1,94 @@
+# Navigation with the SEQUENCER page open (mods/pvbase/seqpage.c): what each key does.
+# Stay open, the key going to the firmware: RECORD (grid recording), the trig keys
+# (placing trigs; the trig LEDs show them), PAGE (the trig page), T1-T4 (the page
+# follows the track). Close the page, then stock as on its own page: a page key no
+# section fills (LFO), the arrows, the stock pages and popups (TEMPO, PTN), any key
+# with FUNC held (FUNC+PAGE: the pattern's length), NO. Snaps wait out the stock
+# screen's transitions (tests/golden/leds.keys).
+include tests/golden/_open.keys
+turn A +1
+wait 300
+tap RECORD
+wait 1000
+snap rec
+tap 3
+wait 1000
+snap rec-trig3
+tap 3
+wait 1000
+snap rec-trig3-off
+tap RECORD
+wait 1000
+snap norec
+tap PAGE
+wait 2000
+snap page2
+tap PAGE
+wait 400
+tap PAGE
+wait 400
+tap PAGE
+wait 2000
+snap page1
+tap T3
+wait 1000
+snap t3
+tap T1
+wait 1000
+tap LFO
+wait 2000
+snap lfo-closes
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 1000
+snap reopened
+tap UP
+wait 2000
+snap up-closes
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 1000
+tap TEMPO
+wait 2000
+snap tempo-closes
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 1000
+tap PTN
+wait 1000
+snap ptn-closes
+tap NO
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 1000
+press FUNC
+wait 100
+tap PAGE
+wait 300
+release FUNC
+wait 2000
+snap func-page-closes
+tap NO
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 1000
+tap NO
+wait 1000
+snap no-closes

@@ -1,13 +1,10 @@
 # The trig keys in grid recording (RECORD): a generated trig is blue, a
 # stored one red; DENS turned on the page shows at once; PAGE (with the
 # page open) moves the trig page, the page LEDs follow; playing, the
-# playhead is white. (The snaps wait out the stock screen's transitions: the
-# parameter value after a turn, the title after PAGE; they move with the
-# code's timing.)
+# playhead is white. The page stays open through RECORD, TRIG and PAGE
+# (tests/golden/nav.keys); the snaps wait out screen transitions.
 include tests/golden/_open.keys
 turn A +1
-wait 300
-tap NO
 wait 300
 tap RECORD
 wait 300

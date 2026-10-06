@@ -31,6 +31,12 @@ fix), Digitone mk1 OS 1.44.
   `seqp_enc` 10776, `euc_tick` 94972, `tur_tick` 286080.
 - **[D] A golden that moved with timing.** tests/golden/leds.keys snapped the stock screen
   mid-transition (VEL's value after a fast two-detent turn, the title scrolling after
-  PAGE); the smaller pvbase flipped it. Now one detent at a time and settled snaps. Its
-  comment's "DENS turned on the page" turns VEL on the stock page (the page is closed by
-  then): **[O]** whether the story should open the page first.
+  PAGE); the smaller pvbase flipped it. Now one detent at a time and settled snaps. It
+  also closed the page with NO before RECORD, so it turned VEL on the stock page, not
+  DENS on ours: now it keeps the page open, as its comment says.
+- **[D] Navigation** (tests/golden/nav.keys, every key class with the page open): FUNC +
+  PAGE, + T1-T4, + PLAY reached the firmware with the page still open (the pass-through
+  keys were tested before FUNC), so the length setup ran invisibly under it: fixed. The
+  trig keys now pass through with the page open (PV: place trigs while watching the
+  rhythm). TEMPO, PTN and BANK passed through draw under the page (it draws the whole
+  frame; PTN + a trig key changed the pattern unseen), so they close it, as before.

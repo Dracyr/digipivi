@@ -15,11 +15,14 @@
  *     NO closes (and its release is taken too), the encoder pushes A-H:
  *     held, their turns go 4x as fast (push/let go: the section's push()).
  *     PLAY/STOP/RECORD, FUNC (a modifier), PAGE (the sequencer's trig page:
- *     the trig LEDs show it) and T1-T4 go to the firmware with the page
- *     open (a track key selects the track: the page follows it, seqp_tick
- *     redraws on a change of the active track). Any other key, and any key
- *     with FUNC held, closes the page and goes to the firmware: KEYBOARD,
- *     GLOBAL, the menus work at the first press;
+ *     the trig LEDs show it), the trig keys (placing trigs in grid
+ *     recording) and T1-T4 go to the firmware with the page open (a track
+ *     key selects the track: the page follows it, seqp_tick redraws on a
+ *     change of the active track). Any other key, and any key but an
+ *     encoder push with FUNC held, closes the page and goes to the
+ *     firmware: KEYBOARD, GLOBAL, TEMPO, PTN, the menus, FUNC+PAGE (the
+ *     length) work at the first press (a stock popup would draw under the
+ *     page: tests/golden/nav.keys);
  *   ev_enc takes every encoder: the section's turn(), then its add() on
  *     the slot.
  * The stock view underneath (the SOUND menu) stays where it was.
@@ -38,6 +41,8 @@
 #define KEY_STOP_ 12
 #define KEY_REC_  10
 #define KEY_PAGE_ 19
+#define KEY_STEP1_ 26                   /* trig keys 1..16 = 26..41 */
+#define KEY_STEP16_ 41
 #define KEY_TRIG_ 20
 #define KEY_LFO_  25
 #define KEY_T1_   42
@@ -138,7 +143,13 @@ int seqp_key(void *brain, void *ev)
     }
     if (sec->key && sec->key(id, flags))
         return 1;
-    if (id == KEY_PLAY_ || id == KEY_STOP_ || id == KEY_REC_ || id == PV_KEY_FUNC || id == KEY_PAGE_)
+    if ((flags & 2) && id != PV_KEY_FUNC && !(id >= KEY_ENC_A_ && id <= KEY_ENC_H_)) {
+        if (press)                      /* FUNC + a key: stock's, the page closed (FUNC+PAGE: length) */
+            seqpage_close();
+        return 0;
+    }
+    if (id == KEY_PLAY_ || id == KEY_STOP_ || id == KEY_REC_ || id == PV_KEY_FUNC || id == KEY_PAGE_
+        || (id >= KEY_STEP1_ && id <= KEY_STEP16_))
         return 0;
     if (id >= KEY_T1_ && id <= KEY_T4_) {
         dirty = 1;
