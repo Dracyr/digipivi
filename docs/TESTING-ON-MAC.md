@@ -90,33 +90,38 @@ the track (`T1`, boxed) and the section's name on a white bar, as the
 stock pages do. The section keys are lit while the page is open: the open one
 green, the others the mods provide blue. A short press of T1-T4 switches
 the page to that track; **NO** closes it; any other key (AMP, LFO, KEYBOARD,
-GLOBAL, ...) closes it and does its own job. PLAY, STOP, RECORD, FUNC and
-PAGE work with the page open.
+GLOBAL, TEMPO, PTN, ...), and any key with FUNC held (FUNC+PAGE: the length),
+closes it and does its own job. PLAY, STOP, RECORD, FUNC, PAGE and the trig
+keys (placing trigs in grid recording) work with the page open.
 
 | key | section | A | B | C | D | E | F | G | H |
 |---|---|---|---|---|---|---|---|---|---|
-| TRIG | EUCLID | EUCL (on/off) | DENS | CLUS | MODE | part 1 DENS | part 2 DENS | part 3 DENS | part 4 DENS |
-| SYN1 | PART n | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
+| TRIG | EUCLID | EUCL (on/off) | DENS | CLUS | MODE | split 1 CLUS | split 2 CLUS | split 3 CLUS | split 4 CLUS |
+| SYN1 | SPLIT n (LAYER n in BOOL) | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
 | SYN2 | SHIFT REG | P.MODE (ABS/INT) | LEN | PROB | DLTA | RHO | WIN | ANCH | SEED |
 | FLTR | QUANTIZER | PTCH (OFF/TRIG/REPL) | SCAL | MODE (modal) | RNGE (octaves) | FIFT | KEY (shown) | KBD (shown) | - |
 
-EUCLID and PART come with pveuclid, SHIFT REG and QUANTIZER with pvturing;
+EUCLID and SPLIT come with pveuclid, SHIFT REG and QUANTIZER with pvturing;
 the keys stay put when only one is installed (the others are then the
 stock pages' keys).
 
 - **EUCLID**: **DENS** shows the hits in a loop (`16/64`) and moves one
-  pulse per detent (in SPLT1; in SPLT2-4 the parts move together). Push a
+  pulse per detent (in SPLT1; in SPLT2-4 the splits move together); a push
+  without turning puts it back to 4/16, every split's offset too. Push a
   knob while turning: 4x. **CLUS** is a slider: start cluster, Euclid in
-  the middle, end cluster; a push without turning puts it back to Euclid.
-  **MODE**: SPLT1-4 (1-4 parts one after another) or BOOL1-4 (1-4 parts
-  chained by their LOGIC, the last heard). **E-H** turn part 1-4's DENS
-  (FUNC held: its CLUS); a push without turning resets it. The pattern
-  below shows the loop (SPLT: the parts' bounds; BOOL: a row per part) and
-  the playhead.
-- **PART** (SYN1, again: the next part in play): DENS as the part's pulses
-  over its length, LEN (SPLT), CLUS, ROT, INV, LOGIC (BOOL, parts 2-4), SRC
-  (BOOL: EUC, SR with pvturing, TRK = the track's own trigs). `-` = does not
-  apply in this MODE (the knob does nothing).
+  the middle, end cluster; a push without turning puts it back to Euclid,
+  every split's offset too. **MODE**: SPLT1-4 (the loop in 1-4 splits one
+  after another) or BOOL1-4 (1-4 layers chained by their LOGIC, the last
+  heard). **E-H** turn split 1-4's CLUS (FUNC held: its DENS); a push
+  without turning resets both. The pattern below shows the loop (SPLT: the
+  splits' bounds; BOOL: a row per layer) and the playhead.
+- **SPLIT n** (SYN1, again: the next in play; **LAYER n** in BOOL): what it
+  changes from the main values. DENS: the pulses its offset adds (`+2`);
+  LEN (SPLT): steps over an even share and its length (`+8(24)`), the next
+  length every 3 detents; CLUS: the slider with the main clustering hollow
+  and the split's solid; ROT, INV, LOGIC (BOOL, layers 2-4), SRC (BOOL:
+  EUC, SR with pvturing, TRK = the track's own trigs). `-` = does not apply
+  in this MODE (the knob does nothing).
 - **Freeze**: hold FUNC while turning EUCL off: FREEZE TO TRIGS? **YES**
   writes the loop (and its melody) into the track's trigs.
 - **SHIFT REG**: the register's bits (newest left) move a step per step
@@ -136,8 +141,8 @@ stock pages' keys).
 1. **Play** the factory pattern. Hold T1, YES: **EUCL** (A) on: track 1
    plays the generated pattern.
 2. **DENS**, **CLUS**, **MODE** to SPLT1, then DENS a detent at a time.
-3. **SYN1**: PART 1, again: PART 2 (in SPLT2+): its DENS, LEN, ROT.
-4. **MODE** BOOL2, PART 2 (SYN1 twice) **SRC** SR: part 2 reads the shift register (SHIFT
+3. **SYN1**: SPLIT 1, again: SPLIT 2 (in SPLT2+): its DENS, LEN, ROT.
+4. **MODE** BOOL2, LAYER 2 (SYN1 twice) **SRC** SR: layer 2 reads the shift register (SHIFT
    REG: PROB 256 keeps it, 128 changes it, 0 inverts).
 5. **QUANTIZER** (FLTR) PTCH TRIG: the melody; change the NOTE on the TRIG page or
    the keyboard's SCALE/ROOT: it follows.

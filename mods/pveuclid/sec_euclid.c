@@ -2,37 +2,44 @@
 /* pveuclid's sections of pvbase's SEQUENCER page (src/pv.h descriptors),
  * bound to the rhythm engine (src/euc.h) of the active synth track
  * (leuclid 0.8/0.9, PV's layout; docs/findings/seqpage08.md, seqpage09.md):
- *   EUCLID (TRIG):  EUCL DENS CLUS MODE, E-H part 1-4's DENS (FUNC: CLUS;
- *                   a tap, a push with no turn, resets it to 0; a tap on
- *                   CLUS: 128, Euclid), no text: the pattern below shows
- *                   them. EUCL is the track's ON, a switch as stock's, its
- *                   name ON/OFF for a second after a turn; DENS shows the
- *                   loop's hits, e.g. 5/16, and turns a Euclid pulse per
- *                   detent (euc_dens_step); MODE is the split: SPLT1-4
- *                   parts one after another, BOOL1-4 chained by their
- *                   logic, hearing the last; the pattern: SPLT the loop
- *                   with the parts' bounds, BOOL a row per part.
+ *   EUCLID (TRIG):  EUCL DENS CLUS MODE, E-H split 1-4's CLUS (FUNC: DENS;
+ *                   a tap, a push with no turn, resets both of that
+ *                   split's offsets), no text: the pattern below shows
+ *                   them. A tap on DENS: 4/16, on CLUS: Euclid (128), and
+ *                   every split's offset of it to 0. EUCL is the track's
+ *                   ON, a switch as stock's, its name ON/OFF for a second
+ *                   after a turn; DENS shows the loop's hits, e.g. 5/16,
+ *                   and turns a Euclid pulse per detent (euc_dens_step);
+ *                   MODE: SPLT1-4 the loop in splits one after another,
+ *                   BOOL1-4 layers chained by their logic, hearing the
+ *                   last; the pattern: SPLT the loop with the splits'
+ *                   bounds, BOOL a row per layer.
  *                   FUNC held while EUCL is turned off asks FREEZE? (as the
  *                   DN2's FUNC + Euclidean off): YES writes the loop into
  *                   the track's trigs and turns EUCL off (glue.c euc_freeze);
  *                   NO, any other key or a turn cancels.
- *   PART n (SYN1):  DENS LEN CLUS ROT / INV LOGIC SRC - (part n's own
- *                   values, DENS as the part's pulses over its length;
- *                   SRC EUC, SR (with pvturing) or TRK: the track's own trigs; SYN1 again
- *                   steps through the active parts)
- * A value that does not apply in the track's MODE shows "-" and ignores its
- * knob: a part's LEN (locked only), LOGIC (boolean, parts 2-4), SRC
- * (boolean only), DENS and CLUS (a Euclid source only). CLUS draws a
- * slider: start-cluster left, Euclid at the middle tick, end-cluster right
- * (a part: the clustering it plays, the main's plus its offset). Part
- * offsets show signed. No track ROT: a part's own (SPLT1 for one over the
- * whole loop). */
+ *   SPLIT n (SYN1; LAYER n in BOOL): DENS LEN CLUS ROT / INV LOGIC SRC -,
+ *                   what the split changes from the main values: DENS the
+ *                   pulses its offset adds (+2), LEN the steps over an even
+ *                   share and its length, +8(24), the next length every
+ *                   LEN_DETENTS detents (euc_len_step), CLUS the slider
+ *                   with the main value hollow and the split's solid; SRC
+ *                   EUC, SR (with pvturing) or TRK: the track's own trigs;
+ *                   SYN1 again steps through the splits in play.
+ * The engine calls splits and layers parts (src/parts.h). A value that does
+ * not apply in the track's MODE shows "-" and ignores its knob: LEN (SPLT
+ * only), LOGIC (BOOL, layers 2-4), SRC (BOOL only), DENS and CLUS (a Euclid
+ * source only). CLUS draws a slider: start-cluster left, Euclid at the
+ * middle tick, end-cluster right. Offsets show signed. No track ROT: a
+ * split's own (SPLT1 for one over the whole loop). */
 
 #include "pv.h"
 #include "euc.h"
 
 enum { K_MAIN, K_PART, K_NONE, K_SPLIT, K_PARTK };
 enum { A_ANY, A_LOCKED, A_BOOLEAN, A_BOOL24, A_EUC };
+#define SLOT_DENS 1                     /* EUCLID B */
+#define LEN_DETENTS 3                   /* a split's LEN: detents to its next length */
 #define SLOT_CLUS 2                     /* EUCLID C */
 
 /* K_SPLIT: 0-3 = 1-4 locked parts (the first n enabled), 4-7 = boolean,
@@ -46,16 +53,16 @@ static const struct pv_slot euclid_slot[8] = {
     {"DENS", K_MAIN, EP_DENS, 8, PV_F_FRAC, A_ANY, 0, 0},
     {"CLUS", K_MAIN, EP_CLU, 8, PV_F_CLUS, A_ANY, 0, 0},
     {"MODE", K_SPLIT, 0, 1, PV_F_TEXT, A_ANY, 8, t_split},
-    /* E-H: part 1-4's DENS, with FUNC its CLUS (no text: the pattern shows it) */
+    /* E-H: split 1-4's CLUS, with FUNC its DENS (no text: the pattern shows it) */
     {"", K_PARTK, 0, 8, PV_F_NUM, A_ANY, 0, 0},
     {"", K_PARTK, 1, 8, PV_F_NUM, A_ANY, 0, 0},
     {"", K_PARTK, 2, 8, PV_F_NUM, A_ANY, 0, 0},
     {"", K_PARTK, 3, 8, PV_F_NUM, A_ANY, 0, 0},
 };
 static const struct pv_slot part_slot[8] = {
-    {"DENS", K_PART, EPP_DENS, 8, PV_F_FRAC, A_EUC, 0, 0},
-    {"LEN", K_PART, EPP_LEN, 64, PV_F_SIGNED, A_LOCKED, 0, 0},
-    {"CLUS", K_PART, EPP_CLU, 8, PV_F_CLUS, A_EUC, 0, 0},
+    {"DENS", K_PART, EPP_DENS, 8, PV_F_SIGNED, A_EUC, 0, 0},
+    {"LEN", K_PART, EPP_LEN, 64, PV_F_LEN, A_LOCKED, 0, 0},
+    {"CLUS", K_PART, EPP_CLU, 8, PV_F_CLUS2, A_EUC, 0, 0},
     {"ROT", K_PART, EPP_ROT, 1, PV_F_SIGNED, A_ANY, 0, 0},
     {"INV", K_PART, EPP_INV, 1, PV_F_NUM, A_ANY, 0, 0},
     {"LOGIC", K_PART, EPP_LOGIC, 1, PV_F_TEXT, A_BOOL24, 7, t_logic},
@@ -126,13 +133,19 @@ static int get(const struct pv_slot *b)
     int t = pv_track();
     if (b->fmt == PV_F_FRAC && b->kind == K_MAIN)       /* the hits in a loop of the track */
         return euc_hits(t) << 8 | euc_tracks[t].len;
-    if (b->fmt == PV_F_FRAC) {                          /* the part's pulses over its length */
-        int lens[PARTS_N], pulses[PARTS_N];
+    if (b->kind == K_PART && b->param == EPP_DENS)      /* the pulses its offset adds */
+        return euc_part_pulse_diff(t, part);
+    if (b->fmt == PV_F_LEN) {                           /* steps over an even share, its length */
+        int lens[PARTS_N], pulses[PARTS_N], i, n = nparts(), all = 0;
         euc_part_counts(t, lens, pulses);
-        return pulses[part] << 8 | lens[part];
+        for (i = 0; i < n; i++)
+            all += lens[i];
+        return (lens[part] - (all + n / 2) / n) * 256 + lens[part];
     }
-    if (b->fmt == PV_F_CLUS && b->kind == K_PART)       /* a part's: the clustering it plays */
-        return raw_get(b) + euc_get(t, EP_CLU);
+    if (b->fmt == PV_F_CLUS2) {                         /* the clustering it plays, the main's */
+        int main = euc_get(t, EP_CLU), v = raw_get(b) + main;
+        return main << 9 | (v < 0 ? 0 : v > GEN_ONE ? GEN_ONE : v);
+    }
     return raw_get(b);
 }
 
@@ -159,9 +172,9 @@ static void add(const struct pv_slot *b, int steps)
         if (!partk_live(t, k))
             return;
         if (pv_func_held)
-            euc_set_part(t, k, EPP_CLU, euc_get_part(t, k, EPP_CLU) + steps * b->mult);
-        else
             euc_dens_step(t, k, steps);
+        else
+            euc_set_part(t, k, EPP_CLU, euc_get_part(t, k, EPP_CLU) + steps * b->mult);
         return;
     }
     if (!applies(b))
@@ -177,8 +190,18 @@ static void add(const struct pv_slot *b, int steps)
         split_set(t, v < 0 ? 0 : v > 7 ? 7 : v);
         return;
     }
-    if (b->fmt == PV_F_FRAC) {          /* DENS: a pulse per step */
+    if (b->param == (b->kind == K_PART ? EPP_DENS : EP_DENS)) {   /* DENS: a pulse per step */
         euc_dens_step(t, b->kind == K_PART ? part : -1, steps);
+        return;
+    }
+    if (b->fmt == PV_F_LEN) {           /* LEN: the next length every LEN_DETENTS detents */
+        static int acc;
+        if ((acc < 0) != (steps < 0))
+            acc = 0;                    /* turned back: start over */
+        acc += steps;
+        if (acc / LEN_DETENTS)
+            euc_len_step(t, part, acc / LEN_DETENTS);
+        acc %= LEN_DETENTS;
         return;
     }
     v = raw_get(b) + steps * b->mult;
@@ -239,10 +262,16 @@ static void euclid_push(int i, int down, int func, int tap)
 {
     if (down || !tap)
         return;
-    if (i >= 4 && partk_live(pv_track(), i - 4))    /* E-H tapped: DENS (FUNC: CLUS) back to 0 */
-        euc_set_part(pv_track(), i - 4, func ? EPP_CLU : EPP_DENS, 0);
-    else if (i == SLOT_CLUS)
-        euc_set(pv_track(), EP_CLU, GEN_ONE / 2);  /* CLUS tapped: Euclid */
+    int t = pv_track(), k;
+    (void)func;
+    if (i >= 4 && partk_live(t, i - 4)) {          /* E-H tapped: the split's offsets back to 0 */
+        euc_set_part(t, i - 4, EPP_DENS, 0);
+        euc_set_part(t, i - 4, EPP_CLU, 0);
+    } else if (i == SLOT_DENS || i == SLOT_CLUS) {  /* DENS: 4/16, CLUS: Euclid; every split's too */
+        euc_set(t, i == SLOT_DENS ? EP_DENS : EP_CLU, i == SLOT_DENS ? GEN_ONE / 4 : GEN_ONE / 2);
+        for (k = 0; k < PARTS_N; k++)
+            euc_set_part(t, k, i == SLOT_DENS ? EPP_DENS : EPP_CLU, 0);
+    }
 }
 
 static void euclid_close(void)
@@ -339,7 +368,8 @@ const struct pv_section sec_euclid = {
 static void part_title(void *bmp)
 {
     part_clamp();
-    TEXTBOX(bmp, FONT5, PV_TITLE_X, 57, 1, 0, "XXXXXXXXXX", "PART %d/%d", part + 1, nparts());
+    TEXTBOX(bmp, FONT5, PV_TITLE_X, 57, 1, 0, "XXXXXXXXXX", "%s %d/%d",
+            euc_get(pv_track(), EP_MODE) == PARTS_BOOLEAN ? "LAYER" : "SPLIT", part + 1, nparts());
 }
 
 static void part_draw(void *bmp)
@@ -360,7 +390,7 @@ static void part_again(void)
 }
 
 const struct pv_section sec_part = {
-    .name = "PART", .slot = part_slot, .rows = 2,
+    .name = "SPLIT", .slot = part_slot, .rows = 2,
     .get = get, .add = add, .applies = applies,
     .title = part_title, .draw = part_draw, .turn = part_turn, .again = part_again, .per_step = 1, .page = 1,
 };

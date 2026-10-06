@@ -1,8 +1,11 @@
-# MODE (EUCLID D) SPLT1-4: the loop split into 1-4 parts one after another,
-# their bounds as ticks in the pattern. SYN1 opens PART 1 and steps through the
-# parts in play (PART n/m); a part's DENS (pulses over its length), LEN, CLUS,
-# ROT. Back on EUCLID, E-H turn part 1-4's DENS (FUNC held: CLUS) and a push
-# with no turn resets it. Then a loop of SPLT2 playing.
+# MODE (EUCLID D) SPLT1-4: the loop in 1-4 splits one after another, their
+# bounds as ticks in the pattern. SYN1 opens SPLIT 1 and steps through the
+# splits in play (SPLIT n/m); a split's DENS (the pulses its offset adds), LEN
+# (steps over an even share and its length; the next length every 3
+# detents), CLUS (the main value hollow, the split's solid), ROT. Back on
+# EUCLID, E-H turn split 1-4's CLUS (FUNC held: DENS) and a push with no turn
+# resets both; a push on DENS or CLUS resets it and every split's offset of
+# it. Then a loop of SPLT2 playing.
 include tests/golden/_open.keys
 turn A +1
 wait 300
@@ -19,41 +22,63 @@ turn D -1
 wait 300
 tap SYN1
 wait 300
-snap part1
+snap split1
 tap SYN1
 wait 300
-snap part2
+snap split2
 turn A +2
 wait 300
-snap part2-dens
+snap split2-dens
 turn B +1
 wait 300
-snap part2-len
+turn B +1
+wait 300
+turn B +1
+wait 300
+snap split2-len
 turn C +3
 wait 300
-snap part2-clus
+snap split2-clus
 turn D +2
 wait 300
-snap part2-rot
+snap split2-rot
 tap SYN1
 wait 300
-snap part1-again
+snap split1-again
 tap TRIG
 wait 300
 snap euclid-splt2
 turn E +2
 wait 300
-snap e-part1-dens
+snap e-split1-clus
 press FUNC
 wait 100
 turn E -2
 wait 300
 release FUNC
 wait 300
-snap e-part1-clus
+snap e-split1-dens
 tap E
 wait 300
-snap e-part1-reset
+snap e-split1-reset
+turn E +2
+wait 300
+turn C +1
+wait 300
+tap C
+wait 300
+snap clus-reset
+press FUNC
+wait 100
+turn E +2
+wait 300
+release FUNC
+wait 300
+turn B +1
+wait 300
+tap B
+wait 300
+snap dens-reset
 tap PLAY
 steps 50
 snap playing

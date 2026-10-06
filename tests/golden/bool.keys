@@ -1,9 +1,9 @@
-# MODE BOOL1-4: parts 1..n chained by their LOGIC, the last heard; a row per
-# part in the pattern. A part's SRC: EUC (Euclid), SR (the shift register at
-# a tap) or TRK (the track's own trigs); DENS and CLUS show "-" when the
-# source is not Euclid. BOOL2: part 2 ORs the register into part 1, then
-# part 1 is the track's trigs; then BOOL3 (part 3 Euclid, logic NONE: heard
-# alone). Each played.
+# MODE BOOL1-4: layers 1..n chained by their LOGIC, the last heard; a row per
+# layer in the pattern (LAYER n/m). A layer's SRC: EUC (Euclid), SR (the shift
+# register at a tap) or TRK (the track's own trigs); DENS and CLUS show "-"
+# when the source is not Euclid. BOOL2: layer 2 ORs the register into layer
+# 1, then layer 1 is the track's trigs; then BOOL3 (layer 3 Euclid, logic
+# NONE: heard alone). Each played.
 include tests/golden/_open.keys
 turn A +1
 wait 300
@@ -14,15 +14,15 @@ tap SYN1
 wait 300
 tap SYN1
 wait 300
-snap part2
+snap layer2
 turn F +1
 wait 300
 turn F +1
 wait 300
-snap part2-or
+snap layer2-or
 turn G +1
 wait 300
-snap part2-sr
+snap layer2-sr
 tap TRIG
 wait 300
 snap bool2-sr
@@ -33,10 +33,10 @@ tap STOP
 wait 500
 tap SYN1
 wait 300
-snap part1
+snap layer1
 turn G +2
 wait 300
-snap part1-trk
+snap layer1-trk
 tap TRIG
 wait 300
 turn D +1

@@ -267,14 +267,24 @@ void seqp_tick(void *ctrl)
 
 /* CLUS: a slider 25 x 9 from y up, centred on x: the bars at its ends
  * (start-cluster left, end-cluster right) taller than the middle's
- * (Euclid), a line between, and the knob at v (0..256). */
-static void draw_clus(void *bmp, int x, int y, int v)
+ * (Euclid), a line between, and the knob at v (0..256); mark >= 0: a hollow
+ * knob there too (the value v is offset from). */
+static int clus_x(int x, int v)
 {
-    int k = x - 9 + (v < 0 ? 0 : v > 256 ? 256 : v) * 18 / 256;
+    return x - 9 + (v < 0 ? 0 : v > 256 ? 256 : v) * 18 / 256;
+}
+
+static void draw_clus(void *bmp, int x, int y, int v, int mark)
+{
+    int k = clus_x(x, v), m = clus_x(x, mark);
     FILLRECT(bmp, x - 12, y, x - 12, y + 8, 1);
     FILLRECT(bmp, x + 12, y, x + 12, y + 8, 1);
     FILLRECT(bmp, x, y + 2, x, y + 6, 1);
     FILLRECT(bmp, x - 12, y + 4, x + 12, y + 4, 1);
+    if (mark >= 0 && m != k) {          /* the value it is offset from: a hollow knob */
+        FILLRECT(bmp, m - 1, y + 1, m + 1, y + 7, 1);
+        FILLRECT(bmp, m, y + 2, m, y + 6, 0);
+    }
     FILLRECT(bmp, k - 1, y + 1, k + 1, y + 7, 1);
 }
 
@@ -316,7 +326,11 @@ static void draw_slot(void *bmp, const struct pv_section *sec, const struct pv_s
     else if (b->fmt == PV_F_SWITCH)
         draw_switch(bmp, x, yl - 11, v);    /* clear of the name above */
     else if (b->fmt == PV_F_CLUS)
-        draw_clus(bmp, x, yl - 11, v);
+        draw_clus(bmp, x, yl - 11, v, -1);
+    else if (b->fmt == PV_F_CLUS2)
+        draw_clus(bmp, x, yl - 11, v & 0x1ff, v >> 9);
+    else if (b->fmt == PV_F_LEN)
+        TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXXX", "%s%d(%d)", v >> 8 > 0 ? "+" : "", v >> 8, v & 0xff);
     else if (b->fmt == PV_F_FRAC)
         TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%d/%d", v >> 8, v & 0xff);
     else if (b->fmt == PV_F_SIGNED && v > 0)

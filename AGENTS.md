@@ -39,8 +39,9 @@ the others, each with its Mod Menu entry:
   `ev_step_note`), a step clock per track, the pattern's per-track data, the
   SEQUENCER page frame (section keys: open one green, installed ones blue).
 - `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
-  parts, SPLT1-4/BOOL1-4, sources EUC/SR/TRK, DENS in pulses, CLUS, freeze,
-  generated trigs blue; EUCLID and PART sections.
+  parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
+  EUC/SR/TRK, DENS in pulses, CLUS, freeze, generated trigs blue; EUCLID and
+  SPLIT sections.
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
   melody, `src/tur.c`: PTCH OFF/TRIG/REPL, scales or the keyboard's, FIFT;
   SHIFT REG (KILL) and QUANTIZER sections.
