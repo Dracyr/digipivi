@@ -3,23 +3,20 @@
 
 A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
 
-    set T NAME V            live_set(T, LP_NAME, V)          e.g. set 0 DENS 80
-    setpart T K NAME V      live_set_part(T, K, LPP_NAME, V) e.g. setpart 0 1 SRC 1
+    set T NAME V            euc_set or tur_set, whichever has NAME, e.g. set 0 DENS 80
+    setpart T K NAME V      euc_set_part(T, K, EPP_NAME, V), e.g. setpart 0 1 SRC 1
     poke T OFF VAL          byte VAL at track T's track_t + OFF (hex), e.g. poke 0 3ce 02
     include PATH            another script's lines here (PATH from the repo root)
     steps N                 while the sequencer plays: wait for N more steps of track 1, to the
                             middle of the next (tools that count steps: golden.py; others wait
                             N x 167 ms, the factory pattern's 90 BPM)
 
-set/setpart are real calls on the emulated CPU: at the mod's next UI tick
-(the tick's entry: le_tick in leuclid, pv_tick in pvbase) the tool pushes
-the arguments and a return there, jumps to the setter and, back at the
-tick, restores the stack. So the engine's derived state (parts, register,
-quantizer, rebuilds) follows as for a knob. Names: src/live.h's enums,
-without LP_ / LPP_ (leuclid: live_set, live_set_part); in the split mods
-the same names go to the engine that has them (euc_set / tur_set with
-src/euc.h's EP_ / src/tur.h's TP_ numbering, euc_set_part); a line for an
-engine that is not installed (pvbase alone, or one of the two) is skipped.
+set/setpart are real calls on the emulated CPU: at the mods' next UI tick
+(pvbase's pv_tick entry) the tool pushes the arguments and a return there,
+jumps to the setter and, back at the tick, restores the stack. So the
+engine's derived state (parts, register, quantizer, rebuilds) follows as for
+a knob. Names: src/euc.h's EP_ / EPP_ and src/tur.h's TP_ without the
+prefix; a line for an engine that is not installed is skipped.
 Calls queued at one point run before the script goes on (~1 UI tick).
 """
 import os, re, struct, sys
@@ -93,11 +90,11 @@ def split(text):
 
 
 class Calls:
-    """Calls into the mod at le_tick's entry (see the module's doc)."""
+    """Calls into the mods at pv_tick's entry (see the module's doc)."""
 
     def __init__(self, s, sym):
         self.s, self.sym, self.queue, self.sp0, self.done = s, sym, [], None, 0
-        self.at = sym['le_tick'] if 'le_tick' in sym else sym['pv_tick']
+        self.at = sym['pv_tick']
         self.p = params()
         s.m.uc.hook_add(UC_HOOK_CODE, self.hook, begin=self.at, end=self.at)
 
@@ -106,14 +103,10 @@ class Calls:
         p, sym = self.p, self.sym
         if fn == 'set':
             t, name, v = args
-            if 'live_set' in sym:
-                return 'live_set', [t, p['LP'][name], v]
             if name in p['EP']:
                 return 'euc_set', [t, p['EP'][name], v]
             return 'tur_set', [t, p['TP'][name], v]
         t, k, name, v = args
-        if 'live_set_part' in sym:
-            return 'live_set_part', [t, k, p['LPP'][name], v]
         return 'euc_set_part', [t, k, p['EPP'][name], v]
 
     def hook(self, uc, addr, size, ud):
@@ -138,7 +131,7 @@ class Calls:
             if self.done >= want:
                 return
             self.s.run_ms(5)
-        raise RuntimeError('engine calls not run (le_tick never reached?)')
+        raise RuntimeError('engine calls not run (pv_tick never reached?)')
 
 
 def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):

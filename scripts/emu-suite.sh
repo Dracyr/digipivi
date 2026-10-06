@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The emulator suite on the release build (leuclid, DN 1.44): build, boot it in digiemu
+# The emulator suite on the release image (pvbase + pvturing + pveuclid, DN 1.44): build, boot it in digiemu
 # (fwcheck, ~75 s; skipped when out/check-emu already holds this build), then
 #   golden checks: tests/golden/*.keys, what a user sees and hears per feature
 #     (tools/golden.py; --update records the current build as the golden)
@@ -10,11 +10,11 @@
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
 # strict mode in the boot and the timed run (the render margin), and the cost probe.
 # EMU_SET: which mods (split step 5: each works without the others):
-#   pv (default) pvbase + pvturing + pveuclid; goldens tests/golden/, every story and model check
+#   pv (default) the release image (make release): all three; goldens tests/golden/, every story
+#                and model check
 #   base         pvbase alone: plays as stock;       tests/golden-base/
 #   rhythm       pvbase + pveuclid;                  tests/golden-rhythm/, the rhythm's model checks
 #   pitch        pvbase + pvturing;                  tests/golden-pitch/
-#   leuclid      leuclid 0.9 (one mod), as pv
 # Each set boots in its own out/check-emu-SET.
 # Exit 1 if anything differs or fails.
 set -uo pipefail
@@ -29,20 +29,19 @@ done
 
 mset=${EMU_SET:-pv} ok=1
 b() { TARGET=dn1 scripts/build-mod.sh "$@"; }
-case $mset in
-  pv)      built=pveuclid; { b pvbase && b pvturing out/pvbase-0.1.elemod &&
-             b pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+ver=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["version"])')
+case $mset in                           # pv: the release image (scripts/build-release.sh)
+  pv)      scripts/build-release.sh > out/emu-build.log 2>&1 || ok=; built=pv-$ver ;;
   base)    built=pvbase; b pvbase > out/emu-build.log 2>&1 || ok= ;;
-  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
-  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
-  leuclid) built=live-euclid; b live-euclid > out/emu-build.log 2>&1 || ok= ;;
-  *)       echo "EMU_SET: pv, base, rhythm, pitch or leuclid" >&2; exit 2 ;;
+  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-$ver.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-$ver.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  *)       echo "EMU_SET: pv, base, rhythm or pitch" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
 syx=out/dn144-emu-$mset.syx              # the set's image (a build names it after its last mod)
 cp out/dn144-$built.syx $syx && cp out/dn144-$built.syx.map.json $syx.map.json
 case $mset in
-  pv|leuclid) gdir=tests/golden stories= ;;
+  pv)         gdir=tests/golden stories= ;;
   base)       gdir=tests/golden-base stories="page plain" ;;
   rhythm)     gdir=tests/golden-rhythm stories="page plain euclid split bool leds freeze arp" ;;
   pitch)      gdir=tests/golden-pitch stories="page plain plainpitch" ;;
@@ -85,7 +84,7 @@ report() {
 echo "== golden"
 for n in "${names[@]}"; do run golden-$n "$py" tools/golden.py "$folder" $n --dir $gdir $update; done
 report "${names[@]/#/golden-}"
-if [[ -z $golden_only && -z $update && ( $mset == pv || $mset == leuclid || $mset == rhythm ) ]]; then
+if [[ -z $golden_only && -z $update && ( $mset == pv || $mset == rhythm ) ]]; then
   echo "== model"
   for s in lock09 clus09 partsview09 dens09 prob09; do run $s "$py" tools/livecheck.py "$folder" tests/$s.keys 1; done
   run freeze09 "$py" tools/freezecheck.py "$folder" tests/freeze09.keys --track 1

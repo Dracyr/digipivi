@@ -10,7 +10,7 @@ Hooks the synth-track step fire (as tools/trigcheck.py: the gate's step test, th
 instruction past it, the event's note) for one track. Takes the steps that fired and
 their notes in the snap segment ending at 'before' (EUCL on, generated) and in the one
 ending at 'after' (EUCL off, the frozen trigs), one loop each, and compares them. Also
-checks the step words after the freeze against le_frozen_mask (the loop the mod froze)
+checks the step words after the freeze against euc_frozen_mask (the loop the mod froze)
 and that EUCL is off.
 """
 import glob, json, os, struct, sys
@@ -80,9 +80,9 @@ if __name__ == '__main__':
     length = struct.unpack('>H', rd(trk + 0x3c5, 2))[0]
     words = [struct.unpack('>H', rd(trk + 2 * i, 2))[0] for i in range(length)]
     stored = sum(1 << i for i, w in enumerate(words) if w & 1)
-    fm = sym.get('le_frozen_mask', sym.get('euc_frozen_mask'))
+    fm = sym['euc_frozen_mask']
     frozen = struct.unpack('>Q', rd(fm, 8))[0]
-    nfrozen = struct.unpack('>I', rd(sym.get('le_frozen', sym.get('euc_frozen')), 4))[0]
+    nfrozen = struct.unpack('>I', rd(sym['euc_frozen'], 4))[0]
     on = struct.unpack('>i', rd(sym['euc_tracks'] + LC.layout(rd, sym)[0] * track, 4))[0]   # EP_ON
     notes = {i + 1: rd(trk + 0x1c0 + 8 * i, 1)[0] for i in range(length) if words[i] & 1}
     if png:

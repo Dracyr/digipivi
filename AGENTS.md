@@ -21,36 +21,27 @@ mk1), built as an elekloader format-2 mod on top of `core`.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **`core-dn1-2.2-os1.44.elemod`** (elekloader 6f378ce: `out/core-2.2-os1.44.elemod`; not in an elekloader release; upstream is at 2.3). Fallback: `core-dn1-2.0a-os1.44.elemod` (elekloader 0.4.0's built-in core). `scripts/fetch-refs.sh` builds both into `out/` from worktrees of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **`core-dn1-2.2-os1.44.elemod`** (elekloader 6f378ce: `out/core-2.2-os1.44.elemod`; not in an elekloader release; upstream is at 2.3). `scripts/fetch-refs.sh` builds it into `out/` from a worktree of `ref/elekloader` and checks its hash |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-Live Euclid: `mods/live-euclid` is leuclid 0.9 for core-dn1 2.2 (project
-data, Mod Menu; PV's page layout, NOTE/keyboard key and scale, FIFT, a
-saved per-track seed, project data version 2: docs/findings/seqpage08.md;
-0.9: MODE SPLT1-4/BOOL1-4, a part source TRK (the track's own trigs) in
-place of 0.7's TRIG combine (docs/findings/trig-combine.md), DENS as
-hits/pulses, ON as a switch, FUNC + EUCL off freezes the loop into trigs, CLUS as a slider, no track ROT (parts'), the pattern under EUCLID and PART (SPLT bounds, BOOL rows, only the page's part with a baseline), EUCLID E-H = part DENS (FUNC: CLUS; a tap resets), PTCH OFF/TRIG/REPL, KBD root from the
-keyboard, stock keys pass through (PAGE with the page open), section-key
-LEDs, generated trigs blue, VIEW and the register strip, the arp plays
-generated trigs, a live Turing-style register (SR parts diverge from
-pv.wtf's loop snapshot): docs/findings/seqpage09.md. 0.6-0.8's
-p-lockable DENS/CLU/PART on AMP 3/3 (docs/findings/plocks.md) are dropped
-in 0.9; the engine's offsets and locks stay, unused). `python3 scripts/mk-test-mods.py` generates
-`mods/live-euclid-c20` (leuclid 0.9-c20 = 0.9's engine and page, unsaved;
-core 2.0a, the SOUND-menu opener). The page is a frame (`seqpage.c`) and
-section descriptors (`sec_euclid.c`, `sec_turing.c`): split steps 1-2,
-docs/findings/split.md.
+The sequencer: three mods, 0.10 (continuing leuclid 0.9's numbering; split
+from it: docs/plans/split.md, docs/findings/split.md), each working without
+the others, each with its Mod Menu entry:
 
-**The split** (docs/plans/split.md, docs/findings/split.md; steps 1-4):
-`mods/pvbase` (the step sites as events, the step clocks, the pattern's
-per-track data, the SEQUENCER page frame), `mods/pveuclid`
-(the rhythm: `src/euc.c`), `mods/pvturing` (the register and melody:
-`src/tur.c`), each 0.1, each with its Mod Menu entry; their interface is
-`src/pv.h` (tables pvbase declares). Each works without the other. leuclid 0.9 stays as it is
-(and live-euclid-c20 with it) on `src/live.c`, a facade with 0.9's API over
-the two engines, which the host tests use too. `scripts/build-mod.sh` builds Digitone mods on core
-2.2 by default; `CORE=2.0a` (automatic for `*-c20`) for the fallback.
+- `mods/pvbase`: the synth tracks' step fire as events (`ev_step_gate`,
+  `ev_step_note`), a step clock per track, the pattern's per-track data, the
+  SEQUENCER page frame (section keys: open one green, installed ones blue).
+- `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
+  parts, SPLT1-4/BOOL1-4, sources EUC/SR/TRK, DENS in pulses, CLUS, freeze,
+  generated trigs blue; EUCLID and PART sections.
+- `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
+  melody, `src/tur.c`: PTCH OFF/TRIG/REPL, scales or the keyboard's, FIFT;
+  SHIFT REG (KILL) and QUANTIZER sections.
+
+Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
+facade with leuclid 0.9's API over the two engines, for the host tests. The
+0.9 history: docs/findings/seqpage08.md, seqpage09.md, plocks.md.
 
 ## Setup
 
@@ -72,14 +63,9 @@ make smoke                    # Phase 0: core + hello-marker, booted in digiemu 
 make test                     # every host test (generators, parts, live engine, pitch)
 # with the ColdFire size checks, outside `devenv shell` (it has no host gcc):
 PATH="$PATH:$PWD/.devenv/profile/bin" ELEKLOADER_CROSS=m68k-unknown-linux-gnu- make test
-# the split mods (pvbase + pvturing + pveuclid, 0.1): each built against the ones it needs;
-# the last one's .syx holds all three -> out/dn144-pveuclid.syx
-TARGET=dn1 scripts/build-mod.sh pvbase
-TARGET=dn1 scripts/build-mod.sh pvturing out/pvbase-0.1.elemod
-TARGET=dn1 scripts/build-mod.sh pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod
-TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
-TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
-make emu      # the emulator suite: goldens + model checks, ~4 min (~2.5 booted)
+make release  # the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-0.10.syx
+              # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
+make emu      # the emulator suite on the release image: goldens + model checks, ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), pv (all; default)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost probe
 scripts/emu-suite.sh --golden-only euclid split    # some features only
@@ -121,7 +107,7 @@ Emulator tools (DNOS=1.44, a settled fwcheck work folder; scripts as
 of a track vs the model of the engine's settings read from RAM, plus notes),
 `tools/srcheck.py --pitch` (the register's rhythm and melody vs the model;
 the quantizer read from RAM per note), `tools/freezecheck.py`,
-`tools/costprobe.py` (executed bytes per call of the mod's entry points), `tools/dnfires.py`, `tools/ledsnap.py`,
+`tools/costprobe.py` (executed bytes per call of the mod's entry points), `tools/ledsnap.py`,
 `tools/kbdtable.py` (the firmware's keyboard scales vs the mod's copy); livecheck
 and srcheck take `--png DIR`, `tools/runkeys.py` writes PNGs for the rest. Note: `ref/digiemumac`
 resolves to a path outside the repo, so pass fwcheck absolute paths (a

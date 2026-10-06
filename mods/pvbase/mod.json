@@ -1,18 +1,17 @@
 {
  "id": "pvbase",
- "version": "0.1",
+ "version": "0.10",
  "title": "PV base",
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: each mod adds its entry to the Mod Menu (hold a track key), or TRIG pressed twice; the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
   "pvbase.s",
   "pvbase.c",
   "seqpage.c",
-  "trigkey.c",
   "clock.c"
  ],
  "cflags": [
@@ -77,11 +76,6 @@
    "order": 40
   },
   {
-   "event": "ev_key",
-   "fn": "seqp_trig_key",
-   "order": 45
-  },
-  {
    "event": "ev_enc",
    "fn": "seqp_enc",
    "order": 40
@@ -104,10 +98,5 @@
  ],
  "requires": [
   "core"
- ],
- "resources": {
-  "names": [
-   "ui:TRIG page:TRIG"
-  ]
- }
+ ]
 }

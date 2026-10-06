@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* seqpage: the SEQUENCER page's frame, a full-screen page in "overlay mode".
- * The page knows nothing about how it is opened: adapters (pvbase.c's Mod
- * Menu, trigkey.c) only call seqpage_open(); nor about its sections: each is
+ * The page knows nothing about how it is opened: the mods' Mod Menu entries
+ * only call seqpage_open(); nor about its sections: each is
  * a descriptor other mods put in the table pv_sections (src/pv.h struct
  * pv_section; pveuclid, pvturing), found by its page key. A page key no
  * installed mod fills is the stock page's (it closes the page, as any stock
@@ -176,9 +176,10 @@ int seqp_key(void *brain, void *ev)
     return 1;
 }
 
-/* The key-LED frame (le.s le_view_leds), before the stock views: while the
- * page is open, its section's key lit and the other five section keys off,
- * so the stock page underneath cannot light them (the first setter wins). */
+/* The key-LED frame (pvbase.s pv_site_leds), before the stock views: while
+ * the page is open, its section keys show what the page holds: the open
+ * section's green, the other installed ones blue, a key no mod fills dark
+ * (the stock page underneath cannot light them: the first setter wins). */
 typedef void (*ledset_fn)(void *, int, int, int);
 
 void seqp_leds(void *mgr)
@@ -186,9 +187,10 @@ void seqp_leds(void *mgr)
     int i;
     if (!open_ || (unsigned)mgr < 0x40000000u || (unsigned)mgr >= 0x48000000u)
         return;
-    for (i = 0; i < PV_SECTIONS; i++)
-        ((ledset_fn)DN_LED_SET)(mgr, DN_LED_PAGEKEY + i, i == section ? DN_LED_MODE_ON : DN_LED_MODE_OFF,
-                                i == section ? DN_LED_RED : DN_LED_OFF);   /* stock: red */
+    for (i = 0; i < PV_SECTIONS; i++) {
+        int c = i == section ? DN_LED_GREEN : sec_of(i) ? DN_LED_BLUE : DN_LED_OFF;
+        ((ledset_fn)DN_LED_SET)(mgr, DN_LED_PAGEKEY + i, c == DN_LED_OFF ? DN_LED_MODE_OFF : DN_LED_MODE_ON, c);
+    }
 }
 
 int seqp_enc(void *brain, void *ev)

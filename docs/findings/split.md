@@ -1,6 +1,6 @@
-# Split steps 1-5: leuclid as pvbase, pveuclid and pvturing (DN OS 1.44)
+# The split: leuclid as pvbase, pveuclid and pvturing 0.10 (DN OS 1.44)
 
-Status: steps 1-5 of [docs/plans/split.md](../plans/split.md) done: three mods (leuclid 0.9, core-dn1 2.2). Tags as in
+Status: all six steps of [docs/plans/split.md](../plans/split.md) done: three mods (leuclid 0.9, core-dn1 2.2). Tags as in
 [seqpage08.md](seqpage08.md).
 
 ## Step 1: clock, register and rhythm modules (586bb0c)
@@ -254,3 +254,27 @@ where the code's timing decides. What it was, and what the goldens do:
 
 Check: every golden of every set replayed with digiemu's exact timing
 (`DIGIEMU_EXACT=1`: no fast_idle, all timings shift) is the same.
+
+## Step 6: versions, the page keys, the old parts
+
+PV, after step 5:
+
+- **Versions**: all three 0.10, continuing leuclid 0.9's numbering as one
+  release line. **One release image**: `make release` builds core 2.2 +
+  pvbase + pvturing + pveuclid into `out/dn144-pv-0.10.syx` (the .elemod
+  files beside it); `make emu` tests that image, the other sets only on
+  request (`EMU_SET`), so a round boots one image.
+- **TRIG pressed twice no longer opens the page** (pvbase's trigkey.c): each
+  mod's Mod Menu entry does, and the stock TRIG key is left alone.
+- **Section-key LEDs**: while the page is open, the open section's key is
+  green, the other installed sections' blue, a key no mod fills dark (0.9:
+  the open one red, the rest dark).
+- **Gone**: leuclid 0.9 (mods/live-euclid) and its core 2.0a fallback
+  (live-euclid-c20, scripts/mk-test-mods.py, core 2.0a in fetch-refs and
+  build-mod), lepd.c and its test; the prototypes and probes
+  (live-euclid-proto, trig1-toggle, dn-trig1-toggle, t1tog-debug), the
+  step-3 spike mods, and the research tools nothing ran (stepfire,
+  gatefire, ramdiff, slotsurvey, slotaudio, storageprobe, overlay, abaudio,
+  dnfires). Git history keeps them; the findings that cite them describe
+  their versions. `src/live.c` stays: the host tests drive the engines
+  through it. The Digitakt smoke (make smoke) stays.

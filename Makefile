@@ -11,7 +11,11 @@ test:
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
 
-# the emulator suite on the release build: goldens (tests/golden) and model checks, ~3 min
+# the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-<version>.syx
+release:
+	scripts/build-release.sh
+
+# the emulator suite on the release image: goldens (tests/golden) and model checks, ~3 min
 emu:
 	scripts/emu-suite.sh
 
@@ -19,4 +23,4 @@ emu:
 emu-full:
 	scripts/emu-suite.sh --full
 
-.PHONY: smoke test emu emu-full
+.PHONY: smoke test release emu emu-full

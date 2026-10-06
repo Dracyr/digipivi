@@ -24,8 +24,7 @@ fetch Digitone_and_Digitone_Keys_OS1.44_dist Digitone_and_Digitone_Keys_OS1.44.s
 fetch Digitone_and_Digitone_Keys_OS1.43_dist Digitone_and_Digitone_Keys_OS1.43.syx c5a54cc05b921f2e4bd814834c5365c2a5aa01d7772a9a2961fac1c3095bf9aa 2026/09
 # The Digitone cores our mods build on, from the elekloader commit each came from (a worktree
 # of ref/elekloader per version, ref/elekloader-core-<v>), into out/. Needs the ColdFire cross
-# compiler (devenv). 2.0a = elekloader v0.4.0's bundled core-dn1-2.0a-os1.44.elemod, byte for
-# byte; 2.2 = 6f378ce (not in a release).
+# compiler (devenv). 2.2 = 6f378ce (not in a release).
 mkdir -p out
 core() {  # commit version sha256
   local wt=ref/elekloader-core-$2 f=out/core-$2-os1.44.elemod
@@ -37,5 +36,4 @@ core() {  # commit version sha256
   }
   echo "$3  $f" | sha256sum -c -
 }
-core v0.4.0 2.0a 5707a38e98047854eb12e5870430fb323126224f25b2a10b725badb93b97a41a
 core 6f378ce 2.2 d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213

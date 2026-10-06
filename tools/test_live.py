@@ -9,7 +9,7 @@ gate's two reads per step, loop wraps, and knob turns in the middle of a loop.
 Each scenario also has a stored trig pattern (the step words the gate reads),
 which changes while playing (live recording): parts with source TRK play it.
 Also the seed (taken at the first ON), NOTE (root/base) and the keyboard,
-and lepd.c's project data on the host.
+and the split mods' project blocks on the host (pveuclid, pvturing glue).
 Also cross-compiles live.c + parts.c + gen.c for the ColdFire.
 """
 import ctypes
@@ -456,73 +456,6 @@ def check_seed_note(g, fails):
     g.live_set_entropy(ENTROPY(0))
 
 
-LEPD_STUB = r"""
-#include "live.h"
-void le_pd_defaults(void);
-void le_init(void) { live_init(); le_pd_defaults(); }
-void seqpage_open(int s) { (void)s; }
-int seqpage_is_open(void) { return 0; }
-"""
-
-
-def check_lepd(fails):
-    """lepd.c on the host: version 3, sparse against the defaults, never LEN, ROOT or BASE; a
-    rolled seed round-trips and a load does not roll again; any other version is not read."""
-    d = tempfile.mkdtemp()
-    stub = os.path.join(d, 'stub.c')
-    open(stub, 'w').write(LEPD_STUB)
-    out = os.path.join(d, 'lepd.so')
-    mod = os.path.join(here, '..', 'mods', 'live-euclid')
-    subprocess.check_call(['gcc', '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-I', mod, '-o', out,
-                           stub, os.path.join(mod, 'lepd.c')] + [os.path.join(SRC, f) for f in FILES])
-    h = ctypes.CDLL(out)
-    h.live_get.restype = ctypes.c_int
-    h.live_get_part.restype = ctypes.c_int
-    data = (ctypes.c_ubyte * 128).in_dll(h, 'le_pd_data')
-    val = [777777]
-    cb = ENTROPY(lambda: val[0])
-    h.live_set_entropy(cb)
-
-    def entries():
-        b = bytes(data)
-        return b[0], [(b[2 + 3 * i], (b[3 + 3 * i] << 8 | b[4 + 3 * i])) for i in range(b[1])]
-
-    def load(blk):
-        for i in range(128):
-            data[i] = blk[i] if i < len(blk) else 0
-        h.le_pd_loaded(1)
-
-    h.le_init()
-    h.le_pd_tick()
-    if entries() != (3, []):
-        fails.append('lepd: a fresh engine packs %r' % (entries(),))
-    h.live_set(0, L.DENS, 96)
-    h.live_set(1, L.ON, 1)                      # takes a seed
-    h.live_set(3, L.MODE, 1)
-    h.live_set_part(2, 1, L.PDENS, -40)
-    h.live_set(0, L.LEN, 16)                    # never saved
-    h.live_set_note(0, 63)                      # root/base: never saved
-    seed = L.entropy_seed(val[0])
-    h.le_pd_tick()
-    ver, ent = entries()
-    want = {(0 << 6 | L.DENS, 96), (1 << 6 | L.ON, 1), (1 << 6 | L.SR_SEED, seed), (3 << 6 | L.MODE, 1),
-            (2 << 6 | L.part_field(1, L.PDENS), 0xffd8)}
-    if ver != 3 or set(ent) != want:
-        fails.append('lepd: block v%d %r, want v3 %r' % (ver, ent, sorted(want)))
-    val[0] = 5                                  # a load must not roll again
-    h.live_init()
-    h.le_pd_loaded(1)
-    if (h.live_get(0, L.DENS) != 96 or h.live_get(1, L.SR_SEED) != seed or h.live_get(1, L.ON) != 1
-            or h.live_get(3, L.MODE) != 1 or h.live_get_part(2, 1, L.PDENS) != -40 or h.live_get(0, L.MODE) != 0
-            or h.live_get(0, L.LEN) != 0 or h.live_get(2, L.SR_SEED) != 0):
-        fails.append('lepd: a v3 round trip did not restore (seed %d)' % h.live_get(1, L.SR_SEED))
-    for v in (1, 2, 4):                         # not ours: the defaults
-        load([v, 1, 0 << 6 | L.DENS, 0, 99])
-        if h.live_get(0, L.DENS) != 64:
-            fails.append('lepd: a v%d block was applied' % v)
-    h.live_set_entropy(ENTROPY(0))
-
-
 PD_STUB = r"""
 #include "pv.h"
 extern const struct pv_register tur_register;
@@ -633,7 +566,6 @@ def main():
     check_trk(g, fails)
     check_dens_step(g, fails)
     check_seed_note(g, fails)
-    check_lepd(fails)
     check_pd_split(fails)
     for _ in range(1500):
         scenario(g, rnd, fails)

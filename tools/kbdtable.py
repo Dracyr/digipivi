@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The Digitone's keyboard scales vs leuclid's copy (live_kbd_mask, seqpage's names).
+"""The Digitone's keyboard scales vs pvturing's copy (tur_kbd_mask, sec_turing's names).
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/kbdtable.py FOLDER
 
 FOLDER is a settled leuclid 0.8 fwcheck work folder (its .syx.map.json gives
-live_kbd_mask). Reads, from the emulator's memory after boot:
+tur_kbd_mask). Reads, from the emulator's memory after boot:
   - the firmware's scale table (1.44 0x401d44b8: 35 rows of 8 s32 semitones,
     -1 padded) and its short names (0x40242160: 36 char pointers, CHRO first);
-  - the mod's live_kbd_mask (35 u16, bit i = semitone i) from its symbol.
+  - the mod's tur_kbd_mask (35 u16, bit i = semitone i) from its symbol.
 Prints each row and checks mask == the row's semitones, and the names
 against tools/live_ref.py's KBD_NAMES (= seqpage.c's t_kbd).
 """
@@ -24,7 +24,7 @@ if __name__ == '__main__':
     sym = symbols(folder)
     s = sc.session(folder)
     rd = lambda a, n: bytes(s.m.uc.mem_read(a, n))
-    mine = struct.unpack('>%dH' % N, rd(sym['live_kbd_mask'], 2 * N))
+    mine = struct.unpack('>%dH' % N, rd(sym['tur_kbd_mask'], 2 * N))
     names = []
     for i in range(N + 1):
         p = struct.unpack('>I', rd(NAMES + 4 * i, 4))[0]

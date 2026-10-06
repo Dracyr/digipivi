@@ -105,7 +105,7 @@ void euc_catch_up(int t);
 /* Interrupt level: does track t fire at step in buffer par (the clock's
  * parity, after the clock saw the step)? 0/1; -1 off (not the rhythm's). */
 int euc_gate(int t, int step, unsigned par);
-/* UI task: the loop as the LEDs and VIEW show it: the steps to come as the
+/* UI task: the loop as the LEDs and the page show it: the steps to come as the
  * gate will play them, the steps played as the next loop will. */
 gen_mask euc_display_mask(int t);
 /* UI task, for a freeze: as euc_display_mask, and per step the buffer it

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* live: the facade over the two engines (docs/plans/split.md, step 4): the
  * rhythm (euc.c) and the register and melody (tur.c), with the step clocks
- * (clock.c), behind 0.9's single API: one parameter numbering (LP_*), one
- * gate, one note. The leuclid mod (mods/live-euclid) and the host tests
- * (tools/test_live.py vs tools/live_ref.py) use it; the split mods use the
- * engines directly. No firmware calls.
+ * (clock.c), behind leuclid 0.9's single API: one parameter numbering
+ * (LP_*), one gate, one note. The host tests (tools/test_live.py vs
+ * tools/live_ref.py) drive the engines through it; the mods (pveuclid,
+ * pvturing) use the engines directly. No firmware calls.
  *
  * Threads: live_set*, live_force and live_tick run in the UI task (ev_tick,
  * ev_key, ev_enc); live_gate runs at interrupt level from the step fire. They
@@ -76,12 +76,6 @@ enum live_part_param {
     LPP_SRC,     /* PARTS_SRC_*: Euclid, shift register, the track's trigs (boolean mode) */
     LPP_COUNT
 };
-
-/* A field in lepd.c's numbering: a live_param (its own number), or
- * LIVE_FIELD_PARTS + part * LPP_COUNT + a live_part_param. */
-#define LIVE_FIELD_PARTS LP_COUNT
-#define LIVE_FIELD_PART(part, param) (LIVE_FIELD_PARTS + (part) * LPP_COUNT + (param))
-#define LIVE_FIELDS LIVE_FIELD_PART(PARTS_N, 0)
 
 /* LP_* in two ranges: the rhythm's (euc.h EP_*) then the register's (tur.h TP_*). */
 #define LIVE_RHYTHM_PARAMS EP_COUNT
