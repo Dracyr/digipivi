@@ -120,10 +120,17 @@ static int wrap(int d, int n)
     return d;
 }
 
+/* How far the i-th hit has to go: from cur[i] to sb[i], the short way round. */
+static int hit_dist(const signed char *sb, const signed char *cur, int i, int n)
+{
+    int d = wrap(sb[i] - cur[i], n);
+    return d < 0 ? -d : d;
+}
+
 gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t)
 {
-    signed char sa[GEN_MAX_STEPS], sb[GEN_MAX_STEPS], cur[GEN_MAX_STEPS];
-    unsigned char dist[GEN_MAX_STEPS], order[GEN_MAX_STEPS];
+    signed char sb[GEN_MAX_STEPS], cur[GEN_MAX_STEPS];   /* cur: a's hits, kept in order as they move */
+    unsigned char order[GEN_MAX_STEPS];  /* the hits by distance, sorted before any moves */
     int ca, cb, i, j, total, nmoves, made, moved;
     gen_mask r;
 
@@ -133,22 +140,22 @@ gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t)
         return a;
     if (t >= GEN_ONE)
         return b;
-    ca = onsets(a, n, sa);
+    ca = onsets(a, n, cur);
     cb = onsets(b, n, sb);
     if (ca != cb)
         return t * 2 < GEN_ONE ? a : b;
 
     total = 0;
     for (i = 0; i < ca; i++) {
-        int d = wrap(sb[i] - sa[i], n);
-        dist[i] = (unsigned char)(d < 0 ? -d : d);
-        total += dist[i];
+        total += hit_dist(sb, cur, i, n);
         order[i] = (unsigned char)i;
     }
-    /* stable insertion sort: distance descending, then index ascending */
+    /* stable insertion sort: distance descending, then index ascending (the
+     * distances computed as compared: no array of them on the stack) */
     for (i = 1; i < ca; i++) {
         unsigned char o = order[i];
-        for (j = i; j > 0 && dist[order[j - 1]] < dist[o]; j--)
+        int d = hit_dist(sb, cur, o, n);
+        for (j = i; j > 0 && hit_dist(sb, cur, order[j - 1], n) < d; j--)
             order[j] = order[j - 1];
         order[j] = o;
     }
@@ -156,8 +163,6 @@ gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t)
 
     r = a;
     made = 0;
-    for (i = 0; i < ca; i++)
-        cur[i] = sa[i];                 /* r's hits in order, kept as they move */
     while (made < nmoves) {
         moved = 0;
         for (i = 0; i < ca; i++) {
