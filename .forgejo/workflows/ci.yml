@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    runs-on: microvm
+    env:
+      _EXPERIMENTAL_DAGGER_RUNNER_HOST: docker-container://dagger-engine
+    steps:
+      # v4 (node20): the forgejo-runner (v7.0.0) has no node24 for v5/v6.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # Host tests, the release image, the emulator suite. Nothing built leaves the engine.
+      - name: Run Dagger PR pipeline
+        run: dagger call --progress=plain pr --src=.
