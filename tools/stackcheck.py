@@ -38,7 +38,12 @@ def load():
                     if 'bounded' not in f.group(2) and f.group(2) != 'static':
                         sys.exit('%s:%s: frame %s' % (m, t, f.group(2)))
                     frames[(m, t)] = max(frames.get((m, t), 0), int(f.group(1)))
-            for a, b, where in re.findall(r'edge: \{ sourcename: "([^"]+)" targetname: "([^"]+)" label: "([^"]*)"', text):
+            # A call to a gcc clone (gen_interp.part.0) has no label: an edge missed is a path
+            # missed, so every edge must parse.
+            found = re.findall(r'edge: \{ sourcename: "([^"]+)" targetname: "([^"]+)"(?: label: "([^"]*)")? \}', text)
+            if len(found) != text.count('edge: {'):
+                sys.exit('%s: %d of %d call edges parsed' % (ci, len(found), text.count('edge: {')))
+            for a, b, where in found:
                 edges.setdefault((m, bare(a)), []).append((bare(b), where.rsplit('/', 1)[-1]))
         f = sorted(glob.glob(os.path.join(ROOT, 'out', m + '-*.elemod')))
         elemods[m] = json.load(open(f[-1]))
