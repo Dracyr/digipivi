@@ -1,0 +1,36 @@
+# DENS steps a pulse per detent (64-step factory track 1, SPLT1): B (main
+# DENS) up 3 detents, down 1, pushed (4x) up 1; E (part 1 DENS) up 1.
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap YES
+wait 400
+turn A +1
+wait 300
+turn D -3
+wait 300
+snap splt1
+turn B +1
+wait 300
+snap b1
+turn B +1
+wait 300
+snap b2
+turn B +1
+wait 300
+snap b3
+turn B -1
+wait 300
+snap b2-down
+press B
+wait 100
+turn B +1
+wait 300
+release B
+wait 300
+snap b-fast
+turn E +1
+wait 300
+snap e1

@@ -59,6 +59,8 @@ def load():
     g.live_hits.argtypes = [ctypes.c_int]
     g.live_hits.restype = ctypes.c_int
     g.live_part_counts.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+    g.live_dens_step.argtypes = [ctypes.c_int] * 3
+    g.live_dens_step.restype = ctypes.c_int
     return g
 
 
@@ -354,6 +356,40 @@ def check_trk(g, fails):
         fails.append('TRK: SPLT rebuilt on a stored change')
 
 
+def check_dens_step(g, fails):
+    """DENS turns a Euclid pulse per step at any length: SPLT1's main DENS (hits), SPLT2's
+    part 2 offset (its pulses); 4 steps (pushed) 4 pulses; no turn past the ends."""
+    cl, cp = (ctypes.c_int * 4)(), (ctypes.c_int * 4)()
+    for n in (5, 16, 23, 32, 48, 64):
+        lens = (ctypes.c_int * 8)(*([16] * 8))
+        lens[0] = n
+        for k, split in ((-1, 0), (1, 1)):
+            g.live_init()
+            g.live_set(0, L.ON, 1)
+            for i in range(4):
+                g.live_set_part(0, i, L.EN, int(i <= split))
+            g.live_set(0, L.DENS, 0 if k < 0 else 128)
+            if k >= 0:
+                g.live_set_part(0, k, L.PDENS, -256)
+            g.live_tick(lens)
+
+            def count():
+                g.live_tick(lens)
+                if k < 0:
+                    return g.live_hits(0)
+                g.live_part_counts(0, cl, cp)
+                return cp[k]
+
+            m = n if k < 0 else (g.live_part_counts(0, cl, cp), cl[k])[1]
+            seen, want = [count()], [0]
+            for d in [1] * (m + 2) + [-1] * (m + 2) + [4] * (m // 4 + 2):
+                g.live_dens_step(0, k, d)
+                seen.append(count())
+                want.append(max(0, min(m, want[-1] + d)))
+            if seen != want:
+                fails.append('DENS step len %d part %d: %s' % (n, k, seen))
+
+
 def check_seed_note(g, fails):
     """0.8: the first ON of a track with no seed takes one from the entropy source (once);
     SEED set by hand re-seeds; NOTE sets root/base and only a change rebuilds."""
@@ -493,6 +529,7 @@ def main():
     fails = []
     check_no_rhythm_rebuild(g, fails)
     check_trk(g, fails)
+    check_dens_step(g, fails)
     check_seed_note(g, fails)
     check_lepd(fails)
     for _ in range(1500):

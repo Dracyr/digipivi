@@ -168,6 +168,12 @@ int live_part_rows(int t, gen_mask *out);
  * Euclid pulses (parts_counts) with the values now. */
 int live_hits(int t);
 void live_part_counts(int t, int *lens, int *pulses);
+/* UI task: density turned by steps Euclid pulses (one per detent, any
+ * length): part k's offset (k >= 0) or the main density (k < 0, the pulses
+ * summed over the Euclid parts in play), set to the middle of the range
+ * giving the new count; stops where the count can change no more. -> the
+ * value set. */
+int live_dens_step(int t, int k, int steps);
 /* A free-running source for LP_SR_SEED (the glue: a hardware counter);
  * 0 = none (host tests): the seed then stays 0 and the register runs on
  * 1 + t. Read once per track, at its first LP_ON 1 with no seed; the seed

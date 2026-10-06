@@ -12,7 +12,8 @@
  *     follows it, seqp_tick redraws on a change of the active track). Any
  *     other key, and any key with FUNC held, closes the page and goes to the
  *     firmware: KEYBOARD, GLOBAL, the menus work at the first press;
- *   ev_enc takes every encoder: the slot's engine value += steps * mult.
+ *   ev_enc takes every encoder: the slot's engine value += steps * mult
+ *   (DENS: steps Euclid pulses, live_dens_step).
  *   FUNC held while EUCL is turned off asks FREEZE? (as the DN2's FUNC +
  *   Euclidean off): YES writes the loop into the track's trigs and turns
  *   EUCL off (le.c le_freeze); NO, any other key or a turn cancels.
@@ -409,7 +410,10 @@ static void slot_add(int i, int steps)
     if (b->kind == S_PARTK) {           /* a part in play, its Euclid source (BOOL: SRC EUC) */
         int t = track(), k = b->param, prm = func_held ? LPP_CLU : LPP_DENS;
         if (k < nparts() && (live_get(t, LP_MODE) != PARTS_BOOLEAN || live_get_part(t, k, LPP_SRC) == PARTS_SRC_EUC))
-            live_set_part(t, k, prm, live_get_part(t, k, prm) + steps * b->mult);
+            if (prm == LPP_DENS)
+                live_dens_step(t, k, steps);
+            else
+                live_set_part(t, k, prm, live_get_part(t, k, prm) + steps * b->mult);
         return;
     }
     if (!applies(b) || b->kind == S_INFO)
@@ -428,6 +432,10 @@ static void slot_add(int i, int steps)
     if (b->kind == S_SPLIT) {
         v = raw_get(b) + steps;
         split_set(track(), v < 0 ? 0 : v > 7 ? 7 : v);
+        return;
+    }
+    if (b->fmt == F_HITS || b->fmt == F_PULSES) {     /* DENS: a pulse per step */
+        live_dens_step(track(), b->kind == S_PART ? part : -1, steps);
         return;
     }
     v = raw_get(b) + steps * b->mult;

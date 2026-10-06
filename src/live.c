@@ -638,6 +638,45 @@ void live_part_counts(int t, int *lens, int *pulses)
     parts_counts(&tr->cfg, loop_n(tr, tr->len), lens, pulses);
 }
 
+/* The Euclid pulses a density gives: part k's (k >= 0, d its offset), or
+ * (k < 0, d the main density) the sum over the Euclid parts in play. */
+static int dens_pulses(struct live_track *tr, int k, int d)
+{
+    struct parts_cfg *c = &tr->cfg;
+    short *at = k >= 0 ? &c->p[k].density : &c->density, was = *at;
+    int lens[PARTS_N], pulses[PARTS_N], i, n = 0;
+    *at = (short)d;                     /* tried, then put back */
+    parts_counts(c, loop_n(tr, tr->len), lens, pulses);
+    *at = was;
+    if (k >= 0)
+        return pulses[k];
+    for (i = 0; i < PARTS_N; i++)
+        if (c->mode != PARTS_BOOLEAN || (i <= c->listen && c->p[i].sr == PARTS_SRC_EUC))
+            n += pulses[i];
+    return n;
+}
+
+int live_dens_step(int t, int k, int steps)
+{
+    struct live_track *tr = &live_tracks[t];
+    int lo = k < 0 ? 0 : -GEN_ONE, v = k < 0 ? tr->cfg.density : tr->cfg.p[k].density;
+    int dir = steps < 0 ? -1 : 1, a, b, c;
+    if (k >= PARTS_N)
+        return 0;
+    for (; steps; steps -= dir) {
+        c = dens_pulses(tr, k, v);
+        for (a = v; a + dir >= lo && a + dir <= GEN_ONE && dens_pulses(tr, k, a) == c; a += dir)
+            ;
+        c = dens_pulses(tr, k, a);
+        if (c == dens_pulses(tr, k, v))
+            break;                      /* no other count that way */
+        for (b = a; b + dir >= lo && b + dir <= GEN_ONE && dens_pulses(tr, k, b + dir) == c; b += dir)
+            ;
+        v = (a + b) / 2;                /* the middle of its range: robust to rounding */
+    }
+    return k < 0 ? live_set(t, LP_DENS, v) : live_set_part(t, k, LPP_DENS, v);
+}
+
 int live_view(int t, int playing, struct gen_sr *sr)
 {
     struct live_track *tr;

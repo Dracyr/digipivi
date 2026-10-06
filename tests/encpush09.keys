@@ -1,6 +1,6 @@
 # leuclid 0.9 (release build): encoder pushes on the SEQUENCER page.
 # 1. A pushed alone: the page stays (stock would show its value view).
-# 2. DENS (B) one detent: +8/256; pushed and one detent: +32/256 (4x).
+# 2. DENS (B) one detent: a pulse; pushed and one detent: 4 pulses (4x).
 # 3. SHIFT REG, playing, PROB (C) held: KILL, 0s enter at the head; let go:
 #    the register runs on (PROB 256: it keeps the 0s it took).
 # 4. Grid recording, playing: a DENS turn mid-loop shows on every trig LED
