@@ -1,6 +1,6 @@
-# Split steps 1 and 2: engine modules, page frame and section descriptors (DN OS 1.44)
+# Split steps 1-3: engine modules, page frame and section descriptors, a cross-mod table (DN OS 1.44)
 
-Status: steps 1 and 2 of [docs/plans/split.md](../plans/split.md) done, still
+Status: steps 1-3 of [docs/plans/split.md](../plans/split.md) done, still
 one mod (leuclid 0.9, core-dn1 2.2). Tags as in
 [seqpage08.md](seqpage08.md).
 
@@ -127,3 +127,31 @@ where a DENS detent moves all four parts, and register's fast turns lost
 detents; both fixed). The 0.4-0.8 scripts, the 0.9 screen scripts the
 goldens replace and the stock-firmware probes are gone (git history keeps
 them; the findings that cite them describe their versions).
+
+## Step 3: a table across two mods (spike)
+
+elekloader already has what step 4 needs: any mod may declare a table
+(`"collections": {"name": entry_size}`), others fill it (`contribute`, or
+`subscribe` for function tables); the linker sorts the entries by (order,
+mod id), ends them with a zero entry and defines `NAME` and `NAME_n` (the
+count, as the symbol's value). The spike, `mods/spike-base` (declares
+`spk_tab`, one entry at order 15, walks the table every UI tick, exports a
+function and data) and `mods/spike-sec` (entries at orders 10 and 20, calls
+and reads the base's exports, a weak import nobody provides), plus
+`mods/spike-empty` (the base with no entry), each booted on core 2.2 / DN
+1.44 and read by symbol after 2 s **[V]**:
+
+| | result |
+|---|---|
+| boot (fwcheck), all three | pass; run: only stock's 0x12a read |
+| base + sec: the table | sec's 10, base's 15, sec's 20, then 0; `spk_tab_n` 3; walked in that order every tick (index 0 and 2 for sec's entries) |
+| exports | sec calls the base's `spk_bump` (sum 798506 = 7906 ticks x 101) and reads its `spk_ticks` (equal) |
+| weak import with no provider | resolves to `core_zero`: reads 0 |
+| empty table | `spk_tab_n` 0, only the zero entry; the walk does nothing |
+| base alone | its own entry only (count 1) |
+| sec without base | refused at the lint: "spksec 0.1 requires spkbase" |
+
+So pvbase can declare `pv_sections` and the step events and the other mods
+contribute to them, with no change to elekloader. Rebuild:
+`TARGET=dn1 scripts/build-mod.sh spike-base`, then
+`TARGET=dn1 scripts/build-mod.sh spike-sec out/spkbase-0.1-os1.44.elemod`.

@@ -1,0 +1,18 @@
+{
+ "id": "spkbase",
+ "version": "0.1",
+ "title": "Split spike: base",
+ "category": "Tests",
+ "license": "GPL-2.0-or-later",
+ "description": "digi-euclid split step 3: declares a table (spk_tab) that other mods fill, walks it every UI tick and exports a function and data. Not for release.",
+ "device": "digitone-mk1",
+ "os": "1.43",
+ "sources": ["base.c"],
+ "collections": {"spk_tab": 4},
+ "contribute": [
+  {"to": "spk_tab", "order": 15, "data": "00000000", "relocs": [[0, "abs32", "sym:spk_base_entry", 0]]}
+ ],
+ "subscribe": [{"event": "ev_tick", "fn": "spk_tick", "order": 50}],
+ "requires": ["core"],
+ "ports": {"1.44": {}}
+}
