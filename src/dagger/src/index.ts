@@ -1,11 +1,10 @@
 /**
- * CI for the digipivi mods: host tests, the release image, the emulator suite.
+ * CI for the digipivi mods: host tests, the release image, the emulator suite, releases.
  *
- * The module only sets up the machine; the checks are the Makefile's. Nothing
- * built from Elektron firmware leaves the engine: functions return logs, never
- * a .syx or .elemod.
+ * The module only sets up the machine; the checks are the Makefile's. The only build
+ * that leaves the engine is the mods' .elemod files (mods, publish); never a .syx.
  */
-import { dag, Container, Directory, Platform, object, func, argument } from "@dagger.io/dagger"
+import { dag, Container, Directory, Platform, Secret, object, func, argument } from "@dagger.io/dagger"
 
 // devenv.lock's nixpkgs: the Mac's m68k toolchain (gcc 16.2, binutils 2.46), cached for
 // x86_64-linux and aarch64-linux.
@@ -77,6 +76,43 @@ export class Digipivi {
     const out = [await this.test(src, platform), await this.release(src, platform)]
     out.push(await this.emu(src, platform))
     return out.join("\n")
+  }
+
+  /**
+   * What a release distributes (scripts/dist.sh): the three mods' .elemod files,
+   * SHA256SUMS and NOTES.md. Never a .syx.
+   */
+  @func()
+  mods(
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    platform?: Platform,
+  ): Directory {
+    return this.dist(src, platform).directory("/src/out/dist")
+  }
+
+  /**
+   * Run every check, then publish the mods as a Forgejo release of `tag` (v<version>).
+   * Returns the release's URL.
+   */
+  @func()
+  async publish(
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    tag: string,
+    token: Secret,
+    server = "https://git.pv.wtf",
+    repo = "pv/digipivi",
+  ): Promise<string> {
+    await this.pr(src)
+    return await this.dist(src)
+      .withSecretVariable("FORGEJO_TOKEN", token)
+      .withExec(["scripts/publish-release.sh", tag, server, repo])
+      .stdout()
+  }
+
+  dist(src: Directory, platform?: Platform): Container {
+    return this.emulator(src, platform)
+      .withExec(["make", "release"])
+      .withExec(["scripts/dist.sh"])
   }
 
   /**

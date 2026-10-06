@@ -7,7 +7,9 @@ mk1), built as an elekloader format-2 mod on top of `core`.
 
 1. **Never commit Elektron firmware** or anything derived from it: no `.syx`,
    `.bin`, extracted sections, snapshots, `.elemod` builds. `firmware/` and
-   `out/` are gitignored; check `git status` anyway.
+   `out/` are gitignored; check `git status` anyway. **Distribute only
+   `.elemod` files** (they carry our bytes, hook fragments and hashes), and
+   only through the release workflow; never a `.syx` or `.bin`.
 2. **Never flash anything.** We produce `.elemod` files and build
    instructions. PV decides what goes on hardware.
 3. **Main OS only.** Never touch the bootloader, bootstrap or updater.
@@ -73,6 +75,11 @@ make emu-full # after a bigger change, before handing over: + strict boot, timed
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
 ```
+
+CI (Forgejo, `.forgejo/workflows/`) runs the same targets in a Dagger module
+(`src/dagger/README.md`): `dagger call pr --src=.` locally, on every pull
+request and push to `main`. A tag `v<version>` runs the checks, then publishes
+a release with the mods' `.elemod` files (`scripts/dist.sh`).
 
 Tests run on the release build only (no test builds). A key script presets
 the engine with `set T NAME V` / `setpart T K NAME V` lines (the mod's own

@@ -10,10 +10,12 @@ dagger call release --src=.   # the release image's hashes
 dagger call emu --src=.       # goldens and model checks, ~4 min on an M3 Pro
 dagger call pr --src=.        # all three, as CI runs them
 dagger call emu --src=. --platform=linux/amd64   # the runner's architecture, under Rosetta
+dagger call mods --src=. export --path=out/dist  # the release's .elemod files, SHA256SUMS, notes
 ```
 
-Nothing built leaves the engine: functions return logs, never a `.syx` or
-`.elemod` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
+`publish` (the release workflow) runs `pr`, then makes a Forgejo release of
+`mods`. The `.elemod` files are the only build that leaves the engine; never a
+`.syx` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
 
 ## Layers
 

@@ -1,0 +1,27 @@
+name: Release
+
+# A tag v<version> (mods/pvbase/mod.json): every check, then a Forgejo release with the mods'
+# .elemod files, SHA256SUMS and the notes (the OS and core they are built against). Never a .syx.
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: microvm
+    env:
+      _EXPERIMENTAL_DAGGER_RUNNER_HOST: docker-container://dagger-engine
+      FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check and publish
+        run: >
+          dagger call --progress=plain publish --src=. --tag=${{ github.ref_name }}
+          --token=env:FORGEJO_TOKEN --server=${{ github.server_url }} --repo=${{ github.repository }}

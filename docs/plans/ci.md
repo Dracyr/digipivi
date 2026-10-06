@@ -1,8 +1,8 @@
 # Plan: CI on Forgejo, through a Dagger module
 
 Status: plan (2026-10-06). PV: Dagger + Forgejo as in oreades and shelves;
-runs on pull requests and on pushes to `main`. Not about releases: CI never
-publishes a build (rule 1).
+runs on pull requests and on pushes to `main`. Releases publish the mods'
+`.elemod` files, never a `.syx` (rule 1, amended: see "Releases").
 
 ## Why
 
@@ -23,9 +23,12 @@ Every check runs by hand on PV's Mac today (`make test`, `make release`,
 
 ## Doctrine
 
-- **Nothing derived from firmware leaves the engine.** No artifact upload,
-  no export, no deploy workflow. A failure reports text: the golden diff and
-  log tails, as `make emu` prints them. Screens stay in the engine.
+- **Only `.elemod` files leave the engine**, and only through `mods` and the
+  release. elekloader's format carries the author's bytes, hook fragments
+  under 8 bytes and stock-byte hashes (its README), and its own releases ship
+  `.elemod` files; the `.syx` is the stock OS patched and never leaves. No
+  artifact upload: a failure reports text (the golden diff and log tails, as
+  `make emu` prints them); screens stay in the engine.
 - **The same toolchain as the Mac.** gcc from the devenv.lock nixpkgs, not
   Debian's (older: different code, sizes, maybe timing).
 - **CI runs the Makefile.** The module sets up the machine and calls `make`
@@ -81,6 +84,17 @@ replay (`DIGIEMU_EXACT=1`, ~2.7x slower) stays a Mac check for now.
 A concurrency group per ref cancels a superseded run. The repo needs Actions
 enabled in its Forgejo settings. No secrets: every download is public.
 
+## Releases
+
+A tag `v<version>` (it must match `mods/pvbase/mod.json`) runs
+`.forgejo/workflows/release.yml`: `dagger call publish` runs `pr`, then
+`scripts/dist.sh` and `scripts/publish-release.sh`. The release holds the three
+mods' `.elemod` files and `SHA256SUMS`; its notes name the OS and the core the
+mods are built against (core-dn1 2.2, elekloader 6f378ce, with the core's
+sha256), read from `fetch-refs.sh`. The core itself is not attached: users
+build or fetch it. `publish-release.sh` refuses any other file. The token is
+the workflow's own (`secrets.GITHUB_TOKEN`).
+
 ## Refs
 
 `fetch-refs.sh` pins each clone to the commits above (fetch the commit,
@@ -102,6 +116,9 @@ were reading references and left it.
   a re-upload moves them. The layer hides that until it is evicted or the
   script changes; the download then fails loudly, and the fix is a new
   month in the script.
+
+- **[O] The workflow token.** Whether Forgejo's automatic token may create
+  releases is unchecked; if not, a repo secret with a scoped token.
 
 ## Build order
 
