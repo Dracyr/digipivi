@@ -1,5 +1,7 @@
-# Opening and moving around the page. Hold T1: the Mod Menu; YES: EUCLID.
-# TRIG..LFO pick a section, its key lit red, the others dark; NO closes;
+# Opening and moving around the page. Hold T1: the Mod Menu (an entry per
+# mod: EUCLID SEQUENCER, TURING MACHINE); YES: EUCLID. The section keys
+# (TRIG, SYN1, SYN2, FLTR) pick a section, its key lit red, the others dark;
+# a key no mod fills (AMP) is the stock page's: it closes ours; NO closes;
 # TRIG pressed twice on the TRIG page opens it again; T2 changes the track
 # and the page follows; KEYBOARD and GLOBAL close it at the first press and
 # open their own pages.
@@ -23,14 +25,8 @@ tap FLTR
 wait 300
 snap part
 tap AMP
-wait 300
-snap mutate
-tap LFO
-wait 300
-snap view
-tap NO
 wait 400
-snap closed
+snap amp-stock
 tap TRIG
 wait 300
 tap TRIG

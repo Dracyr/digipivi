@@ -12,7 +12,6 @@
  *                 (fired with no stored note trig) plays the track's NOTE.
  *   pv_sections   the SEQUENCER page's sections (struct pv_section), by key.
  *   pv_register   a shift register (pvturing): struct pv_register.
- *   pv_rhythm     a rhythm (pveuclid): struct pv_rhythm.
  *
  * pvbase also keeps the step clocks (advanced at every step of a synth
  * track, whatever is installed) and per track what the firmware's pattern
@@ -54,20 +53,14 @@ extern int pv_ready;                    /* the above hold a pattern (this tick) 
 void pv_rearm(unsigned tracks);
 int pv_playing(void);
 
-/* ---- the register and the rhythm (descriptors through tables) ---- */
+/* ---- the register (a descriptor through a table) ---- */
 
 struct pv_register {
     struct euc_reg reg;                 /* what the rhythm's SR parts read */
     int (*note)(int t, unsigned b, int step);   /* the step's note in buffer b, -1 pitch off */
     int (*pitch)(int t);                /* its PTCH mode (tur.h enum tur_pitch) */
 };
-struct pv_rhythm {
-    gen_mask (*display)(int t);         /* the loop as the LEDs show it */
-    int (*now)(int t);                  /* the step the rhythm is at, -1 off or stopped */
-    int (*on)(int t);                   /* the track plays the rhythm (EUCL) */
-};
 extern const struct pv_register *const pv_register[];
-extern const struct pv_rhythm *const pv_rhythm[];
 
 /* ---- the SEQUENCER page ---- */
 
@@ -119,7 +112,9 @@ struct pv_section {
 };
 extern const struct pv_section *const pv_sections[];
 
-void seqpage_open(int section);         /* section 0..5 */
+void seqpage_open(int section);         /* page key 0..5; not installed: the first installed */
+/* a Mod Menu entry (core-dn1 2.2 core_menu): each mod adds its own */
+struct pv_menu_entry { const char *name; void (*open)(void *brain, void *ev, int track); };
 void seqpage_close(void);
 int seqpage_is_open(void);
 extern int pv_func_held;                /* FUNC is down */

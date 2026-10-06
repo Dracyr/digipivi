@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: hold a track key (Mod Menu) > EUCLID SEQUENCER, or TRIG pressed twice; TRIG..LFO pick a section, NO closes. On its own it changes nothing. Needs core-dn1 2.2.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: each mod adds its entry to the Mod Menu (hold a track key), or TRIG pressed twice; the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -58,8 +58,7 @@
   "ev_step_gate": 4,
   "ev_step_note": 4,
   "pv_sections": 4,
-  "pv_register": 4,
-  "pv_rhythm": 4
+  "pv_register": 4
  },
  "subscribe": [
   {
@@ -101,34 +100,6 @@
    "event": "ev_hold",
    "fn": "pv_hold",
    "order": 40
-  }
- ],
- "contribute": [
-  {
-   "to": "core_menu",
-   "order": 40,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:pv_menu",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "pv_sections",
-   "order": 99,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:pv_sec_mutate",
-     0
-    ]
-   ]
   }
  ],
  "requires": [

@@ -4,7 +4,7 @@
  *     pvbase -> euc_tick; re-arm while stopped. A part with source SR reads
  *     pvturing's register (pv_register), or is silent without one.
  *   ev_step_gate: a track whose EUCL is on fires where its pattern has a hit.
- *   pv_rhythm: the loop as shown, for VIEW (pvturing).
+ *   The Mod Menu entry: the page on EUCLID.
  *   The trig-key LEDs of a gated track (grid view): what fires in the loop
  *     playing, generated trigs blue, stored ones that stay silent half red
  *     (docs/findings/live-leds.md).
@@ -118,13 +118,14 @@ int euc_ev_gate(int t, int step, int first, unsigned word)
     return euc_gate(t, step, pv_clocks[t].parity);
 }
 
-/* ---- the rhythm, for VIEW ----------------------------------------------- */
-static int on_of(int t)
+/* ---- the Mod Menu entry (core_menu): the page on EUCLID ----------------- */
+static void menu_open(void *brain, void *ev, int track)
 {
-    return euc_get(t, EP_ON);
+    (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
+    seqpage_open(0);
 }
 
-const struct pv_rhythm euc_rhythm = { euc_display_mask, euc_now, on_of };
+const struct pv_menu_entry euc_menu = { "EUCLID SEQUENCER", menu_open };
 
 /* ---- the trig-key LEDs -------------------------------------------------- */
 /* UI task: the grid view's LED update (1.44 0x4004842c) calls this in place

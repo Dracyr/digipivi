@@ -27,7 +27,7 @@ tap TRIG
 wait 300
 snap bool2-sr
 tap PLAY
-wait 4500
+steps 26
 snap playing-sr
 tap STOP
 wait 500
@@ -43,7 +43,7 @@ turn D +1
 wait 300
 snap bool3
 tap PLAY
-wait 4500
+steps 26
 snap playing-trk
 tap STOP
 wait 500

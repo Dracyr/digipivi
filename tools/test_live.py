@@ -526,7 +526,6 @@ def check_lepd(fails):
 PD_STUB = r"""
 #include "pv.h"
 extern const struct pv_register tur_register;
-extern const struct pv_rhythm euc_rhythm;
 struct live_clock pv_clocks[PV_TRACKS];
 int pv_lens[PV_TRACKS] = {16, 16, 16, 16, 16, 16, 16, 16};
 unsigned char pv_note[PV_SYNTH] = {60, 60, 60, 60};
@@ -536,7 +535,8 @@ gen_mask pv_stored[PV_SYNTH];
 int pv_ready;
 void pv_rearm(unsigned tracks) { (void)tracks; }
 const struct pv_register *const pv_register[2] = { &tur_register, 0 };
-const struct pv_rhythm *const pv_rhythm[2] = { &euc_rhythm, 0 };
+int seqpage_open_calls;
+void seqpage_open(int k) { (void)k; seqpage_open_calls++; }
 """
 
 

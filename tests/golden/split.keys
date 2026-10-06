@@ -55,7 +55,7 @@ tap E
 wait 300
 snap e-part1-reset
 tap PLAY
-wait 8500
+steps 50
 snap playing
 tap STOP
 wait 500

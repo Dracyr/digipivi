@@ -30,7 +30,7 @@ snap rec-page1
 tap NO
 wait 300
 tap PLAY
-wait 1000
+steps 6
 snap playing
 tap STOP
 wait 500

@@ -38,7 +38,7 @@ tap C
 wait 300
 snap clus-euclid
 tap PLAY
-wait 4000
+steps 23
 snap playing
 tap STOP
 wait 500

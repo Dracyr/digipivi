@@ -2,8 +2,7 @@
 # played. LEN, PROB (256 locked, 128 random, 0 inverts; a detent is 8), SEED,
 # a detent each (a fast many-detent turn loses detents in the firmware's
 # encoder dead zone: set lines put the register at 8 bits, PROB 128). Holding PROB's
-# push (C) writes 0s at the head (KILL), let go: the register runs on. VIEW
-# (LFO): the step and its note, LEN/PROB, the bits, the loop's trigs.
+# push (C) writes 0s at the head (KILL), let go: the register runs on.
 include tests/golden/_open.keys
 turn A +1
 wait 300
@@ -25,22 +24,18 @@ tap SYN1
 wait 300
 snap len8-prob128
 tap PLAY
-wait 2000
+steps 12
 snap playing
-# while playing: every snap and key a whole number of steps (125 ms at the
-# factory 120 BPM) after "playing", so none lands near a step boundary
 press C 0
-wait 1500
+steps 9
 snap kill-held
 release C 0
-wait 375
+steps 2
 snap kill-released
-wait 1500
+steps 9
 snap after-kill
-tap LFO 100 0
-wait 400
-wait 90
-snap view-playing
+steps 2
+snap playing-later
 tap STOP
 wait 500
-snap view-stopped
+snap stopped

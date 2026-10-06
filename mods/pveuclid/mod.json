@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digi-euclid",
  "license": "GPL-2.0-or-later",
- "description": "A live Euclidean rhythm generator per synth track, in the style of pv.wtf's (needs pvbase). Main density and clustering (start cluster, Euclid, end cluster), a rotation per part; MODE splits the track into 1-4 parts one after another (SPLT1-4) or chains 1-4 parts by their logic and plays the last (BOOL1-4), where a part's source can be Euclid, the track's own trigs (TRK) or, with pvturing, its shift register (SR). DENS shows the hits per loop and moves a pulse per detent. On the SEQUENCER page: TRIG = EUCLID (EUCL on/off; E-H part 1-4 density, FUNC: clustering; the pattern below), FLTR = PART (FLTR again steps the parts); FUNC while turning EUCL off freezes the loop into the track's trigs (YES). Generated trigs show blue on the trig keys and play the track's NOTE, or pvturing's melody. Saved with the project. Needs core-dn1 2.2.",
+ "description": "A live Euclidean rhythm generator per synth track, in the style of pv.wtf's (needs pvbase). Main density and clustering (start cluster, Euclid, end cluster), a rotation per part; MODE splits the track into 1-4 parts one after another (SPLT1-4) or chains 1-4 parts by their logic and plays the last (BOOL1-4), where a part's source can be Euclid, the track's own trigs (TRK) or, with pvturing, its shift register (SR). DENS shows the hits per loop and moves a pulse per detent. Mod Menu (hold a track key) > EUCLID SEQUENCER opens the SEQUENCER page: TRIG = EUCLID (EUCL on/off; E-H part 1-4 density, FUNC: clustering; the pattern below), FLTR = PART (FLTR again steps the parts); FUNC while turning EUCL off freezes the loop into the track's trigs (YES). Generated trigs show blue on the trig keys and play the track's NOTE, or pvturing's melody. Saved with the project. Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -80,19 +80,6 @@
    ]
   },
   {
-   "to": "pv_rhythm",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:euc_rhythm",
-     0
-    ]
-   ]
-  },
-  {
    "to": "core_projdata",
    "order": 40,
    "data": "00000000",
@@ -101,6 +88,19 @@
      0,
      "abs32",
      "sym:euc_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_menu",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_menu",
      0
     ]
    ]

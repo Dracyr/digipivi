@@ -44,10 +44,10 @@ docs/findings/split.md.
 
 **The split** (docs/plans/split.md, docs/findings/split.md; steps 1-4):
 `mods/pvbase` (the step sites as events, the step clocks, the pattern's
-per-track data, the SEQUENCER page frame, the Mod Menu), `mods/pveuclid`
+per-track data, the SEQUENCER page frame), `mods/pveuclid`
 (the rhythm: `src/euc.c`), `mods/pvturing` (the register and melody:
-`src/tur.c`), each 0.1; their interface is `src/pv.h` (tables pvbase
-declares). `make emu` tests the three together. leuclid 0.9 stays as it is
+`src/tur.c`), each 0.1, each with its Mod Menu entry; their interface is
+`src/pv.h` (tables pvbase declares). Each works without the other. leuclid 0.9 stays as it is
 (and live-euclid-c20 with it) on `src/live.c`, a facade with 0.9's API over
 the two engines, which the host tests use too. `scripts/build-mod.sh` builds Digitone mods on core
 2.2 by default; `CORE=2.0a` (automatic for `*-c20`) for the fallback.
@@ -79,7 +79,8 @@ TARGET=dn1 scripts/build-mod.sh pvturing out/pvbase-0.1.elemod
 TARGET=dn1 scripts/build-mod.sh pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod
 TARGET=dn1 scripts/build-mod.sh live-euclid        # leuclid 0.9 on core 2.2 -> out/dn144-live-euclid.syx
 TARGET=dn1 scripts/build-mod.sh live-euclid-c20    # leuclid 0.9-c20 on core 2.0a -> out/dn144c20-live-euclid-c20.syx
-make emu      # the emulator suite on the release build: goldens + model checks, ~4 min (~2.5 booted)
+make emu      # the emulator suite: goldens + model checks, ~4 min (~2.5 booted)
+EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), pv (all; default)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost probe
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
@@ -94,9 +95,13 @@ key LEDs and the steps fired with their notes, against
 `tests/golden/NAME/golden.json` (its PNGs are for review). Start a story
 with `include tests/golden/_open.keys` (a fixed seed: the first ON
 otherwise takes one from a hardware counter, which moves with the code's
-timing). Turn one detent at a time with ~300 ms after it: a fast
-many-detent turn loses detents in the firmware's encoder dead zone, and
-which ones depends on timing; put a value in place with a `set` line.
+timing). While the sequencer plays, wait in steps (`steps N`), not
+milliseconds: golden.py keeps events and snaps mid-step and warns when one
+could land on either side of a step. Turn one detent at a time with
+~300 ms after it (a fast many-detent turn loses detents in the firmware's
+encoder dead zone); put a value in place with a `set` line (skipped when
+its engine is not installed). Goldens must replay the same with
+`DIGIEMU_EXACT=1` (docs/findings/split.md).
 
 `scripts/build-mod.sh` runs `tools/ucbug.py`: it refuses code that Unicorn's
 ARM64 JIT (digiemu on a Mac, stock Unicorn too) dies on with SIGILL, a `subx`

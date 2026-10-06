@@ -4,6 +4,10 @@
 # the intervals' contour drifts, and the frozen steps already played are the
 # next loop's), playing; FUNC + A down asks FREEZE?, YES
 # writes the trigs (6 and 16 cleared) and turns EUCL off. tools/freezecheck.py --track 1.
+# PTCH and P.MODE as set lines (tools/keyscript.py; skipped without pvturing:
+# the frozen trigs then keep the steps' own notes)
+set 0 PITCH 1
+set 0 P_MODE 0
 wait 1000
 press T1
 wait 900
@@ -15,16 +19,6 @@ turn A +1
 wait 400
 turn B +3
 wait 400
-tap SYN2
-wait 300
-turn A +1
-wait 400
-tap SYN1
-wait 300
-turn A -1
-wait 400
-tap TRIG
-wait 300
 snap setup
 tap PLAY
 wait 24000

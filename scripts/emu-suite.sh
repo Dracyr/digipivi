@@ -9,7 +9,13 @@
 # scripts/emu-suite.sh [--full] [--update] [--golden-only] [names...] (names: features).
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
 # strict mode in the boot and the timed run (the render margin), and the cost probe.
-# The split mods (pvbase + pvturing + pveuclid) by default; EMU_SET=leuclid: leuclid 0.9.
+# EMU_SET: which mods (split step 5: each works without the others):
+#   pv (default) pvbase + pvturing + pveuclid; goldens tests/golden/, every story and model check
+#   base         pvbase alone: plays as stock;       tests/golden-base/
+#   rhythm       pvbase + pveuclid;                  tests/golden-rhythm/, the rhythm's model checks
+#   pitch        pvbase + pvturing;                  tests/golden-pitch/
+#   leuclid      leuclid 0.9 (one mod), as pv
+# Each set boots in its own out/check-emu-SET.
 # Exit 1 if anything differs or fails.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -20,29 +26,41 @@ update= golden_only= full= names=()
 for a in "$@"; do
   case $a in --update) update=--update ;; --golden-only) golden_only=1 ;; --full) full=1 ;; *) names+=("$a") ;; esac
 done
-[[ ${#names[@]} -gt 0 ]] || names=($(ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_'))
 
-if [[ ${EMU_SET:-pv} == pv ]]; then          # the split mods: pvbase, pvturing, pveuclid in one image
-  { TARGET=dn1 scripts/build-mod.sh pvbase && TARGET=dn1 scripts/build-mod.sh pvturing out/pvbase-0.1.elemod &&
-    TARGET=dn1 scripts/build-mod.sh pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod; } > out/emu-build.log 2>&1 ||
-    { tail out/emu-build.log; exit 1; }
-  syx=out/dn144-pveuclid.syx
-else
-  TARGET=dn1 scripts/build-mod.sh live-euclid > out/emu-build.log 2>&1 || { tail out/emu-build.log; exit 1; }
-  syx=out/dn144-live-euclid.syx
-fi
+mset=${EMU_SET:-pv} ok=1
+b() { TARGET=dn1 scripts/build-mod.sh "$@"; }
+case $mset in
+  pv)      built=pveuclid; { b pvbase && b pvturing out/pvbase-0.1.elemod &&
+             b pveuclid out/pvbase-0.1.elemod out/pvturing-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  base)    built=pvbase; b pvbase > out/emu-build.log 2>&1 || ok= ;;
+  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-0.1.elemod; } > out/emu-build.log 2>&1 || ok= ;;
+  leuclid) built=live-euclid; b live-euclid > out/emu-build.log 2>&1 || ok= ;;
+  *)       echo "EMU_SET: pv, base, rhythm, pitch or leuclid" >&2; exit 2 ;;
+esac
+[[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
+syx=out/dn144-emu-$mset.syx              # the set's image (a build names it after its last mod)
+cp out/dn144-$built.syx $syx && cp out/dn144-$built.syx.map.json $syx.map.json
+case $mset in
+  pv|leuclid) gdir=tests/golden stories= ;;
+  base)       gdir=tests/golden-base stories="page plain" ;;
+  rhythm)     gdir=tests/golden-rhythm stories="page plain euclid split bool leds freeze arp" ;;
+  pitch)      gdir=tests/golden-pitch stories="page plain plainpitch" ;;
+esac
+[[ ${#names[@]} -gt 0 || -z $stories ]] || names=($stories)
+[[ ${#names[@]} -gt 0 ]] || names=($(ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_'))
 id=dn1-$(sha256sum $syx | cut -c1-10)
-folder=out/check-emu/work/build/$id     # (one work folder: a new build replaces the last)
-if [[ ! -d $folder/snapshots || ( -n $full && ! -f out/check-emu/full ) ]]; then
+folder=out/check-emu-$mset/work/build/$id  # (a work folder per set: a new build replaces the last)
+if [[ ! -d $folder/snapshots || ( -n $full && ! -f out/check-emu-$mset/full ) ]]; then
   echo "booting $id (fwcheck${full:+: strict boot, timed run, several minutes})"
   bootopt="--no-timing --no-boot-strict"; [[ -z $full ]] || bootopt=
-  rm -rf out/check-emu
-  (cd ref/digiemumac && "$py" -m emu.fwcheck "$OLDPWD/$syx" --out "$OLDPWD/out/check-emu" \
-     --script "$OLDPWD/tests/smoke-dn1.keys" $bootopt) > out/check-emu.log 2>&1
-  grep -q '^  boot       pass' out/check-emu.log || { grep -A8 '^build:' out/check-emu.log; exit 1; }
+  rm -rf out/check-emu-$mset
+  (cd ref/digiemumac && "$py" -m emu.fwcheck "$OLDPWD/$syx" --out "$OLDPWD/out/check-emu-$mset" \
+     --script "$OLDPWD/tests/smoke-dn1.keys" $bootopt) > out/check-emu-$mset.log 2>&1
+  grep -q '^  boot       pass' out/check-emu-$mset.log || { grep -A8 '^build:' out/check-emu-$mset.log; exit 1; }
   # run: only stock's own 0x12a read is expected (docs/findings/seqpage09.md)
-  if grep '^      - ' out/check-emu.log | grep -vq '0x0000012a'; then grep -A8 '^build:' out/check-emu.log; exit 1; fi
-  [[ -z $full ]] || { touch out/check-emu/full; grep -iE 'margin|render' out/check-emu.log | head -5; }
+  if grep '^      - ' out/check-emu-$mset.log | grep -vq '0x0000012a'; then grep -A8 '^build:' out/check-emu-$mset.log; exit 1; fi
+  [[ -z $full ]] || { touch out/check-emu-$mset/full; grep -iE 'margin|render' out/check-emu-$mset.log | head -5; }
 fi
 cp $syx.map.json "$folder/"             # the tools read the build's symbols from here
 njobs=${EMU_JOBS:-8} fail=0
@@ -65,16 +83,20 @@ report() {
   done
 }
 echo "== golden"
-for n in "${names[@]}"; do run golden-$n "$py" tools/golden.py "$folder" $n $update; done
+for n in "${names[@]}"; do run golden-$n "$py" tools/golden.py "$folder" $n --dir $gdir $update; done
 report "${names[@]/#/golden-}"
-if [[ -z $golden_only && -z $update ]]; then
+if [[ -z $golden_only && -z $update && ( $mset == pv || $mset == leuclid || $mset == rhythm ) ]]; then
   echo "== model"
   for s in lock09 clus09 partsview09 dens09 prob09; do run $s "$py" tools/livecheck.py "$folder" tests/$s.keys 1; done
   run freeze09 "$py" tools/freezecheck.py "$folder" tests/freeze09.keys --track 1
-  run sr "$py" tools/srcheck.py "$folder" tests/live-euclid-sr.keys
-  run pitch08 "$py" tools/srcheck.py "$folder" tests/pitch08.keys --pitch
-  run repl09 "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl
-  report lock09 clus09 partsview09 dens09 prob09 freeze09 sr pitch08 repl09
+  model=(lock09 clus09 partsview09 dens09 prob09 freeze09)
+  if [[ $mset != rhythm ]]; then         # the register's: SR parts and the melody
+    run sr "$py" tools/srcheck.py "$folder" tests/live-euclid-sr.keys
+    run pitch08 "$py" tools/srcheck.py "$folder" tests/pitch08.keys --pitch
+    run repl09 "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl
+    model+=(sr pitch08 repl09)
+  fi
+  report "${model[@]}"
 fi
 if [[ -n $full ]]; then
   echo "== cost (tools/costprobe.py: executed bytes per call; docs/findings/split.md has the last figures)"

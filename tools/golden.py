@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Golden tests: what a user sees and hears, per feature, against a recorded run.
 
-    DNOS=1.44 ref/digiemumac/.venv/bin/python tools/golden.py FOLDER NAME... [--update]
+    DNOS=1.44 ref/digiemumac/.venv/bin/python tools/golden.py FOLDER NAME... [--update] [--dir DIR]
 
 FOLDER: a settled fwcheck work folder of the release build. NAME: a feature,
 tests/golden/NAME.keys (a key script, tools/keyscript.py: set lines preset
@@ -11,13 +11,17 @@ same in every build). Per snap it records
   - every key LED (palette indices, tools/ledsnap.py; TEMPO, blinking on the
     beat, is left out of the compare),
   - the steps fired since the snap before, every track: [track, step, note],
-While the sequencer plays, a snap first waits for the middle of track 1's
-step (from its last two steps): a screen or LED drawn near a step boundary
-shows one step or the next depending on the code's timing, not on the mod.
+While the sequencer plays, a snap or a key or encoder event first waits for
+the middle of track 1's step (from its last two steps): a screen or LED
+drawn, or a key taken, near a step boundary lands on one step or the next
+depending on the code's timing, not on the mod.
 writes out/golden/NAME/ (golden.json and a PNG per snap: the OLED over the
 trig keys and page LEDs) and compares with tests/golden/NAME/golden.json:
 per snap "same" or what differs. --update makes the run the golden (also
-its PNGs, for review). Exit 1 if any feature differs or has no golden.
+its PNGs, for review). --dir: the goldens' folder (default tests/golden;
+another set of mods has its own, scripts/emu-suite.sh). A build with no
+symbol map (stock) runs scripts with no set lines. Exit 1 if any feature
+differs or has no golden.
 """
 import hashlib, json, os, shutil, struct, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -61,24 +65,46 @@ def record(folder, script, out):
     uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
     snaps = []
 
-    def mid_step(label):
-        """playing (a step in the last 400 ms): run on to the middle of track 1's step (this
-        one before its middle, else the next). Near the middle itself either can happen: warn,
-        so the story moves the snap."""
+    def period():
+        """playing (a step in the last 400 ms): track 1's step length, else None"""
         if len(steps_at) < 2 or s.ms - steps_at[-1] > 400:
-            return
-        period = steps_at[-1] - steps_at[-2]
-        if not 20 < period < 400:
+            return None
+        p = steps_at[-1] - steps_at[-2]
+        return p if 20 < p < 400 else None
+
+    def mid_step(label):
+        """playing: keep an event between a quarter and three quarters of track 1's step;
+        before, run on to the middle; after, to the next step's middle. Near three quarters
+        either step can happen: warn, so the story waits in steps (steps N) or moves it."""
+        p = period()
+        if p is None:
             return
         phase = s.ms - steps_at[-1]
-        if abs(phase - period / 2) < 0.15 * period:
-            print('  warning: snap %s is %.0f ms into a %.0f ms step, near its middle: move it ~%.0f ms'
-                  % (label, phase, period, period / 2), file=sys.stderr)
-        s.run_ms(period / 2 - phase if phase < period / 2 else period * 1.5 - phase)
+        if abs(phase - 0.75 * p) < 0.1 * p:
+            print('  warning: %s is %.0f ms into a %.0f ms step, near three quarters: use steps N'
+                  % (label, phase, p), file=sys.stderr)
+        if phase < 0.25 * p:
+            s.run_ms(0.5 * p - phase)
+        elif phase > 0.75 * p:
+            s.run_ms(1.5 * p - phase)
+
+    def wait_steps(n):
+        """steps N: N more steps of track 1, then to the middle of the next"""
+        want = len(steps_at) + n
+        for _ in range(4000):
+            if len(steps_at) >= want:
+                break
+            s.run_ms(5)
+        else:
+            sys.exit('steps %d: the sequencer is not playing' % n)
+        p = period() or 167
+        s.run_ms(max(0.0, 0.5 * p - (s.ms - steps_at[-1])))
 
     def steps(s_, todo):
         for st in todo:
             kind = st[0]
+            if kind in ('tap', 'press', 'release', 'turn'):
+                mid_step('%s %s' % (kind, st[1]))
             if kind == 'wait':
                 s.run_ms(st[1])
             elif kind == 'tap':
@@ -90,7 +116,7 @@ def record(folder, script, out):
             elif kind == 'turn':
                 s.turn(s.encoder(st[1]), st[2], after_ms=st[3])
             elif kind == 'snap':
-                mid_step(st[1])
+                mid_step('snap ' + st[1])
                 ix = leds.read()
                 fb = s.frames[-1][1] if s.frames else None
                 snaps.append({'snap': st[1], 'ms': round(s.ms),
@@ -100,7 +126,11 @@ def record(folder, script, out):
                 render(fb, ix, leds.st.palette, os.path.join(out, st[1] + '.png'))
             if s.halted:
                 sys.exit('halted: %s' % s.halted)
-    keyscript.run(s, symbols(folder), open(script).read(), steps_fn=steps)
+    try:
+        sym = symbols(folder)
+    except SystemExit:                  # no map: stock firmware (scripts with no set lines)
+        sym = {}
+    keyscript.run(s, sym, open(script).read(), steps_fn=steps, wait_steps=wait_steps)
     s.close()
     return snaps
 
@@ -130,16 +160,22 @@ def compare(got, want):
 
 if __name__ == '__main__':
     update = '--update' in sys.argv
-    folder, *names = [a for a in sys.argv[1:] if a != '--update']
+    argv = [a for a in sys.argv[1:] if a != '--update']
+    gdirs = os.path.join(ROOT, 'tests', 'golden')
+    if '--dir' in argv:
+        i = argv.index('--dir')
+        gdirs = os.path.abspath(argv[i + 1])
+        del argv[i:i + 2]
+    folder, *names = argv
     bad = 0
     for name in names:
-        out = os.path.join(ROOT, 'out', 'golden', name)
+        out = os.path.join(ROOT, 'out', 'golden', os.path.basename(gdirs), name)
         shutil.rmtree(out, ignore_errors=True)
         os.makedirs(out)
         snaps = record(folder, os.path.join(ROOT, 'tests', 'golden', name + '.keys'), out)
         with open(os.path.join(out, 'golden.json'), 'w') as fh:     # a snap per line: diffs read well
             fh.write('[\n' + ',\n'.join(json.dumps(x) for x in snaps) + '\n]\n')
-        gdir = os.path.join(ROOT, 'tests', 'golden', name)
+        gdir = os.path.join(gdirs, name)
         gfile = os.path.join(gdir, 'golden.json')
         if update:
             shutil.rmtree(gdir, ignore_errors=True)

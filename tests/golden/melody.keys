@@ -12,25 +12,23 @@ turn A +1
 wait 300
 snap ptch-trig
 tap PLAY
-wait 4000
+steps 23
 snap playing-trig
 turn B -1
-wait 300
+steps 2
 snap scale
 turn E +2
-wait 300
+steps 2
 snap fift
 turn D +1
-wait 300
+steps 2
 snap range
-wait 4000
-wait 90
+steps 23
 snap playing-moved
 turn A +1
-wait 300
+steps 2
 snap ptch-repl
-wait 4000
-wait 90
+steps 23
 snap playing-repl
 tap STOP
 wait 500

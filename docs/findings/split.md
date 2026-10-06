@@ -1,6 +1,6 @@
-# Split steps 1-4: leuclid as pvbase, pveuclid and pvturing (DN OS 1.44)
+# Split steps 1-5: leuclid as pvbase, pveuclid and pvturing (DN OS 1.44)
 
-Status: steps 1-4 of [docs/plans/split.md](../plans/split.md) done: three mods (leuclid 0.9, core-dn1 2.2). Tags as in
+Status: steps 1-5 of [docs/plans/split.md](../plans/split.md) done: three mods (leuclid 0.9, core-dn1 2.2). Tags as in
 [seqpage08.md](seqpage08.md).
 
 ## Step 1: clock, register and rhythm modules (586bb0c)
@@ -219,6 +219,38 @@ Found on the way: both engines asked for a re-arm in the same tick, and two
 re-arms made the stopped sequencer prepare step 0 twice (an extra fire in
 the goldens); pvbase now re-arms once per tick, after the engines.
 
-Not done yet (step 5): pvbase alone and the pairs (base + rhythm: SRC SR
-should show "-"; base + pitch) built and checked; the Mod Menu still says
-EUCLID SEQUENCER. leuclid 0.9 and its c20 fallback stay on the facade.
+## Step 5: every combination
+
+`EMU_SET=base|rhythm|pitch|pv make emu`; each set its own goldens
+(`tests/golden-base/`, `-rhythm/`, `-pitch/`, `tests/golden/` for all
+three), the stories shared **[V]**:
+
+| installed | result |
+|---|---|
+| pvbase alone | plays the factory pattern exactly as the stock firmware: `plain` recorded on stock 1.44 equals pvbase's (fires, notes, screens, LEDs); no Mod Menu entry, the page cannot open |
+| base + pveuclid | euclid, split, leds, plain as with all three (but for the fixed seed's own re-arm: with pvturing, setting the seed re-arms, an extra prepared step 0); SRC skips SR; freeze keeps the steps' notes; model checks (livecheck x5, freezecheck) pass |
+| base + pvturing | the melody on the track's own trigs (PTCH REPL; `plainpitch`): the same notes as with all three |
+| all three | as step 4 |
+
+Changes with it (PV): the **Mod Menu** has an entry per mod (pveuclid:
+EUCLID SEQUENCER, on EUCLID; pvturing: TURING MACHINE, on SHIFT REG), none
+for pvbase; **VIEW and MUTATE are gone** (each section draws its own
+picture); a section key no installed mod fills is the stock page's (it
+closes ours), and the title counts the installed sections (EUCLID 1/4,
+1/2 with pveuclid alone).
+
+## Goldens that do not depend on timing
+
+The same build always gave the same run; a different one could differ
+where the code's timing decides. What it was, and what the goldens do:
+
+| cause | handling |
+|---|---|
+| the TEMPO LED blinks on the beat | left out of the compare |
+| the register's seed comes from a hardware counter at the first ON | `include tests/golden/_open.keys` sets it |
+| a snap or key near a step boundary lands on one step or the next | while playing, stories wait in steps (`steps N`: N steps of track 1, then the middle of the next); `golden.py` keeps any event or snap between a quarter and three quarters of a step (else moves it to a middle) and warns near three quarters |
+| a fast many-detent turn loses detents in the firmware's encoder dead zone | one detent at a time; values in place by `set` lines |
+| a story that reaches a section through a page another set lacks | `set` lines, skipped where the engine is missing |
+
+Check: every golden of every set replayed with digiemu's exact timing
+(`DIGIEMU_EXACT=1`: no fast_idle, all timings shift) is the same.

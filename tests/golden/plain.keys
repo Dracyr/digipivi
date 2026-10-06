@@ -1,0 +1,10 @@
+# The factory pattern played as it is, nothing of ours switched on: what
+# every set of mods must leave alone (pvbase alone fires and plays exactly as
+# the stock firmware: tests/golden-base/plain is the stock's recording).
+wait 1000
+tap PLAY
+steps 23
+snap playing
+tap STOP
+wait 500
+snap stopped

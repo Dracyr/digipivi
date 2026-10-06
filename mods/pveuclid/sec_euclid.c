@@ -18,7 +18,7 @@
  *                   NO, any other key or a turn cancels.
  *   PART n (FLTR):  DENS LEN CLUS ROT / INV LOGIC SRC - (part n's own
  *                   values, DENS as the part's pulses over its length;
- *                   SRC EUC, SR or TRK: the track's own trigs; FLTR again
+ *                   SRC EUC, SR (with pvturing) or TRK: the track's own trigs; FLTR again
  *                   steps through the active parts)
  * A value that does not apply in the track's MODE shows "-" and ignores its
  * knob: a part's LEN (locked only), LOGIC (boolean, parts 2-4), SRC
@@ -182,6 +182,8 @@ static void add(const struct pv_slot *b, int steps)
         return;
     }
     v = raw_get(b) + steps * b->mult;
+    if (b->kind == K_PART && b->param == EPP_SRC && v == PARTS_SRC_SR && !pv_register[0])
+        v += steps < 0 ? -1 : 1;        /* no register installed (pvturing): no SR source */
     if (b->kind == K_PART)
         euc_set_part(t, part, b->param, v);    /* clamps */
     else

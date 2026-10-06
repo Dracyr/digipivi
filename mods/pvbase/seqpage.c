@@ -3,8 +3,9 @@
  * The page knows nothing about how it is opened: adapters (pvbase.c's Mod
  * Menu, trigkey.c) only call seqpage_open(); nor about its sections: each is
  * a descriptor other mods put in the table pv_sections (src/pv.h struct
- * pv_section; pveuclid, pvturing), found by its page key; a key no mod fills
- * shows an empty section, MUTATE (AMP) a placeholder.
+ * pv_section; pveuclid, pvturing), found by its page key. A page key no
+ * installed mod fills is the stock page's (it closes the page, as any stock
+ * key); the title counts the installed sections (EUCLID 1/4).
  * While open:
  *   ev_draw clears the composed frame and draws the title bar, the
  *     section's own drawing and its slots (name over value);
@@ -46,45 +47,26 @@
 
 const char *const pv_pc[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
-/* MUTATE: a placeholder (the page's own 0..127), in pv_sections at order 99 */
-static int mut_value[8];
-static const struct pv_slot mut_slot[8] = {
-    {"-", 0, 0, 0, PV_F_NUM, 0, 0, 0}, {"-", 0, 1, 0, PV_F_NUM, 0, 0, 0},
-    {"-", 0, 2, 0, PV_F_NUM, 0, 0, 0}, {"-", 0, 3, 0, PV_F_NUM, 0, 0, 0},
-    {"-", 0, 4, 0, PV_F_NUM, 0, 0, 0}, {"-", 0, 5, 0, PV_F_NUM, 0, 0, 0},
-    {"-", 0, 6, 0, PV_F_NUM, 0, 0, 0}, {"-", 0, 7, 0, PV_F_NUM, 0, 0, 0},
-};
-static int mut_get(const struct pv_slot *b) { return mut_value[b->param]; }
-static int mut_applies(const struct pv_slot *b) { (void)b; return 1; }
-static void mut_add(const struct pv_slot *b, int steps)
-{
-    int v = mut_value[b->param] + steps;
-    mut_value[b->param] = v < 0 ? 0 : v > 127 ? 127 : v;
-}
-const struct pv_section pv_sec_mutate = {
-    .name = "MUTATE", .slot = mut_slot, .rows = 2,
-    .get = mut_get, .add = mut_add, .applies = mut_applies, .page = 4,
-};
-
-/* a key no installed mod fills */
-static void none_draw(void *bmp)
-{
-    TEXTBOX(bmp, FONT5, 64, 22, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "NOT INSTALLED");
-}
-static const struct pv_section sec_none[PV_SECTIONS] = {
-    {.name = "EUCLID", .draw = none_draw}, {.name = "SHIFT REG", .draw = none_draw},
-    {.name = "QUANTIZER", .draw = none_draw}, {.name = "PART", .draw = none_draw},
-    {.name = "MUTATE", .draw = none_draw}, {.name = "VIEW", .draw = none_draw},
-};
-
-/* the section of page key k: the first in pv_sections with it */
+/* the section of page key k: the first in pv_sections with it, or 0 */
 static const struct pv_section *sec_of(int k)
 {
     const struct pv_section *const *e;
     for (e = pv_sections; *e; e++)
         if ((*e)->page == k)
             return *e;
-    return &sec_none[k];
+    return 0;
+}
+
+/* an installed section's key: k if k has one, else the first, else -1 */
+static int installed(int k)
+{
+    int i;
+    if (k >= 0 && k < PV_SECTIONS && sec_of(k))
+        return k;
+    for (i = 0; i < PV_SECTIONS; i++)
+        if (sec_of(i))
+            return i;
+    return -1;
 }
 
 static int open_, section, acc[8];
@@ -108,8 +90,10 @@ int pv_track(void)
 
 void seqpage_open(int sec)
 {
-    if (sec >= 0 && sec < PV_SECTIONS)
-        section = sec;
+    sec = installed(sec);
+    if (sec < 0)
+        return;                         /* nothing installed to show */
+    section = sec;
     open_ = 1;
     dirty = 1;
     keys_seen = 1;          /* opened by a user action: redraws may start */
@@ -123,7 +107,7 @@ void seqpage_close(void)
     for (i = 0; i < 8; i++)
         enc_held[i] = 0;
     for (i = 0; i < PV_SECTIONS; i++)
-        if (sec_of(i)->close)
+        if (sec_of(i) && sec_of(i)->close)
             sec_of(i)->close();
 }
 
@@ -167,13 +151,13 @@ int seqp_key(void *brain, void *ev)
                 enc_sec[n] = (unsigned char)section;
             }
             sec = sec_of(enc_sec[n]);
-            if (sec->push)
+            if (sec && sec->push)
                 sec->push(n, flags & 1, enc_func[n], !enc_turned[n]);
             dirty = 1;
         }
         return 1;
     }
-    if ((flags & 2) || !(id == PV_KEY_NO || (id >= KEY_TRIG_ && id <= KEY_LFO_))) {
+    if ((flags & 2) || !(id == PV_KEY_NO || (id >= KEY_TRIG_ && id <= KEY_LFO_ && sec_of(id - KEY_TRIG_)))) {
         if (press)                      /* not ours: stock's, at the first press */
             seqpage_close();
         return 0;
@@ -245,9 +229,9 @@ void seqp_tick(void *ctrl)
         dirty = 1;
     }
     for (i = 0; i < PV_SECTIONS; i++)
-        if (sec_of(i)->tick && sec_of(i)->tick(open_ && i == section))
+        if (sec_of(i) && sec_of(i)->tick && sec_of(i)->tick(open_ && i == section))
             dirty = 1;
-    if (open_ && sec_of(section)->per_step) {
+    if (open_ && sec_of(section) && sec_of(section)->per_step) {
         const struct live_clock *ck = &pv_clocks[pv_track()];
         unsigned at = pv_playing() ? ck->last ^ ck->parity << 8 : ~0u;
         if (at != shown_step) {         /* a step played: redraw (only while open) */
@@ -323,8 +307,8 @@ static void draw_slot(void *bmp, const struct pv_section *sec, const struct pv_s
 
 void seqp_draw(void *bmp, void *ctrl)
 {
-    const struct pv_section *sec = sec_of(section);
-    int i;
+    const struct pv_section *sec = sec_of(section);   /* open: always an installed one */
+    int i, n, k;
     (void)ctrl;
     if (!open_)
         return;
@@ -336,7 +320,13 @@ void seqp_draw(void *bmp, void *ctrl)
         sec->title(bmp);
     else
         TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXX", "%s", sec->name);
-    TEXTF(bmp, FONT5, 110, 57, -1, "%d/%d", section + 1, PV_SECTIONS);
+    for (i = n = k = 0; i < PV_SECTIONS; i++)  /* the installed sections: this one's place */
+        if (sec_of(i)) {
+            n++;
+            if (i <= section)
+                k = n;
+        }
+    TEXTF(bmp, FONT5, 110, 57, -1, "%d/%d", k, n);
     if (sec->draw)
         sec->draw(bmp);
     for (i = 0; sec->slot && i < 4 * sec->rows; i++)

@@ -12,8 +12,8 @@
  *   pv_rearm: while stopped, the sequencer prepares the first step again for
  *     tracks an engine changed: once per tick, after the engines' (order 50),
  *     not before the second tick with a pattern.
- *   The Mod Menu entry and ev_hold (core_menu, core 2.2); the page frame is
- *   seqpage.c, TRIG twice opens it (trigkey.c).
+ *   ev_hold (core 2.2); the page frame is seqpage.c: each mod's Mod Menu
+ *   entry opens it on its section, TRIG twice on the first (trigkey.c).
  * Addresses: src/dn1_144.h; RAM globals and the step fire from mod.json. */
 #include "dn1_144.h"
 #include "pv.h"
@@ -145,16 +145,7 @@ const signed char *pv_notes(int t, int step, unsigned word, const unsigned char 
     return notes_buf[t];
 }
 
-/* ---- the Mod Menu (core_menu) and ev_hold ------------------------------- */
-static void menu_open(void *brain, void *ev, int track)
-{
-    (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
-    seqpage_open(0);
-}
-
-struct pv_menu_entry { const char *name; void (*open)(void *, void *, int); };
-const struct pv_menu_entry pv_menu = { "EUCLID SEQUENCER", menu_open };
-
+/* ---- ev_hold ------------------------------------------------------------ */
 /* ev_hold: a track key held while our page is open stays ours (the page
  * takes every key; the Mod Menu would otherwise open over it). */
 int pv_hold(void *brain, void *ev, int track)

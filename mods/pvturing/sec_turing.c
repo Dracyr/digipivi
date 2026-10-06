@@ -14,9 +14,7 @@
  *                     track's NOTE (TRIG page), the root the keyboard's
  *                     ROOT (SCAL KBD with a keyboard scale) or the NOTE's;
  *                     FIFT a circle-of-fifths transpose on top. Interval
- *                     bits stay at 6.
- *   VIEW (LFO):       the register's bits, the loop's generated trigs (a
- *                     rhythm's, pv_rhythm), the playhead and the note. */
+ *                     bits stay at 6. */
 
 #include "pv.h"
 #include "tur.h"
@@ -121,25 +119,14 @@ static void shift_push(int i, int down, int func, int tap)
     }
 }
 
-/* The step playing: a rhythm's (as it shows its loop), else the clock's;
- * -1 stopped (or the rhythm off). */
-static int step_now(int t)
-{
-    unsigned last = pv_clocks[t].last;
-    if (pv_rhythm[0])
-        return pv_playing() ? pv_rhythm[0]->now(t) : -1;
-    return pv_playing() && last != CLOCK_NONE ? (int)last : -1;
-}
-
-/* The register's bits at the step playing, newest (bit 0) left, in a strip
- * at y0..y0+5 (y grows up the screen): a full cell for 1, its floor for 0.
- * -> the step, or -1. */
-static int draw_sr(void *bmp, int t, int y0)
+/* The register's bits as of the step playing, newest (bit 0) left, in a
+ * strip at y0..y0+5 (y grows up the screen): a full cell for 1, its floor
+ * for 0. */
+static void draw_sr(void *bmp, int t, int y0)
 {
     const struct gen_sr *sr = &tur_tracks[t].reg.sr_now;
-    int step, n, w, x0, i;
+    int n, w, x0, i;
     tur_catch_up(t);
-    step = step_now(t);
     n = sr->length < 1 ? 1 : sr->length > 32 ? 32 : sr->length;
     w = 124 / n;
     w = w > 8 ? 8 : w;
@@ -148,7 +135,6 @@ static int draw_sr(void *bmp, int t, int y0)
         int x = x0 + w * i;
         FILLRECT(bmp, x, y0, x + w - 2, (sr->bits >> i & 1) ? y0 + 5 : y0, 1);
     }
-    return step;
 }
 
 static void shift_draw(void *bmp)
@@ -167,35 +153,11 @@ const struct pv_section sec_quant = {
     .get = get, .add = add, .applies = applies, .page = 2,
 };
 
-/* VIEW, top down: the step and its note, the register's LEN and PROB, its
- * bits, the loop's generated trigs and the playhead under them */
-static void view_draw(void *bmp)
+/* the Mod Menu entry (core_menu): the page on SHIFT REG */
+static void menu_open(void *brain, void *ev, int track)
 {
-    int t = pv_track(), len = pv_lens[t], step, w, i;
-    gen_mask m;
-    tur_catch_up(t);
-    m = pv_rhythm[0] ? pv_rhythm[0]->display(t) : 0;
-    step = draw_sr(bmp, t, 24);
-    len = len < 1 ? 1 : len > 64 ? 64 : len;
-    w = 128 / len;
-    w = w > 8 ? 8 : w;
-    for (i = 0; i < len; i++) {
-        int x = 64 - w * len / 2 + w * i, x1 = x + (w > 2 ? w - 2 : w - 1);
-        FILLRECT(bmp, x, 12, x1, (m >> i & 1) ? 17 : 12, 1);
-        if (i == step)
-            FILLRECT(bmp, x, 8, x1, 9, 1);
-    }
-    if (step < 0)
-        TEXTF(bmp, FONT5, 3, 44, -1, "%s  SEED %d", pv_rhythm[0] && pv_rhythm[0]->on(t) ? "STOPPED" : "OFF",
-              tur_get(t, TP_SR_SEED));
-    else if (tur_get(t, TP_PITCH)) {
-        int note = tur_note(t, pv_clocks[t].parity, step);
-        TEXTF(bmp, FONT5, 3, 44, -1, "STEP %d/%d  %s%d", step + 1, len, pv_pc[note % 12], note / 12);
-    } else
-        TEXTF(bmp, FONT5, 3, 44, -1, "STEP %d/%d  PTCH OFF", step + 1, len);
-    TEXTF(bmp, FONT5, 3, 35, -1, "LEN %d  PROB %d", tur_get(t, TP_SR_LEN), tur_get(t, TP_SR_PROB));
+    (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
+    seqpage_open(1);
 }
 
-const struct pv_section sec_view = {
-    .name = "VIEW", .draw = view_draw, .per_step = 1, .page = 5,
-};
+const struct pv_menu_entry tur_menu = { "TURING MACHINE", menu_open };

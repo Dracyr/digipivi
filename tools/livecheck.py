@@ -39,13 +39,21 @@ def layout(rd, sym):
     """Set the struct layout from the build's euc_layout (u16[4]) and tur_layout (u16[2])."""
     global EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
     EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED = struct.unpack('>4H', rd(sym['euc_layout'], 8))
-    TUR_SIZE, TUR_PQ = struct.unpack('>2H', rd(sym['tur_layout'], 4))
+    if 'tur_layout' in sym:             # no register installed (pveuclid alone): its fields read as defaults
+        TUR_SIZE, TUR_PQ = struct.unpack('>2H', rd(sym['tur_layout'], 4))
     return EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
+
+
+# the register's fields with no register installed (src/tur.c tur_init): LEN 16, PROB 256, the
+# rest of the model's p[] 0 (only LEN reaches the rhythm's model: an SR part's tap, and those are
+# silent without a register)
+TUR_DEFAULT = struct.pack('>16i', 16, 256, *([0] * 14))
 
 
 def track_state(rd, sym, t):
     """track t's settings in RAM -> state(): its euc_track and tur_track bytes"""
-    return state(rd(sym['euc_tracks'] + EUC_SIZE * t, EUC_SIZE), rd(sym['tur_tracks'] + TUR_SIZE * t, TUR_SIZE))
+    tur = rd(sym['tur_tracks'] + TUR_SIZE * t, TUR_SIZE) if 'tur_tracks' in sym else TUR_DEFAULT
+    return state(rd(sym['euc_tracks'] + EUC_SIZE * t, EUC_SIZE), tur)
 
 
 def symbols(folder):

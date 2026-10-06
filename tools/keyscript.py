@@ -7,6 +7,9 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
     setpart T K NAME V      live_set_part(T, K, LPP_NAME, V) e.g. setpart 0 1 SRC 1
     poke T OFF VAL          byte VAL at track T's track_t + OFF (hex), e.g. poke 0 3ce 02
     include PATH            another script's lines here (PATH from the repo root)
+    steps N                 while the sequencer plays: wait for N more steps of track 1, to the
+                            middle of the next (tools that count steps: golden.py; others wait
+                            N x 167 ms, the factory pattern's 90 BPM)
 
 set/setpart are real calls on the emulated CPU: at the mod's next UI tick
 (the tick's entry: le_tick in leuclid, pv_tick in pvbase) the tool pushes
@@ -15,8 +18,9 @@ tick, restores the stack. So the engine's derived state (parts, register,
 quantizer, rebuilds) follows as for a knob. Names: src/live.h's enums,
 without LP_ / LPP_ (leuclid: live_set, live_set_part); in the split mods
 the same names go to the engine that has them (euc_set / tur_set with
-src/euc.h's EP_ / src/tur.h's TP_ numbering, euc_set_part). Calls queued
-at one point run before the script goes on (~1 UI tick).
+src/euc.h's EP_ / src/tur.h's TP_ numbering, euc_set_part); a line for an
+engine that is not installed (pvbase alone, or one of the two) is skipped.
+Calls queued at one point run before the script goes on (~1 UI tick).
 """
 import os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -76,6 +80,9 @@ def split(text):
             call('set', [int(tok[1]), tok[2], int(tok[3])])
         elif tok and tok[0] == 'setpart':
             call('setpart', [int(tok[1]), int(tok[2]), tok[3], int(tok[4])])
+        elif tok and tok[0] == 'steps':
+            flush()
+            out.append(('steps', int(tok[1])))
         elif tok and tok[0] == 'poke':
             flush()
             out.append(('poke', int(tok[1]), int(tok[2], 16), int(tok[3], 16)))
@@ -124,6 +131,7 @@ class Calls:
         uc.reg_write(UC_M68K_REG_PC, self.sym[fn])
 
     def run(self, calls):
+        calls = [c for c in calls if self.resolve(*c)[0] in self.sym]   # its engine installed
         want = self.done + len(calls)
         self.queue += calls
         for _ in range(200):            # a UI tick is a few ms
@@ -133,14 +141,17 @@ class Calls:
         raise RuntimeError('engine calls not run (le_tick never reached?)')
 
 
-def run(s, sym, text, steps_fn=run_script, pat=None):
-    """Run the script on session s (sym: the build's map). steps_fn(s, steps) runs
+def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
+    """Run the script on session s (sym: the build's map). wait_steps(n): a steps line (default:
+    n x 167 ms). steps_fn(s, steps) runs
     key steps (-> marks). pat: track_t base for poke (default: read 1.44's pointer).
     -> marks [(label, ms)]"""
     calls, marks = None, []
     for part in split(text):
         if part[0] == 'keys':
             marks += steps_fn(s, part[1]) or []
+        elif part[0] == 'steps':
+            (wait_steps or (lambda n: s.run_ms(167 * n)))(part[1])
         elif part[0] == 'calls':
             calls = calls or Calls(s, sym)
             calls.run(part[1])
