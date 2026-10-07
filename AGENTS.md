@@ -39,14 +39,15 @@ many times; one source of truth per value.
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-The sequencer: four mods, 0.11 (continuing leuclid 0.9's numbering; split
+The sequencer: five mods, 0.11 (continuing leuclid 0.9's numbering; split
 from it: docs/plans/split.md, docs/findings/split.md), each working without
 the others, each with its Mod Menu entry:
 
 - `mods/pvbase`: the step fires as events: decisions for the synth tracks
   (`ev_step_gate`, `ev_step_note`) and filters for every track, MIDI too
-  (`ev_fire_step`, `_word`, `_cond`, `_notes`, `_vel`, `_locks`); the key-LED
-  frame (`ev_key_leds`); a step clock per track, the pattern's per-track data,
+  (`ev_fire_step`, `_word`, `_cond`, `_notes`, `_vel`, `_locks`); each audio
+  block's sound parameters (`ev_audio_block`); the key-LED frame
+  (`ev_key_leds`); a step clock per track, the pattern's per-track data,
   the SEQUENCER page frame (section keys: open one green, installed ones blue;
   a turned knob's full name and value in the title bar, as stock's
   `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup").
@@ -69,6 +70,12 @@ the others, each with its Mod Menu entry:
   key peeks at its stock page, a track key held alone opens the Mod Menu
   with the latches playing on (an FX tag).
   Wraps the rhythm and the register: docs/findings/punch.md.
+- `mods/pvperform` (PERFORM): scenes and 8 macros over the synth tracks'
+  sound parameters and the global FX, `src/perform.c`, applied every audio
+  block (never written to the kit); its own page: macros A-H with setup (a
+  destination list by name), 16 scenes on the trig keys (A/B, LEVEL the
+  crossfader, JUMP/DROP, RECORD by tweaking the stock pages), project data
+  'PVPF' (the last 200 bytes core has). docs/findings/perform.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
@@ -91,16 +98,16 @@ scripts/fetch-refs.sh
 ```bash
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
-make test                     # every host test (generators, parts, live engine, pitch, punch), built
+make test                     # every host test (generators, parts, live engine, pitch, punch, perform), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # the release image: core + pvbase + pvturing + pvpunch + pveuclid -> out/dn144-pv-0.11.syx
+make release  # the release image: core + pvbase + pvturing + pvpunch + pvperform + pveuclid -> out/dn144-pv-0.11.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # pv (all; default)
+                              # perform (+pvperform), pv (all; default)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
-make load     # each mod's CPU share on digiemu's cycle model (~12 min; releases run it)
+make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
 scripts/emu-suite.sh --update [names]              # a changed feature: record its golden, review its PNGs
 ```
@@ -117,8 +124,8 @@ release with them (`scripts/dist.sh`).
 
 Tests run on the release build only (no test builds). A key script presets
 the engine with `set T NAME V` / `setpart T K NAME V` lines (the mod's own
-setters, called on the emulated CPU: `tools/keyscript.py`) and can
-`include` another. **Goldens** (`tests/golden/NAME.keys`, one per feature,
+setters, called on the emulated CPU: `tools/keyscript.py`; `call FN ARGS` any
+function, `mem SYM OFF N V` a variable) and can `include` another. **Goldens** (`tests/golden/NAME.keys`, one per feature,
 written as what a user does; `tools/golden.py`): per snap the screen, the
 key LEDs and the steps fired with their notes, against
 `tests/golden/NAME/golden.json` (its PNGs are for review). Start a story
@@ -158,9 +165,10 @@ Emulator tools (DNOS=1.44, a settled fwcheck work folder; scripts as
 of a track vs the model of the engine's settings read from RAM, plus notes),
 `tools/srcheck.py --pitch` (the register's rhythm and melody vs the model;
 the quantizer read from RAM per note), `tools/freezecheck.py`, `tools/punchcheck.py`
-(each effect, fire by fire, synth and MIDI tracks, vs src/punch.c),
+(each effect, fire by fire, synth and MIDI tracks, vs src/punch.c), `tools/performcheck.py`
+(audio blocks, every voice's and the FX's words, vs src/perform.c),
 `tools/costprobe.py` (executed bytes per call of the mod's entry points, against
-`tests/cost-s1.ceil`, `tests/cost-fires.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
+`tests/cost-s1.ceil`, `tests/cost-fires.ceil`, `tests/cost-perform.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
 (each patch site keeps the registers, SR and stack its caller relies on), `tools/ledsnap.py`,
 `tools/kbdtable.py` (the firmware's keyboard scales vs the mod's copy); livecheck
 and srcheck take `--png DIR`, `tools/runkeys.py` writes PNGs for the rest. Note: `ref/digiemumac`

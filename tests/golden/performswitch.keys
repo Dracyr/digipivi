@@ -1,0 +1,24 @@
+# DROP lands where a queued pattern change does (pvperform). The factory
+# pattern is in per-track scale with master length INF and CHG 16: a
+# pattern change queued while playing switches on master step 16. YES:
+# DROP. Playing, trig 7 arms scene 7 (red, blinking); PTN + trig 2 queues
+# A02. Before the switch both wait (B empty); after it A02 plays from its
+# step 0 and B is 7, the fader full: DROP fired on the same step.
+include tests/fixed-seed.keys
+wait 1000
+include tests/golden/_perform.keys
+tap YES
+wait 300
+tap PLAY
+steps 1
+tap 7
+press PTN
+tap 2
+release PTN
+steps 2
+snap queued
+steps 8
+snap switched
+tap STOP
+wait 500
+snap stopped

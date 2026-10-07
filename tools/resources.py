@@ -15,6 +15,10 @@ MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch', 'pvperform')
 LOAD_CONDITIONS = ('digiemu 0.3 cycle model (MCF5441x manual timings, 250 MHz, zero-wait memory), '
                    'tests/cost-s1.keys: the factory pattern playing on Digitone mk1 OS 1.44, track 1 '
                    'with a BOOL part on SRC SR and PTCH TRIG, then PROB and DENS turned')
+# a mod whose cost-s1 run does not exercise it: its own script (make load), its own conditions
+LOAD_OWN = {'pvperform': ('load-perform.json', 'tests/cost-perform.keys: the factory pattern playing, '
+                          'pvperform at the worst case its project block allows (32 macro destinations, '
+                          '23 scene locks, every knob up), its page open, knobs and the fader turned')}
 
 
 def elemod(m):
@@ -30,12 +34,16 @@ def memory(e):
 
 def main(out):
     stack = json.load(open(os.path.join(ROOT, 'out', 'stack.json')))
-    lp = os.path.join(ROOT, 'out', 'load.json')
-    load = json.load(open(lp)) if os.path.exists(lp) else None
     syx = sorted(glob.glob(os.path.join(ROOT, 'out', 'dn144-pv-*.syx')))[-1]
     build = 'dn1-' + hashlib.sha256(open(syx, 'rb').read()).hexdigest()[:10]
-    if load and load.get('build') != build:
-        sys.exit('out/load.json measured %s, the release is %s: make load' % (load.get('build'), build))
+
+    def measured(name):
+        lp = os.path.join(ROOT, 'out', name)
+        ld = json.load(open(lp)) if os.path.exists(lp) else None
+        if ld and ld.get('build') != build:
+            sys.exit('out/%s measured %s, the release is %s: make load' % (name, ld.get('build'), build))
+        return ld
+    load = measured('load.json')
     mods = {}
     for m in MODS:
         e = elemod(m)
@@ -45,10 +53,12 @@ def main(out):
         row = {'version': e['version'], 'memoryBytes': mem, 'fastBytes': fast,
                'stack': {'bytes': deep['bytes'], 'entry': deep['entry'],
                          'firmware_calls_outside': bool(deep['firmware_calls'])}}
-        if load:
-            segs = {s['segment']: s['mods'].get(m, {}).get('share', 0) for s in load['segments']}
+        own, conditions = LOAD_OWN.get(m, (None, LOAD_CONDITIONS))
+        ld = measured(own) if own else load
+        if ld:
+            segs = {s['segment']: s['mods'].get(m, {}).get('share', 0) for s in ld['segments']}
             row['load'] = {'method': 'emulator', 'playing': segs.get('playing', 0), 'peak': max(segs.values()),
-                           'peak_segment': max(segs, key=segs.get), 'conditions': LOAD_CONDITIONS}
+                           'peak_segment': max(segs, key=segs.get), 'conditions': conditions}
         mods[m] = row
     json.dump(mods, open(os.path.join(out, 'resources.json'), 'w'), indent=1)
     lines = ['Resources per mod (tools/resources.py). memoryBytes: .run + .bss + table entries, of the',
@@ -64,6 +74,9 @@ def main(out):
             '%.2f%% (%s)' % (100 * ld['peak'], ld['peak_segment']) if ld else '-'))
     if load:
         lines += ['', 'Load: ' + LOAD_CONDITIONS + '.']
+    for m, (_, conditions) in LOAD_OWN.items():
+        if mods.get(m, {}).get('load'):
+            lines += ['', 'Load of %s: %s.' % (m, conditions)]
     open(os.path.join(out, 'RESOURCES.md'), 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines[4:]))
 

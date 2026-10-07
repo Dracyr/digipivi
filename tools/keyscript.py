@@ -6,6 +6,10 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
     set T NAME V            euc_set or tur_set, whichever has NAME, e.g. set 0 DENS 80
     setpart T K NAME V      euc_set_part(T, K, EPP_NAME, V), e.g. setpart 0 1 SRC 1
     poke T OFF VAL          byte VAL at track T's track_t + OFF (hex), e.g. poke 0 3ce 02
+    call FN ARG...          any function of the build with int arguments, as set (the
+                            UI task, at the next tick), e.g. call perform_dest_set 0 0 0 55 40
+    mem SYM OFF N V         V into the N bytes (1, 2, 4; big-endian) at the build's symbol SYM
+                            + OFF, at once, e.g. mem perform_knob 0 1 100
     include PATH            another script's lines here (PATH from the repo root)
     steps N                 while the sequencer plays: wait for N more steps of track 1, to the
                             middle of the next (tools that count steps: golden.py; others wait
@@ -33,7 +37,8 @@ set/setpart are real calls on the emulated CPU: at the mods' next UI tick
 jumps to the setter and, back at the tick, restores the stack. So the
 engine's derived state (parts, register, quantizer, rebuilds) follows as for
 a knob. Names: src/euc.h's EP_ / EPP_ and src/tur.h's TP_ without the
-prefix; a line for an engine that is not installed is skipped.
+prefix; a line for an engine that is not installed is skipped (call and mem: a symbol the
+build does not have).
 Calls queued at one point run before the script goes on (~1 UI tick).
 """
 import os, re, struct, sys
@@ -76,7 +81,7 @@ def expand(text, depth=0):
 
 
 def split(text):
-    """-> [('keys', steps) | ('calls', [(fn, args)]) | ('poke', t, off, val)]"""
+    """-> [('keys', steps) | ('calls', [(fn, args)]) | ('poke', t, off, val) | ('mem', sym, off, n, val)]"""
     p, out, cur = params(), [], []
 
     def flush():
@@ -101,6 +106,11 @@ def split(text):
         elif tok and tok[0] == 'poke':
             flush()
             out.append(('poke', int(tok[1]), int(tok[2], 16), int(tok[3], 16)))
+        elif tok and tok[0] == 'call':
+            call(tok[1], [int(a, 0) for a in tok[2:]])
+        elif tok and tok[0] == 'mem':
+            flush()
+            out.append(('mem', tok[1], int(tok[2], 0), int(tok[3]), int(tok[4], 0)))
         else:
             cur.append(line)
     flush()
@@ -124,8 +134,10 @@ class Calls:
             if name in p['EP']:
                 return 'euc_set', [t, p['EP'][name], v]
             return 'tur_set', [t, p['TP'][name], v]
-        t, k, name, v = args
-        return 'euc_set_part', [t, k, p['EPP'][name], v]
+        if fn == 'setpart':
+            t, k, name, v = args
+            return 'euc_set_part', [t, k, p['EPP'][name], v]
+        return fn, args
 
     def hook(self, uc, addr, size, ud):
         if self.sp0 is not None:        # back from a call: its arguments off the stack
@@ -262,6 +274,10 @@ def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
         elif part[0] == 'calls':
             calls = calls or Calls(s, sym)
             calls.run(part[1])
+        elif part[0] == 'mem':
+            _, name, off, n, val = part
+            if name in sym:
+                s.m.uc.mem_write(sym[name] + off, (val & ((1 << 8 * n) - 1)).to_bytes(n, 'big'))
         else:
             _, t, off, val = part
             base = pat if pat is not None else struct.unpack('>I', bytes(s.m.uc.mem_read(0x4138f214, 4)))[0]

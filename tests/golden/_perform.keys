@@ -1,0 +1,14 @@
+# Open the PERFORM page from the Mod Menu: hold T1, its last entry (three
+# DOWNs land there with every set of mods), YES.
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 200
+tap DOWN
+wait 200
+tap DOWN
+wait 300
+tap YES
+wait 400

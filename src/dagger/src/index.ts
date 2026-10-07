@@ -16,7 +16,7 @@ const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
 // Emulator checks at once: a session takes ~1.5 cores (the main CPU and the DSP's thread).
 const EMU_JOBS = 6
-const ALL_SETS = "pv,base,rhythm,pitch,punch"
+const ALL_SETS = "pv,base,rhythm,pitch,punch,perform"
 
 // Source filter for every `src` argument (docs/ and AGENTS.md: no check reads them, so a docs
 // change reruns nothing). The TS introspector evaluates decorator arguments without
@@ -59,7 +59,7 @@ export class Digipivi {
    * (scripts/emu-boot.sh, cached by the image's bytes), then every check of the set
    * (scripts/emu-check.sh --list) its own step, `jobs` at a time, each with its own log. Returns
    * the report (tools/emu-report.py); fails with it if a check failed.
-   * sets: comma-separated EMU_SETs (pv, base, rhythm, pitch, punch).
+   * sets: comma-separated EMU_SETs (pv, base, rhythm, pitch, punch, perform).
    */
   @func()
   async emu(
@@ -157,7 +157,7 @@ export class Digipivi {
   }
 
   /**
-   * out/dist (scripts/dist.sh). load: with each mod's CPU share (make load, ~12 min on
+   * out/dist (scripts/dist.sh). load: with each mod's CPU share (make load, ~25 min on
    * make emu's boot, the same exec as emu's so its cache holds), for releases.
    */
   dist(src: Directory, platform?: Platform, load = false): Container {

@@ -1,0 +1,62 @@
+# Macros (pvperform). On the PERFORM page, A's push opens macro 1's SETUP
+# (destinations 1-4 over their depths); A's push again the LIST of
+# destination 1: the stock controller destinations by name, NONE first,
+# track 1. LEVEL scrolls (the one highlighted plays at once), T2 picks track
+# 2; NO puts the old one (none) back. Again: 8 detents down, YES keeps it
+# (depth 32, a new destination's); E: its depth +4. B's push, FUNC + LEVEL
+# (5 a detent) into the global FX: CHORUS first; YES. NO: the macros, M1
+# with 2 destinations. A turns macro 1 up; PLAY (turns are done stopped:
+# their detents take their own time, not steps).
+include tests/fixed-seed.keys
+wait 1000
+include tests/golden/_perform.keys
+tap A
+wait 300
+snap setup
+tap A
+wait 300
+snap list
+turn 9 +2
+wait 300
+snap list-scroll
+tap T2
+wait 300
+snap list-t2
+tap NO
+wait 300
+snap list-no
+tap A
+wait 300
+turn 9 +8
+wait 300
+tap YES
+wait 300
+snap kept
+turn E +4
+wait 300
+snap depth
+tap B
+wait 300
+press FUNC
+wait 100
+turn 9 +14
+wait 300
+release FUNC
+wait 300
+snap fx-list
+tap YES
+wait 300
+snap fx-kept
+tap NO
+wait 300
+snap macros
+turn A +8
+wait 300
+turn A +8
+wait 300
+tap PLAY
+steps 4
+snap macro-up
+tap STOP
+wait 500
+snap stopped

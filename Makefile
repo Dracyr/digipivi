@@ -25,10 +25,12 @@ emu:
 emu-full:
 	scripts/emu-suite.sh --full && $(MAKE) load
 
-# each mod's share of the CPU on digiemu's cycle model (~12 min) -> out/load.json, for
-# tools/resources.py; needs make emu's booted work folder
+# each mod's share of the CPU on digiemu's cycle model (~25 min) -> out/load.json, and pvperform's
+# worst case -> out/load-perform.json, for tools/resources.py; needs make emu's booted work folder
 load:
 	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
 	  tests/cost-s1.keys --json out/load.json
+	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
+	  tests/cost-perform.keys --json out/load-perform.json
 
 .PHONY: smoke test release emu emu-full load

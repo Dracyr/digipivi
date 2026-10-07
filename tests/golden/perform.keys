@@ -1,0 +1,56 @@
+# The PERFORM page (pvperform) and its keys. Hold T1: the Mod Menu lists
+# PERFORM last; YES opens the page: A and B empty and the crossfader at 0 on
+# top, JUMP GLB F0, the 8 macros at 0 with no destination; the trig keys
+# dark (no scene has locks). YES switches JUMP to DROP, LEVEL's push GLOBAL
+# to PATTERN, FUNC + LEVEL sets DROP's fade (a step a detent: F2). T2 is
+# the firmware's: track 2 selected, the page stays. A
+# page key (TRIG) leaves it for the stock page; reopened, the settings are
+# as left; NO with nothing to undo leaves; holding a track key leaves it
+# for the Mod Menu.
+include tests/fixed-seed.keys
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 200
+tap DOWN
+wait 200
+tap DOWN
+wait 300
+snap menu
+tap YES
+wait 400
+snap page
+tap YES
+wait 300
+tap LEVEL/DATA
+wait 300
+press FUNC
+wait 100
+turn 9 +2
+wait 300
+release FUNC
+wait 300
+snap drop-ptn-fade
+tap T2
+wait 400
+snap t2
+tap TRIG
+wait 600
+snap left-trig
+include tests/golden/_perform.keys
+snap again
+tap NO
+wait 600
+snap left-no
+include tests/golden/_perform.keys
+press T1
+wait 900
+snap hold-menu
+release T1
+wait 300
+tap NO
+wait 600
+snap end

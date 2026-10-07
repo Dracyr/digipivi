@@ -1,0 +1,12 @@
+# Ceilings for tools/costprobe.py on tests/cost-perform.keys (make emu): pvperform's entry points
+# at the worst case its project block allows (32 destinations, 23 locks, every knob up). Executed
+# bytes of our own code per call, max over the run, ~20% above the first build (2026-10-08, -Os).
+# Raise one only for a deliberate change, in its commit, with the reason.
+pv_block      15920    # 14544 (13266 before the lean pass): the audio block, ~1500 a second: pvperform's handler
+perform_block 15880    # 14508 when the whole plan is redone (a compile); a knob ~11100, the fader ~10200; ~6500 steady
+perform_key   25450    # 21206 (23020 before the lean pass): a key on the PERFORM page; a scene jumped to compiles and packs
+perform_enc     250    # 208: a turn (a macro, the fader)
+perform_tick    245    # 202 (238 before the lean pass): the UI tick (a pattern change, DROP on the switch step)
+perform_draw   3700    # 3080: the page (firmware draws not counted)
+perform_leds   2070    # 1724: the trig keys (scenes)
+pv_leds        2230    # 1860: the key-LED frame with the page open

@@ -1,0 +1,113 @@
+# pvperform's cost (tools/costprobe.py, tests/cost-perform.ceil) and load (tools/loadprobe.py):
+# the worst case the project block allows, preset with call lines (the engine's own setters,
+# in the UI task): all 32 macro destinations routed (8 a synth track, depth 20) and the 23
+# locks the room leaves (scene 1 on A: 12, scene 2 on B: 11, every one its own parameter,
+# spread over the tracks), the fader halfway, every knob at 100. Then the factory pattern
+# plays (every block walks every voice's entries), the page opens, a macro and the fader are
+# turned, a scene is jumped to. Segments: setup, playing, page, knobs, fader, jump.
+include tests/fixed-seed.keys
+wait 1000
+call perform_dest_set 0 0 0 30 20
+call perform_dest_set 0 1 1 30 20
+call perform_dest_set 0 2 2 30 20
+call perform_dest_set 0 3 3 30 20
+call perform_dest_set 1 0 0 31 20
+call perform_dest_set 1 1 1 31 20
+call perform_dest_set 1 2 2 31 20
+call perform_dest_set 1 3 3 31 20
+call perform_dest_set 2 0 0 32 20
+call perform_dest_set 2 1 1 32 20
+call perform_dest_set 2 2 2 32 20
+call perform_dest_set 2 3 3 32 20
+call perform_dest_set 3 0 0 33 20
+call perform_dest_set 3 1 1 33 20
+call perform_dest_set 3 2 2 33 20
+call perform_dest_set 3 3 3 33 20
+call perform_dest_set 4 0 0 34 20
+call perform_dest_set 4 1 1 34 20
+call perform_dest_set 4 2 2 34 20
+call perform_dest_set 4 3 3 34 20
+call perform_dest_set 5 0 0 35 20
+call perform_dest_set 5 1 1 35 20
+call perform_dest_set 5 2 2 35 20
+call perform_dest_set 5 3 3 35 20
+call perform_dest_set 6 0 0 36 20
+call perform_dest_set 6 1 1 36 20
+call perform_dest_set 6 2 2 36 20
+call perform_dest_set 6 3 3 36 20
+call perform_dest_set 7 0 0 37 20
+call perform_dest_set 7 1 1 37 20
+call perform_dest_set 7 2 2 37 20
+call perform_dest_set 7 3 3 37 20
+call perform_lock_set 0 0 40 12288
+call perform_lock_set 0 1 40 12544
+call perform_lock_set 0 2 40 12800
+call perform_lock_set 0 3 40 13056
+call perform_lock_set 0 0 41 13312
+call perform_lock_set 0 1 41 13568
+call perform_lock_set 0 2 41 13824
+call perform_lock_set 0 3 41 14080
+call perform_lock_set 0 0 42 14336
+call perform_lock_set 0 1 42 14592
+call perform_lock_set 0 2 42 14848
+call perform_lock_set 0 3 42 15104
+call perform_lock_set 1 0 49 15360
+call perform_lock_set 1 1 49 15616
+call perform_lock_set 1 2 49 15872
+call perform_lock_set 1 3 49 16128
+call perform_lock_set 1 0 50 16384
+call perform_lock_set 1 1 50 16640
+call perform_lock_set 1 2 50 16896
+call perform_lock_set 1 3 50 17152
+call perform_lock_set 1 0 51 17408
+call perform_lock_set 1 1 51 17664
+call perform_lock_set 1 2 51 17920
+call perform_assign 0 1
+mem perform_fader 0 4 2048
+mem perform_knob 0 1 100
+mem perform_knob 1 1 100
+mem perform_knob 2 1 100
+mem perform_knob 3 1 100
+mem perform_knob 4 1 100
+mem perform_knob 5 1 100
+mem perform_knob 6 1 100
+mem perform_knob 7 1 100
+call perform_compile
+wait 300
+tap PLAY
+wait 1000
+snap setup
+wait 3000
+snap playing
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap YES
+wait 400
+snap page
+turn A +2
+wait 300
+turn B -2
+wait 300
+turn H +2
+wait 300
+snap knobs
+turn 9 +4
+wait 300
+turn 9 -2
+wait 300
+snap fader
+tap 3
+wait 400
+tap 2
+wait 400
+snap jump
+tap STOP
+wait 300

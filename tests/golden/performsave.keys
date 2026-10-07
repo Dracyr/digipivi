@@ -1,0 +1,93 @@
+# pvperform's project data ('PVPF', the last 200 bytes core has: with
+# pveuclid's, pvturing's and pvpunch's blocks it must still fit). Macro 1 to
+# a destination, scene 3 recorded (FREQ) and put on B; then GLOBAL > SAVE
+# PROJECT AS 002, LOAD 001 (no block: the page empty), LOAD 002: the macro's
+# destination, scene 3 on B and its lock (trig 3 red) are back. Navigation
+# as the scenes spike's perform-save.keys.
+include tests/fixed-seed.keys
+wait 1000
+include tests/golden/_perform.keys
+tap A
+wait 300
+tap A
+wait 300
+turn 9 +8
+wait 300
+tap YES
+wait 300
+tap NO
+wait 300
+press 3
+wait 100
+tap YES
+wait 100
+release 3
+wait 300
+tap FLTR
+wait 300
+turn E -4
+wait 400
+include tests/golden/_perform.keys
+tap 3
+wait 300
+tap 3
+wait 300
+snap before-save
+tap NO
+wait 300
+tap GLOBAL
+wait 500
+tap YES
+wait 500
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+tap DOWN 80 120
+wait 200
+tap YES
+wait 800
+tap YES
+wait 1500
+snap saved
+tap UP 80 120
+wait 200
+tap YES
+wait 800
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+wait 200
+tap YES
+wait 1500
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+include tests/golden/_perform.keys
+snap after-001
+tap NO
+wait 300
+tap GLOBAL
+wait 500
+tap YES
+wait 500
+tap YES
+wait 800
+tap UP 80 120
+tap UP 80 120
+tap UP 80 120
+tap DOWN 80 120
+wait 200
+tap YES
+wait 1500
+tap NO
+wait 300
+tap NO
+wait 300
+tap NO
+wait 300
+include tests/golden/_perform.keys
+snap after-002

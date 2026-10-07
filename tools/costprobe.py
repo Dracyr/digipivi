@@ -7,7 +7,8 @@ FN: symbols from the .syx.map.json (default: the --ceil file's, else pv_gate tur
 euc_tick seqp_enc).
 A call runs from its entry to the first block of the mod's code seen with
 the stack above the entry's (its return). Bytes of the blocks between,
-callees in the mod included (firmware callees, e.g. a draw's text, are not).
+callees in the mod included (firmware callees, e.g. a draw's text, are not),
+interrupts not (code run at another interrupt mask than the entry's).
 Prints per snap segment and FN: calls, mean and max bytes, and the rhythm
 rebuilds (writes to euc_builds, if the build has it). --png DIR:
 every snap as a panel PNG. --ceil FILE: lines `FN BYTES`; exit 1 when an
@@ -21,7 +22,7 @@ from livecheck import symbols
 from emu import fwcompare as fc, panel
 from emu.session import run_script
 from unicorn import UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-from unicorn.m68k_const import UC_M68K_REG_A7
+from unicorn.m68k_const import UC_M68K_REG_A7, UC_M68K_REG_SR
 
 if __name__ == '__main__':
     png = ceil = None
@@ -43,23 +44,29 @@ if __name__ == '__main__':
     lo, hi = 0x47be0000, sym['__bss_end']
     s = sc.session(folder)
     uc = s.m.uc
-    open_ = []                          # [name, entry sp, bytes]
+    open_ = []                          # [name, entry sp, bytes, interrupt level]
     calls = []                          # (ms, name, bytes)
     builds = []                         # ms of each rhythm rebuild
 
+    def level(uc_):
+        return uc_.reg_read(UC_M68K_REG_SR) >> 8 & 7
+
     def entry(name):
         def f(uc_, addr, size, ud):
-            open_.append([name, uc_.reg_read(UC_M68K_REG_A7), 0])
+            open_.append([name, uc_.reg_read(UC_M68K_REG_A7), 0, level(uc_)])
         return f
 
+    # An interrupt (the audio block's, a step fire) can run our code on the same stack, below
+    # a UI call's: it is not that call's callee. Code runs at the interrupt mask its entry ran
+    # at, so a block, or a nested entry's total, counts in the open call only at its level.
     def block(uc_, addr, size, ud):
         sp = uc_.reg_read(UC_M68K_REG_A7)
         while open_ and sp > open_[-1][1]:
-            n, _, b = open_.pop()
+            n, _, b, ipl = open_.pop()
             calls.append((s.ms, n, b))
-            if open_:
+            if open_ and open_[-1][3] == ipl:
                 open_[-1][2] += b       # inclusive: a nested entry point counts in its caller
-        if open_:
+        if open_ and open_[-1][3] == level(uc_):
             open_[-1][2] += size
 
     for n in names:

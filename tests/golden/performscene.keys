@@ -1,0 +1,80 @@
+# Scenes (pvperform). Stopped: trig 3 + YES arms RECORD of scene 3 (trig 3
+# yellow); FLTR leaves the page and E turns FREQ on the stock page (trig 3
+# still yellow); back on the page trig 3 stores the change as scene 3's lock
+# (grey) and FREQ goes back. Trig 3: scene 3 on B (red, JUMP); LEVEL moves
+# the crossfader. FUNC + trig 5: scene 5 on A (green). Trig 3 + LEVEL's
+# push: scene 3's locks, A turns its interpolation LIN to START; NO back.
+# Playing (the turns are done: a turn's detents take their own time, not
+# steps): YES, DROP; trig 7 arms scene 7 (red, blinking with track 1's
+# steps), which fires on track 1's next bar: A takes 3, B 7, the fader
+# full. Trig 3 + NO clears scene 3. NO: the fader to 0; NO: the page closes.
+include tests/fixed-seed.keys
+wait 1000
+include tests/golden/_perform.keys
+press 3
+wait 100
+tap YES
+wait 100
+release 3
+wait 300
+snap rec-armed
+tap FLTR
+wait 400
+turn E -4
+wait 600
+snap rec-tweak
+include tests/golden/_perform.keys
+tap 3
+wait 300
+snap stored
+tap 3
+wait 300
+turn 9 +8
+wait 300
+turn 9 +8
+wait 300
+snap scene-b
+press FUNC
+wait 100
+tap 5
+wait 100
+release FUNC
+wait 300
+snap scene-a
+press 3
+wait 100
+tap LEVEL/DATA
+wait 100
+release 3
+wait 300
+turn A +1
+wait 300
+snap scene-view
+tap NO
+wait 300
+tap PLAY
+steps 2
+tap YES
+steps 12                    # off track 1's bars (16, 32): DROP waits a while
+tap 7
+steps 2
+snap drop-armed
+steps 1
+snap drop-armed-blink
+steps 15
+snap dropped
+press 3
+steps 1
+tap NO
+steps 1
+release 3
+steps 2
+snap cleared
+tap NO
+steps 2
+tap NO
+steps 2
+snap left
+tap STOP
+wait 500
+snap stopped
