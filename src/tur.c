@@ -221,9 +221,9 @@ unsigned tur_tick(const int *track_len)
     return changed;
 }
 
-unsigned tur_bits(int t, unsigned b, int step)
+const unsigned *tur_buf(int t, unsigned b)
 {
-    return (unsigned)t < TUR_TRACKS && (unsigned)step < GEN_MAX_STEPS ? sreg_bits(&tur_tracks[t].reg, b, step) : 0;
+    return (unsigned)t < TUR_TRACKS ? tur_tracks[t].reg.bits[b & 1] : 0;
 }
 
 int tur_note(int t, unsigned b, int step)

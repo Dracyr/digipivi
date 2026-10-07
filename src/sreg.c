@@ -10,7 +10,6 @@ static void sr_copy(struct gen_sr *d, const struct gen_sr *s)
     d->seed = s->seed;
     d->length = s->length;
     d->prob = s->prob;
-    d->tick_index = s->tick_index;
 }
 
 static void pc_copy(struct pitch_contour *d, const struct pitch_contour *s)

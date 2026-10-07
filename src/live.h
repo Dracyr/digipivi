@@ -26,13 +26,12 @@
 /* track parameters */
 enum live_param {
     LP_ON,       /* 0/1: the track plays the generated pattern in place of its stored trigs */
-    LP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track.
-                  * 0.8: not on the page and not loaded from saves (test presets only) */
+    LP_LEN,      /* always 0 (EP_LEN) */
     LP_MODE,     /* PARTS_LOCKED (0.8 default) / PARTS_BOOLEAN (0.7 and before) */
     LP_LISTEN,   /* boolean mode: the part heard, 0..3 */
     LP_DENS,     /* main density 0..256 */
     LP_CLU,      /* main clustering 0..256: start-cluster, 128 Euclid, end-cluster */
-    LP_ROT,      /* main rotation, positive = later */
+    LP_ROT,      /* always 0 (EP_ROT) */
     LP_SR_LEN,   /* shift register length 1..32 */
     LP_SR_PROB,  /* 0 invert .. 128 random .. 256 lock (each tick, as it happens) */
     LP_SR_SEED,  /* -32768..32767 (an s16 in the save); setting it re-seeds. 0 = not

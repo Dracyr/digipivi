@@ -34,7 +34,6 @@ void gen_sr_init(struct gen_sr *sr, int length, unsigned seed)
         sr->bits |= (sr->seed >> 31) << i;
     }
     sr->prob = GEN_ONE;
-    sr->tick_index = 0;
 }
 
 int gen_sr_tick(struct gen_sr *sr)
@@ -52,19 +51,6 @@ int gen_sr_tick(struct gen_sr *sr)
     /* shift bits 0..length-2 up one; bits at and above length keep their values */
     keep_mask = sr->length >= 32 ? 0 : ~0u << sr->length;
     sr->bits = (sr->bits & keep_mask) | ((sr->bits << 1) & ~keep_mask) | (unsigned)nb;
-    sr->tick_index = sr->tick_index + 1 >= sr->length ? 0 : sr->tick_index + 1;
     return nb;
 }
 
-gen_mask gen_sr_pattern(const struct gen_sr *sr, int n)
-{
-    gen_mask m = 0;
-    int i, j = sr->tick_index;
-    for (i = 0; i < n && i < GEN_MAX_STEPS; i++) {
-        if ((sr->bits >> j) & 1)
-            m |= BIT(i);
-        if (++j >= sr->length)
-            j = 0;
-    }
-    return m;
-}

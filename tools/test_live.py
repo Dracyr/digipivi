@@ -143,8 +143,6 @@ def scenario(g, rnd, fails):
         g.live_set_stored(t, sum(b << s for s, b in enumerate(stored)))
         tr.stored = list(stored)
     push_stored()
-    if rnd.random() < 0.3:
-        setp(L.LEN, rnd.randint(1, 64))
     for _ in range(rnd.randint(2, 14)):
         random_knob()
     for _ in range(rnd.randint(0, 4)):
@@ -310,30 +308,41 @@ ENTROPY = ctypes.CFUNCTYPE(ctypes.c_uint)
 
 
 def check_no_rhythm_rebuild(g, fails):
-    """The register's settings (PROB, SEED, LEN, KILL, pitch) rebuild the register only, never
-    the rhythm; a rhythm setting does."""
+    """A loop wrap builds nothing. The register's settings (PROB, SEED, LEN, KILL, pitch)
+    rebuild a track whose pattern hears the register once each (its masks follow the
+    register's buffers), and never one that does not; a rhythm setting does once."""
     lens = (ctypes.c_int * 8)(*([16] * 8))
     builds = ctypes.c_uint.in_dll(g, 'euc_builds')
-    g.live_init()
-    g.live_set(0, L.ON, 1)
-    g.live_set(0, L.MODE, 1)
-    g.live_set_part(0, 0, L.SRC, 1)             # a live chain
-    g.live_tick(lens)
-    for st in range(5):
-        g.live_gate(0, st, 1)
+    regs = (lambda: g.live_set(0, L.SR_PROB, 100), lambda: g.live_set(0, L.SR_SEED, 77),
+            lambda: g.live_set(0, L.SR_LEN, 8), lambda: g.live_set_write(0, 1),
+            lambda: g.live_set(0, L.PITCH, 1), lambda: g.live_set_note(0, 50))
+    for hears in (0, 1):
+        g.live_init()
+        g.live_set(0, L.ON, 1)
+        g.live_set(0, L.MODE, 1)
+        g.live_set_part(0, 0, L.SRC, hears)     # SR: the pattern hears the register
         g.live_tick(lens)
-    b0 = builds.value
-    for how in (lambda: g.live_set(0, L.SR_PROB, 100), lambda: g.live_set(0, L.SR_SEED, 77),
-                lambda: g.live_set(0, L.SR_LEN, 8), lambda: g.live_set_write(0, 1),
-                lambda: g.live_set(0, L.PITCH, 1), lambda: g.live_set_note(0, 50)):
-        how()
+        b0 = builds.value
+        for st in list(range(16)) + [0, 1]:     # a whole loop and a wrap, playing
+            g.live_gate(0, st, 1)
+            g.live_tick(lens)
+        wrap = builds.value - b0
+        if hears:
+            b0 = builds.value                   # the register rebuilds at the wrap: so does the track
+        elif wrap:
+            fails.append('a loop wrap rebuilt a plain rhythm %d times' % wrap)
+        for how in regs:
+            b1 = builds.value
+            how()
+            g.live_tick(lens)
+            if builds.value - b1 != hears:
+                fails.append('a register change rebuilt a rhythm %s the register %d times'
+                             % ('hearing' if hears else 'not hearing', builds.value - b1))
+        b1 = builds.value
+        g.live_set(0, L.DENS, 100)
         g.live_tick(lens)
-    if builds.value != b0:
-        fails.append('a register change rebuilt the rhythm %d times' % (builds.value - b0))
-    g.live_set(0, L.DENS, 100)
-    g.live_tick(lens)
-    if builds.value != b0 + 1:
-        fails.append('a DENS change did not rebuild the rhythm once')
+        if builds.value != b1 + 1:
+            fails.append('a DENS change did not rebuild the rhythm once')
 
 
 def check_trk(g, fails):

@@ -49,8 +49,9 @@ experience.
   not in a function the firmware calls per key or per step. The trig-LED
   hook runs for each of 16 keys a frame: it reads a mask, it does not build
   one.
-- **Hoist what a loop does not change.** A LEN pattern repeated over the
-  track is built once and copied, unless a part reads the track's own trigs.
+- **Build on change, not on schedule.** A rhythm's loop is a function of its
+  settings: a wrap builds nothing, and only a track that hears the register
+  rebuilds when the register does.
 - **Search, do not scan**, but measure: a count that grows with its parameter
   (pulses with density, a part's length with its weight) is found by a
   galloping search (`step_edge`). A plain bisection of the whole range cost

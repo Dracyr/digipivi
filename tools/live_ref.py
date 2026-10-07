@@ -135,47 +135,31 @@ class Track:
             states[i] = (copy_sr(s), c)
         return bits, notes, states, s, c
 
-    def loop_len(self, track_len):
-        return self.p[LEN] if self.p[LEN] and self.p[LEN] < track_len else track_len
-
     def cfg(self):
         p = self.p
         return p[DENS], p[CLU], p[ROT], p[LISTEN], self.parts
 
     def loop_pattern(self, bits, track_len):
-        """The loop's gates: a pattern of n steps (LEN or the track's) repeated, each repeat
-        reading the register bits and stored trigs of its own steps (bits: the register as
-        each step plays, an int per step; Track.run's)."""
-        n = self.loop_len(track_len)
-        d, c, r, lst, parts = self.cfg()
-        b2, st = list(bits) + [0] * 128, list(self.stored) + [0] * 64
-        out = []
-        for i in range(0, track_len, n):
-            lens, outs = P.compute(self.p[MODE], n, d, c, r, parts, None, st[i:i + n], b2[i:i + n],
-                                   self.p[SR_LEN])
-            out += P.gates(self.p[MODE], n, lens, outs, lst)[:n][:track_len - i]
-        return out
+        """The loop's gates, from the register bits and stored trigs of its steps (bits: the
+        register as each step plays, an int per step; Track.run's). LEN and ROT are always 0."""
+        d, c, _, lst, parts = self.cfg()
+        lens, outs = P.compute(self.p[MODE], track_len, d, c, 0, parts, None, self.stored[:track_len],
+                               list(bits)[:track_len], self.p[SR_LEN])
+        return P.gates(self.p[MODE], track_len, lens, outs, lst)[:track_len]
 
     def plain_rows(self, bits, track_len):
         """Boolean mode: each part's own pattern over the loop (the page's rows), parts
         1..LISTEN+1."""
-        n = self.loop_len(track_len)
-        d, c, r, lst, parts = self.cfg()
-        b2, st = list(bits) + [0] * 128, list(self.stored) + [0] * 64
-        rows = [[] for _ in range(4)]
-        for i in range(0, track_len, n):
-            lens, outs = P.compute(self.p[MODE], n, d, c, r, parts, None, st[i:i + n], b2[i:i + n],
-                                   self.p[SR_LEN])
-            for k in range(4):
-                rows[k] += (list(outs[k]) + [0] * n)[:n][:track_len - i]
-        return rows[:lst + 1]
+        d, c, _, lst, parts = self.cfg()
+        lens, outs = P.compute(self.p[MODE], track_len, d, c, 0, parts, None, self.stored[:track_len],
+                               list(bits)[:track_len], self.p[SR_LEN])
+        return [(list(o) + [0] * track_len)[:track_len] for o in outs][:lst + 1]
 
     def counts(self, track_len):
         """-> (part lengths, part pulses) (the page's part DENS)."""
-        n = self.loop_len(track_len)
-        d, c, r, _, parts = self.cfg()
-        lens = P.part_lengths(self.p[MODE], n, parts)
-        return lens, [P.part_values(d, c, r, parts[i], lens[i])[0] if lens[i] else 0 for i in range(4)]
+        d, c, _, _, parts = self.cfg()
+        lens = P.part_lengths(self.p[MODE], track_len, parts)
+        return lens, [P.part_values(d, c, 0, parts[i], lens[i])[0] if lens[i] else 0 for i in range(4)]
 
     def loop(self, sr, contour, track_len):
         """A whole loop from its start. -> (gates, notes, register and contour at its end)."""

@@ -27,8 +27,6 @@ static inline gen_mask gen_low(int n)
 gen_mask gen_euclid(int k, int n);
 /* Positive r moves hits later (DN2); any r, wrapped mod n. */
 gen_mask gen_rotate(gen_mask m, int n, int r);
-/* DN2 keeps each rotation within +-(n-1). */
-int gen_clamp_rot(int r, int n);
 /* pv.wtf anti-Euclidean: hits clustered at the start / mirrored to the end. */
 gen_mask gen_anti_start(int k, int n);
 gen_mask gen_anti_end(int k, int n);
@@ -39,16 +37,10 @@ gen_mask gen_interp(gen_mask a, gen_mask b, int n, int t);
  * pv.wtf's below 128; above, the mod runs from the end cluster towards Euclid
  * (as below; pv.wtf goes from Euclid to the cluster, which clusters only near 256). */
 gen_mask gen_morph(int k, int n, int c);
-/* pv.wtf density 0..256 -> pulses over n steps (snaps below 1% and above 99%). */
-int gen_pulses(int density, int n);
 
 enum gen_logic { GEN_NONE, GEN_AND, GEN_OR, GEN_XOR, GEN_NAND, GEN_NOR, GEN_MASK };
 /* GEN_MASK = prev and not cur (DN2's SUB). */
 gen_mask gen_logic(gen_mask prev, gen_mask cur, int n, int op);
-
-/* DN2's full generator: two generators combined, then track rotation
- * (op 0 OR, 1 XOR, 2 AND, 3 SUB, as DN2 numbers them). */
-gen_mask gen_dn2(int n, int k1, int r1, int k2, int r2, int op, int tro);
 
 /* Shift register (pv.wtf, Turing-style). bits bit 0 = newest.
  * prob 0..256: 256 lock (the out bit re-enters), 0 invert, 128 random. */
@@ -57,10 +49,17 @@ struct gen_sr {
     unsigned seed;      /* xorshift32 state, never 0 */
     int length;         /* 1..32 */
     int prob;           /* 0..256 */
-    int tick_index;     /* compensates rotation in gen_sr_pattern */
 };
 void gen_sr_init(struct gen_sr *sr, int length, unsigned seed);
 int gen_sr_tick(struct gen_sr *sr);               /* returns the new bit */
-gen_mask gen_sr_pattern(const struct gen_sr *sr, int n);
+
+/* Tests only (gentest.c; no mod links it): */
+/* DN2 keeps each rotation within +-(n-1). */
+int gen_clamp_rot(int r, int n);
+/* pv.wtf density 0..256 -> pulses over n steps (snaps below 1% and above 99%). */
+int gen_pulses(int density, int n);
+/* DN2's full generator: two generators combined, then track rotation
+ * (op 0 OR, 1 XOR, 2 AND, 3 SUB, as DN2 numbers them). */
+gen_mask gen_dn2(int n, int k1, int r1, int k2, int r2, int op, int tro);
 
 #endif /* GEN_H */

@@ -123,4 +123,4 @@ static int pitch_of(int t)
     return tur_get(t, TP_PITCH);
 }
 
-const struct pv_register tur_register = { { tur_bits, tur_len, tur_builds, tur_use, pending }, tur_note, pitch_of };
+const struct pv_register tur_register = { { tur_buf, tur_len, tur_builds, tur_use, pending }, tur_note, pitch_of };

@@ -35,8 +35,9 @@ def load():
     subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
                            os.path.join(SRC, 'parts.c'), os.path.join(SRC, 'gen.c')])
     g = ctypes.CDLL(out)
-    g.parts_pattern.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int]
-    g.parts_pattern.restype = M
+    g.parts_rows.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int,
+                             ctypes.c_void_p]
+    g.parts_rows.restype = M
     g.parts_counts.argtypes = [ctypes.POINTER(CCfg), ctypes.c_int, ctypes.POINTER(ctypes.c_int),
                                ctypes.POINTER(ctypes.c_int)]
     g.parts_rows.argtypes = [ctypes.POINTER(CCfg), ctypes.POINTER(ctypes.c_uint), ctypes.c_int, M, ctypes.c_int,
@@ -85,7 +86,7 @@ def main():
             above += 1                  # the mod's end side differs from pv.wtf's (0.9; gen_ref.morph)
             continue
         c = ccfg(mode, int(v['globalDensity']), int(v['globalClustering']), v['globalRotation'], v['listen'], parts)
-        got = g.parts_pattern(ctypes.byref(c), None, 0, 0, L)
+        got = g.parts_rows(ctypes.byref(c), None, 0, 0, L, None)
         if got != mask((int(x) for x in v['gates']), L):
             fails.append('pv vector #%d (%s, L=%d)' % (n, v['mode'], L))
     # random configurations beyond the vectors' ranges, against the Python port
@@ -105,7 +106,7 @@ def main():
         lens, outs = P.compute(mode, L, gd, gc, gr, parts, None, trk_pat, sr_steps, sr_len)
         want = mask(P.gates(mode, L, lens, outs, listen), L)
         c = ccfg(mode, gd, gc, gr, listen, parts)
-        got = g.parts_pattern(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L)
+        got = g.parts_rows(ctypes.byref(c), (ctypes.c_uint * 64)(*sr_steps), sr_len, mask(trk_pat), L, None)
         if got != want:
             fails.append('random #%d mode %d L %d: C %#x Python %#x' % (n, mode, L, got, want))
         # the page's BOOL rows: each part's own pattern

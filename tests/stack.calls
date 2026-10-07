@@ -2,7 +2,7 @@
 # the mods contribute to table T (through their data), T@i only word i of each entry's struct;
 # data:MOD:SYM, the functions SYM's data points to; fn:MOD:NAME, one function; fw, a firmware
 # call (outside the bound). A new indirect call fails the check until it is listed here.
-# pv_register's words (src/pv.h struct pv_register): 0 bits, 1 len, 2 builds, 3 use, 4 pending,
+# pv_register's words (src/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
 # 5 note, 6 pitch.
 pvbase:pv_gate          table:ev_step_gate
 pvbase:pv_notes         table:ev_step_note
@@ -14,7 +14,7 @@ pvbase:seqp_tick        table:pv_sections
 pvbase:seqpage_close    table:pv_sections
 pvbase:seqp_leds        fw                      # the LED manager
 pvbase:draw_clus        fw                      # FILLRECT
-pveuclid:chain_bit      table:pv_register@0 table:pv_register@1
+pveuclid:loop_of        table:pv_register@0 table:pv_register@1
 pveuclid:init           data:pveuclid:pd
 pveuclid:cells          fw
 pveuclid:draw_pattern   fw

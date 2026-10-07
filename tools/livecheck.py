@@ -80,9 +80,9 @@ def state(euc, tur):
     """euc_track bytes and the register's settings -> (p list in live.h's LP_* order: the
     rhythm's EP_* then the register's TP_*, parts as (enabled, logic, invert, sr, dens, len,
     clu, rot, fon, foff), stored trigs)"""
-    on, loop = struct.unpack('>2i', euc[:8])                     # euc_track: on, loop, then cfg
+    on = struct.unpack('>i', euc[:4])[0]                          # euc_track: on, then cfg
     mode, listen, dens, clu, rot = struct.unpack('>2b3h', euc[EUC_CFG:EUC_CFG + 8])
-    p = [on, loop, mode, listen, dens, clu, rot] + list(tur)
+    p = [on, 0, mode, listen, dens, clu, rot] + list(tur)        # LEN: always 0
     assert len(p) == L.NP
     parts = []
     for i in range(4):

@@ -25,20 +25,21 @@ M = ctypes.c_ulonglong
 
 class SR(ctypes.Structure):
     _fields_ = [('bits', ctypes.c_uint), ('seed', ctypes.c_uint), ('length', ctypes.c_int),
-                ('prob', ctypes.c_int), ('tick_index', ctypes.c_int)]
+                ('prob', ctypes.c_int)]
 
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'gen.so')
     subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c')])
+                           os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c'),
+                           os.path.join(SRC, 'gentest.c')])
     g = ctypes.CDLL(out)
     for name, args in (('gen_euclid', [ctypes.c_int] * 2), ('gen_anti_start', [ctypes.c_int] * 2),
                        ('gen_anti_end', [ctypes.c_int] * 2), ('gen_morph', [ctypes.c_int] * 3),
                        ('gen_rotate', [M, ctypes.c_int, ctypes.c_int]),
                        ('gen_interp', [M, M, ctypes.c_int, ctypes.c_int]),
                        ('gen_logic', [M, M, ctypes.c_int, ctypes.c_int]),
-                       ('gen_dn2', [ctypes.c_int] * 7), ('gen_sr_pattern', [ctypes.POINTER(SR), ctypes.c_int])):
+                       ('gen_dn2', [ctypes.c_int] * 7)):
         f = getattr(g, name); f.argtypes = args; f.restype = M
     g.gen_pulses.argtypes = [ctypes.c_int] * 2; g.gen_pulses.restype = ctypes.c_int
     g.gen_sr_init.argtypes = [ctypes.POINTER(SR), ctypes.c_int, ctypes.c_uint]; g.gen_sr_init.restype = None
@@ -108,8 +109,7 @@ def main():
         check('sr init', cs.bits, sum(b << i for i, b in enumerate(ps.bits)))
         for step in range(70):
             check('sr tick %d' % step, g.gen_sr_tick(ctypes.byref(cs)), ps.tick())
-            n = rnd.randint(1, 64)
-            check('sr pattern', g.gen_sr_pattern(ctypes.byref(cs), n), m(ps.pattern(n)))
+            check('sr bits %d' % step, cs.bits, sum(b << i for i, b in enumerate(ps.bits)))
 
     for f in fails[:20]:
         print('FAIL', f)

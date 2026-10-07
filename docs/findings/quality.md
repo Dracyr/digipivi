@@ -90,3 +90,28 @@ Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
   the register's state, and computed each step's note too. And `pitch_degrees` built the
   scale (KBD: from the keyboard's mask) to count it, twice a step. `tur_tick` 285456 ->
   211096 executed bytes on cost-s1.
+
+### The rhythm engine, simplified (2026-10-07)
+
+- **[D] A track's loop is a function of its settings, stored trigs and the register's bits.**
+  The engine kept its own double buffer, rebuilt every track at every loop wrap, kept played
+  steps' old bits, and evaluated a track hearing the register step by step at interrupt
+  level (a second implementation of the layer logic). Now both loops' masks (and the page's
+  BOOL rows) come from one `parts_rows` call each, built at a change: a setting, the length,
+  the stored trigs, or a register rebuild for a track that hears it. A wrap builds nothing.
+  A step's two gate reads are in one call of the stock step fire (1.44 0x4009451e), so no
+  change lands between them. The gate reads a word for every track.
+- **[V] Same behaviour**: every golden and model check unchanged; test_live's 1500
+  scenarios pass, and two mutations (one mask for both loops; ignoring register rebuilds)
+  fail 6 each. The rebuild test now expects one build per register change for a track that
+  hears it, none for one that does not.
+- **[D] Removed, unreachable**: LEN (a loop shorter than the track, repeated) and the main
+  ROT (each part has its own); their slots stay for the saves' numbering and read 0. Moved
+  out of the mods (`src/gentest.c`, tests only): `gen_dn2`, `gen_clamp_rot`, `gen_pulses`;
+  deleted: `gen_sr_pattern` and the `tick_index` every register tick kept for it,
+  `parts_pattern`, `parts_source`.
+- **[D] Computing the BOOL rows per draw** (instead of storing them) saved 248 bytes but put
+  the generator under the page's draw: stack 944 of 1024. Stored, filled by the same
+  `parts_rows` call as the masks: 652.
+- Costs: `pv_gate` 768 -> 278, `euc_tick` 90326 -> 59748; RAM 52024 -> 45808 (pveuclid
+  28.3 -> 22.3 KB); euc.c 650 -> ~480 lines.

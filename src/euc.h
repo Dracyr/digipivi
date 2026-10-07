@@ -1,14 +1,18 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* euc: the rhythm engine (pveuclid; docs/plans/split.md). Each track is a
- * full pv.wtf sequencer (parts.c: main density / clustering / rotation, four
- * parts, locked or boolean) and the masks the step-fire gate reads. The step
- * clock is the caller's (clock.h; pvbase's), read only here; a part with
- * source SR reads a shift register through struct euc_reg (pvturing's), or
- * is silent without one. No firmware calls.
+ * full pv.wtf sequencer (parts.c: main density and clustering, four parts,
+ * locked or boolean) and the masks the step-fire gate reads. A loop is a
+ * pure function of the settings, the stored trigs and, for a part with
+ * source SR, the shift register's bits as each step plays (struct euc_reg,
+ * pvturing's; silent without one). The register is the only thing that
+ * changes from loop to loop: it keeps the loop playing and the next, by the
+ * clock's parity (clock.h; pvbase's clock, read only here), and so do the
+ * masks. No firmware calls.
  *
  * Threads: euc_set*, euc_force and euc_tick run in the UI task; euc_gate
- * runs at interrupt level from the step fire. They share only 32-bit words
- * written whole: the mask and row words, and the clock's parity and last. */
+ * runs at interrupt level from the step fire and reads one mask word, written
+ * whole. A step's two gate reads are in one call of the step fire, so no
+ * change lands between them. */
 #ifndef EUC_H
 #define EUC_H
 
@@ -21,12 +25,12 @@
 /* track parameters */
 enum euc_param {
     EP_ON,       /* 0/1: the track plays the generated pattern in place of its stored trigs */
-    EP_LEN,      /* 0 = the track's length; else 1..64, repeated over the track (not on the page) */
+    EP_LEN,      /* always 0 (the track's length): kept for the saves' numbering */
     EP_MODE,     /* PARTS_LOCKED / PARTS_BOOLEAN */
     EP_LISTEN,   /* boolean mode: the part heard, 0..3 */
     EP_DENS,     /* main density 0..256 */
     EP_CLU,      /* main clustering 0..256: start-cluster, 128 Euclid, end-cluster */
-    EP_ROT,      /* main rotation, positive = later */
+    EP_ROT,      /* always 0 (rotation is each part's): kept for the saves' numbering */
     EP_COUNT
 };
 
@@ -45,41 +49,24 @@ enum euc_part_param {
 
 /* A shift register (pvturing's tur.h through pvbase's table), or none. */
 struct euc_reg {
-    unsigned (*bits)(int t, unsigned b, int step);  /* as step plays in buffer b */
+    const unsigned *(*buf)(int t, unsigned b);      /* buffer b: the register as each step plays */
     int (*len)(int t);                              /* its length */
     unsigned (*builds)(int t);                      /* bumped on every rebuild */
     void (*use)(int t);                             /* the track switched on (a seed) */
     int (*pending)(int t);                          /* a rebuild is due (its buffers are stale) */
 };
 
-/* A live track: boolean, a part with source SR in the heard chain. The gate
- * evaluates its chain step by step from the parts' prebuilt rows and the
- * register's bit then (a register change rebuilds nothing here). */
-struct euc_chain {
-    unsigned char n;            /* parts in the heard chain; 0 = not live (the gate reads mask[]) */
-    signed char src[PARTS_N], logic[PARTS_N];
-    signed char invert[PARTS_N];
-    short rot[PARTS_N];         /* SR parts: main + part rotation, the tap (mod the register length) */
-    /* [part][word]: a part's own bits (Euclid or TRK, rotated) and its forced steps, over
-     * the whole loop (a LEN pattern repeated); the same in both buffers */
-    unsigned row[PARTS_N][2], fon[PARTS_N][2], foff[PARTS_N][2];
-};
-
 struct euc_track {
     int on;                     /* EP_ON */
-    int loop;                   /* EP_LEN: 0 = the track's length */
-    struct parts_cfg cfg;       /* the part model, EP_MODE..EP_ROT its main values */
+    struct parts_cfg cfg;       /* the part model, EP_MODE..EP_CLU its main values */
     int len;                    /* the track length the masks were built for */
     int now;                    /* the step of the clock's loop the rhythm is at; -1 before its first */
-    unsigned seen;              /* the clock parity the rhythm last acted on */
-    int dirty;                  /* rhythm parameters changed: rebuild both buffers */
-    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b; a live track's
-                                 * for the UI only (euc_tick builds it from the chain) */
-    struct euc_chain chain;     /* live tracks (chain.n > 0) */
+    unsigned seen;              /* the clock parity now was counted in */
+    int dirty;                  /* a setting changed: build the masks */
+    unsigned mask[2][2];        /* [buffer][word]: bit b of word w = step 32w+b */
     gen_mask next_seen;         /* the next loop as last reported to the glue (re-arm) */
     gen_mask stored;            /* the track's stored note trigs (euc_set_stored): source TRK */
     unsigned reg_builds;        /* the register's builds as last seen */
-    unsigned stale;             /* live: bit b, mask[b] is to evaluate (mask_of) */
 };
 
 extern struct euc_track euc_tracks[EUC_TRACKS];

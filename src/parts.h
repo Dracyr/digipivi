@@ -49,24 +49,18 @@ struct parts_cfg {
 
 /* The lengths of the four parts for a pattern of n steps. */
 void parts_lengths(const struct parts_cfg *c, int n, int *lens);
-/* The pattern the track plays over n steps (1..64). sr[i] = the live shift
- * register's bits as step i plays (after its tick; 0.9: the mod's own rule,
- * not pv.wtf's loop snapshot), srlen its length: a part with source SR plays
- * bit (rotation mod srlen) of it at each step, the rotation picking the tap
- * (Turing-style) instead of shifting a pattern. sr may be 0 (no register:
- * SR parts are silent). trk = the track's stored note trigs (bit s = step
- * s). */
-gen_mask parts_pattern(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n);
-/* parts_pattern, and (rows not 0) each part's own pattern over n steps
- * (boolean mode: after its logic with the part before; locked: within its
- * own length): in boolean mode rows[listen] is the pattern. */
+/* The pattern the track plays over n steps (1..64), and (rows not 0) each
+ * part's own pattern (boolean mode: after its logic with the part before;
+ * locked: within its own length; in boolean mode rows[listen] is the
+ * pattern). sr[i] = the live shift register's bits as step i plays (after
+ * its tick; 0.9: the mod's own rule, not pv.wtf's loop snapshot), srlen its
+ * length: a part with source SR plays bit (rotation mod srlen) of it at each
+ * step, the rotation picking the tap (Turing-style) instead of shifting a
+ * pattern. sr may be 0 (no register: SR parts are silent). trk = the
+ * track's stored note trigs (bit s = step s). */
 gen_mask parts_rows(const struct parts_cfg *c, const unsigned *sr, int srlen, gen_mask trk, int n, gen_mask *rows);
-/* Boolean mode: part k's own bits over n steps before its logic, invert and
- * forced steps: its Euclid pattern or the stored trigs (trk), rotated; 0
- * for a part with source SR (the live register: the caller's). */
-gen_mask parts_source(const struct parts_cfg *c, int k, gen_mask trk, int n);
-/* Each part's length and Euclid pulses over n steps (the counts
- * parts_pattern uses before rotation, logic, invert and forced steps). */
+/* Each part's length and Euclid pulses over n steps (the counts the
+ * pattern uses before rotation, logic, invert and forced steps). */
 void parts_counts(const struct parts_cfg *c, int n, int *lens, int *pulses);
 
 #endif /* PARTS_H */

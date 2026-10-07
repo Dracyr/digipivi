@@ -36,7 +36,7 @@ class Contour(ctypes.Structure):
 
 class SR(ctypes.Structure):
     _fields_ = [('bits', ctypes.c_uint), ('seed', ctypes.c_uint), ('length', ctypes.c_int),
-                ('prob', ctypes.c_int), ('tick_index', ctypes.c_int)]
+                ('prob', ctypes.c_int)]
 
 
 def load():

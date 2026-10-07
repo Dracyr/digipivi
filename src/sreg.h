@@ -45,11 +45,7 @@ void sreg_touch(struct sreg_track *r, const struct live_clock *ck);
 void sreg_restart(struct sreg_track *r, int srlen, unsigned seed);
 /* UI task, ~30 Hz: catch up and rebuild what is stale. -> 1 if rebuilt. */
 int sreg_tick(struct sreg_track *r, const struct live_clock *ck, int len);
-/* Either thread: the register as step plays in buffer b (0/1). */
-static inline unsigned sreg_bits(const struct sreg_track *r, unsigned b, int step)
-{
-    return (b & 1 ? r->bits[1] : r->bits[0])[step];
-}
+/* Either thread: step's note in buffer b (0/1). */
 static inline int sreg_note(const struct sreg_track *r, unsigned b, int step)
 {
     return (b & 1 ? r->notes[1] : r->notes[0])[step];

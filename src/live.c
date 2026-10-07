@@ -19,7 +19,7 @@ static int reg_pending(int t)
 }
 
 /* the register the rhythm's SR parts read: tur's */
-static const struct euc_reg reg_ops = { tur_bits, tur_len, tur_builds, tur_use, reg_pending };
+static const struct euc_reg reg_ops = { tur_buf, tur_len, tur_builds, tur_use, reg_pending };
 
 /* as 0.9's catch_up: the register, then the rhythm */
 static void catch_up(int t)
@@ -205,7 +205,6 @@ int live_view(int t, int playing, struct gen_sr *sr)
     sr->seed = now->seed;
     sr->length = now->length;
     sr->prob = now->prob;
-    sr->tick_index = now->tick_index;
     return playing && euc_get(t, EP_ON) ? euc_tracks[t].now : -1;
 }
 

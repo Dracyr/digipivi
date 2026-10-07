@@ -4,8 +4,8 @@
  * step plays) and its melody in the track's key (pitch.c). The step clock
  * is the caller's (clock.h; pvbase's), read only here. No firmware calls.
  *
- * Threads: tur_set*, tur_use and tur_tick run in the UI task; tur_note and
- * tur_bits read words written whole and may run at interrupt level. */
+ * Threads: tur_set*, tur_use and tur_tick run in the UI task; tur_note
+ * reads a byte written whole and runs at interrupt level. */
 #ifndef TUR_H
 #define TUR_H
 
@@ -87,10 +87,11 @@ void tur_set_write(int t, int on);
 unsigned tur_tick(const int *track_len);
 /* UI task: catch track t up with its clock (before reading its state). */
 void tur_catch_up(int t);
-/* Either thread: the register as step plays in buffer b (the clock's
- * parity), its note there (-1: pitch off), the register's length, and a
- * counter bumped on every rebuild. */
-unsigned tur_bits(int t, unsigned b, int step);
+/* The register in buffer b (the clock's parity) as each of its steps plays
+ * (GEN_MAX_STEPS words; 0 for no such track), a step's note there (-1: pitch
+ * off; either thread), the register's length, and a counter bumped on every
+ * rebuild (the buffers change only then, in tur_tick). */
+const unsigned *tur_buf(int t, unsigned b);
 int tur_note(int t, unsigned b, int step);
 int tur_len(int t);
 unsigned tur_builds(int t);
