@@ -1,0 +1,45 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn D -1
+wait 300
+turn D -1
+wait 300
+snap splt2
+tap SYN1
+wait 400
+snap split1-page
+turn A +1
+wait 300
+turn A +1
+wait 300
+snap split1-dens
+tap SYN1
+wait 400
+snap split2-page
+turn A -1
+wait 300
+turn A -1
+wait 300
+snap split2-dens
+turn D +1
+wait 300
+snap split2-rot
+tap TRIG
+wait 400
+snap euclid-after-splits
+press FUNC
+wait 100
+turn F +1
+wait 300
+release FUNC
+wait 300
+snap func-f
+turn E +1
+wait 300
+snap e-clus
+tap PLAY
+steps 33
+snap playing-splits
+tap STOP
+wait 400

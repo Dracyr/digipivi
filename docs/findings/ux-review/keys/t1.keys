@@ -1,0 +1,63 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn D -3
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+tap FLTR
+wait 400
+turn A +1
+wait 300
+snap ptch-trig
+tap PLAY
+steps 32
+snap melody-kbd
+turn B +1
+steps 1
+snap scal1
+steps 16
+snap scal1-play
+turn B +1
+steps 1
+snap scal2
+turn E +1
+steps 1
+snap fift1
+steps 16
+snap fift-play
+tap SYN2
+steps 1
+press C
+steps 1
+turn C -4
+steps 1
+release C
+steps 1
+snap prob-pushed
+steps 32
+snap prob-random-play
+turn C +1
+steps 1
+press C
+steps 1
+turn C +8
+steps 1
+release C
+steps 1
+snap prob-locked
+steps 32
+snap locked-play
+tap TRIG
+steps 1
+turn A -1
+steps 2
+snap eucl-off
+tap STOP
+wait 400

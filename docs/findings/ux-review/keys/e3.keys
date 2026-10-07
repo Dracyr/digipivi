@@ -1,0 +1,63 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn D +1
+wait 300
+snap mode1
+turn D +1
+wait 300
+snap bool2
+tap SYN1
+wait 400
+snap layer1
+tap SYN1
+wait 400
+snap layer2
+turn G +1
+wait 300
+snap layer2-src1
+turn G +1
+wait 300
+snap layer2-src2
+turn F +1
+wait 300
+snap layer2-logic
+tap TRIG
+wait 400
+snap euclid-bool
+tap PLAY
+steps 20
+snap bool-playing
+tap SYN2
+steps 2
+snap sr-playing
+turn C -1
+steps 1
+turn C -1
+steps 1
+snap prob-2
+press C
+steps 4
+snap kill-held
+release C
+steps 2
+tap TRIG
+steps 2
+snap euclid-after-kill
+press FUNC
+steps 1
+turn A -1
+steps 2
+release FUNC
+steps 2
+snap freeze-ask
+tap YES
+steps 2
+snap frozen
+tap RECORD
+steps 2
+snap frozen-grid
+tap RECORD
+steps 1
+tap STOP
+wait 400

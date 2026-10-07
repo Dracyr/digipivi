@@ -1,0 +1,15 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+tap FLTR
+wait 400
+turn A +1
+wait 300
+tap SYN2
+wait 400
+
+tap PLAY
+steps 50
+snap end
+tap STOP
+wait 300

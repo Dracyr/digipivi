@@ -1,0 +1,52 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+snap eucl-on
+wait 1200
+snap eucl-on-later
+turn B +1
+wait 300
+snap dens1
+tap PLAY
+steps 17
+snap playing-5
+tap STOP
+wait 400
+turn B +1
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+turn B +1
+wait 300
+snap dens-busier
+turn C -1
+wait 300
+turn C -1
+wait 300
+turn C -1
+wait 300
+snap clus-start
+turn C +1
+wait 300
+turn C +1
+wait 300
+turn C +1
+wait 300
+turn C +1
+wait 300
+turn C +1
+wait 300
+turn C +1
+wait 300
+snap clus-end
+tap PLAY
+steps 17
+snap playing-clustered
+tap RECORD
+steps 2
+snap rec-grid
+tap RECORD
+tap STOP
+wait 400

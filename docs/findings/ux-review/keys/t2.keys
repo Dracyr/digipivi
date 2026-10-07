@@ -1,0 +1,52 @@
+include tests/golden/_open.keys
+turn A +1
+wait 300
+turn D -3
+wait 300
+turn B +1
+wait 300
+tap FLTR
+wait 400
+turn A +1
+wait 300
+turn B -1
+wait 300
+snap scal-left1
+turn B -1
+wait 300
+turn B -1
+wait 300
+turn B -1
+wait 300
+turn B -1
+wait 300
+snap scal-pent
+tap SYN2
+wait 400
+turn A -1
+wait 300
+snap pmode-abs
+tap PLAY
+steps 48
+snap abs-locked
+press C
+steps 16
+release C
+steps 1
+snap after-kill
+steps 32
+snap after-kill-play
+turn H +1
+steps 1
+snap seed2
+steps 32
+snap seed2-play
+tap STOP
+wait 400
+press FUNC
+wait 100
+tap KEYBOARD
+wait 300
+release FUNC
+wait 400
+snap func-kbd

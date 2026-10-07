@@ -1,0 +1,11 @@
+include tests/golden/_open.keys
+wait 2000
+turn A +1
+wait 1000
+turn B +1
+wait 1000
+turn B +1
+wait 1000
+turn C +1
+wait 1000
+snap end
