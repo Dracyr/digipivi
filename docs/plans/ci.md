@@ -115,6 +115,13 @@ were reading references and left it.
 - **[O] The workflow token.** Whether Forgejo's automatic token may create
   releases is unchecked; if not, a repo secret with a scoped token.
 
+- **[O] The suite as Dagger steps** (PV, 2026-10-07). `make emu` is one `withExec`: its output
+  arrives only when the suite ends (and Dagger drops part of it), nothing in it caches, and one
+  failure reruns all. Split it: fwcheck's boot to the settled snapshot as one step per image
+  (cached by the image's hash), then each golden story, model check, cost and ABI run as its
+  own step from that snapshot (parallel, their own logs, cached on image + story + tools), and
+  the EMU_SETs as separate pipelines.
+
 ## Build order
 
 1. Pin the refs in `fetch-refs.sh`; check it in an empty clone on the Mac.
