@@ -130,3 +130,30 @@ Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
 - **[O] -Os still fails `split`**: split 2's ROT ends at 1, not 2 (RAM read at the end of the
   story; -O2: 2). Not padding: `.bss` moved off the last code page, still 1. A lost encoder
   detent is the lead (tools' runners disagree on when), not found.
+
+### Why emulator input was flaky, and the fix (2026-10-07)
+
+A story's knob detents arrived or not depending on the build's timing (-O2 vs -Os, any code
+change), so goldens recorded lost input and flipped on unrelated changes. Two causes, both
+outside our code:
+
+- **[V] digiemu's panel feed ignores the interrupt mask.** `panelin.feed` raises the UART's
+  receive vector (154; level 3 in the INTC, ICR read at run time) at whatever instruction is
+  running. The hardware cannot interrupt code at mask 3 or above; a feed landing there could
+  leave the receive path inconsistent, and input after it was lost. The CPU runs at mask 6
+  most of the time, at 1-2 ~8%, never 0 (sampled). `tools/keyscript.py` now feeds only when
+  the mask is below the vector's level, running the CPU on in 0.01 ms slices until then.
+- **[V] The firmware drops knob input for ~640 ms after every ~65 s.** The encoder handler
+  (1.44 `0x400e8fc6`) drops a knob's message and clears its count while a 12-bit tick counter
+  (`0x4321ce74`, ~16 ms a tick) is within 39 ticks of the knob's stamp (`0x41972cfc[knob]`).
+  The stamps stayed 0, so after each wrap (4093 -> 0 seen) every knob is deaf for 40 ticks.
+  prob09's second fast turn and split's CLUS turns fell there on -Os: the first detent
+  landed at 4093, eight more fed at 0..34 were dropped. On the device this is the same code:
+  a knob would ignore turns for ~0.6 s about once a minute [D: read, and seen in emulation;
+  not checked on hardware]. keyscript waits for no knob to be inside the guard, feeds one
+  detent, and waits for the UI's encoder dispatch (`0x40019de4`); a detent not delivered, or
+  more than one count's worth arriving, fails the run.
+- The 1.43 "dead zone" driver digiemu documents (`0x400dbd72`; 1.44 `0x400dbfe6`) never ran
+  for these knobs: not the cause here.
+- Goldens re-recorded with every detent delivered changed only in the re-arm fires while
+  stopped (one per detent); screens, LEDs and played notes unchanged.

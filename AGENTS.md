@@ -105,10 +105,13 @@ with `include tests/golden/_open.keys` (a fixed seed: the first ON
 otherwise takes one from a hardware counter, which moves with the code's
 timing). While the sequencer plays, wait in steps (`steps N`), not
 milliseconds: golden.py keeps events and snaps mid-step and warns when one
-could land on either side of a step. Turn one detent at a time with
-~300 ms after it (a fast many-detent turn loses detents in the firmware's
-encoder dead zone); put a value in place with a `set` line (skipped when
-its engine is not installed). Goldens must replay the same with
+could land on either side of a step. Input is deterministic:
+`tools/keyscript.py` feeds only when the CPU would take the UART's
+interrupt, delivers a turn a detent at a time outside the firmware's knob
+guard, and fails the run if a detent is not delivered
+(docs/findings/quality.md, "Why emulator input was flaky"); a value can
+also go in place with a `set` line (skipped when its engine is not
+installed). Goldens must replay the same with
 `DIGIEMU_EXACT=1` (docs/findings/split.md).
 
 `make release` also bounds each entry point's stack (`tools/stackcheck.py`, from gcc's call

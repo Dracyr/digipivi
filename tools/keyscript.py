@@ -11,6 +11,23 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
                             middle of the next (tools that count steps: golden.py; others wait
                             N x 167 ms, the factory pattern's 90 BPM)
 
+Input waits until the CPU would take it (masked_feeds): digiemu's panel
+feed raises the UART's receive vector (154, level 3 in the INTC) at whatever
+instruction is running, whatever the interrupt mask, so a feed landing in a critical section could leave the firmware's
+receive ring inconsistent and every later input lost; the hardware cannot
+interrupt there. Which instruction a feed meets moves with the code's
+timing, so without this a build's speed decided whether a story's input
+arrived.
+A turn is delivered a detent at a time, outside the firmware's knob guard:
+its encoder handler (1.44 0x400e8fc6) drops a knob's message, and clears
+its count, while a 12-bit tick counter (0x4321ce74, ~16 ms a tick, so it
+wraps every ~65 s) is within 39 ticks of the knob's timestamp
+(0x41972cfc[knob]). The timestamps start at 0, so for ~640 ms after every
+wrap all knob input is dropped, on the device too; which script step falls
+there moved with the build's timing. So each detent waits for the guard
+to pass, is fed, and is waited for at the UI's encoder dispatch; a detent
+not delivered, or more than one arriving at once, fails the run
+(docs/findings/quality.md).
 set/setpart are real calls on the emulated CPU: at the mods' next UI tick
 (pvbase's pv_tick entry) the tool pushes the arguments and a return there,
 jumps to the setter and, back at the tick, restores the stack. So the
@@ -24,8 +41,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare  # noqa: F401 (digiemu's path)
 from emu import fwcompare as fc
 from emu.session import run_script
+from emu import panelin
 from unicorn import UC_HOOK_CODE
-from unicorn.m68k_const import UC_M68K_REG_A7, UC_M68K_REG_PC
+from unicorn.m68k_const import UC_M68K_REG_A7, UC_M68K_REG_PC, UC_M68K_REG_SR
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LIVE_H = os.path.join(ROOT, 'src', 'live.h')
@@ -134,15 +152,110 @@ class Calls:
         raise RuntimeError('engine calls not run (pv_tick never reached?)')
 
 
+ENC_DISPATCH = 0x40019de4   # 1.44: the UI's encoder event (core-dn1's ev_enc site), once per event
+KNOB_TICKS = 0x4321ce74     # 1.44: the knob guard's tick counter (12 bits)
+KNOB_STAMPS = 0x41972cfc    # 1.44: each knob's timestamp, KNOBS u32
+KNOBS = 9
+KNOB_GUARD = 39             # ticks after a stamp the handler drops a knob's messages
+DETENT_COUNTS = 4           # digiemu's counts per detent (devices/digitone.toml encoder_counts)
+DETENT_WAIT_MS = 80         # the firmware dispatches within a poll (~64 ms; 63 seen)
+
+
+UNMASK_STEP_MS = 0.01      # ~640 instructions at digiemu's 64 M/s; the mask is below 3 ~8% of the time
+UNMASK_TRIES = 100000
+
+
+def rx_level(s):
+    """The interrupt level the firmware gave the panel UART's receive vector (MCF5441x INTC:
+    sources 0-63 at vectors 64-127, ICRn at INTC0 + 0x40 + n; 64-127 in INTC1)."""
+    src = panelin.RX_VECTOR - 64
+    base, n = (0xFC048000, src) if src < 64 else (0xFC04C000, src - 64)
+    return bytes(s.m.uc.mem_read(base + 0x40 + n, 1))[0] & 7
+
+
+def masked_feeds(s):
+    """Make session s feed input only when the CPU's interrupt mask is below the UART's level
+    (see the module docstring): the CPU runs on in small slices until it is."""
+    if getattr(s, 'masked_feeds', False):
+        return
+    feed = s._feed
+
+    def unmasked_feed(data, what):
+        level = rx_level(s)
+        for _ in range(UNMASK_TRIES):
+            if (s.m.uc.reg_read(UC_M68K_REG_SR) >> 8) & 7 < level or s.halted:
+                return feed(data, what)
+            s._chunk(UNMASK_STEP_MS)
+        raise RuntimeError('%s at %d ms: the CPU never unmasked interrupts' % (what, s.ms))
+    s._feed = unmasked_feed
+    s.masked_feeds = True
+
+
+def dispatches(s):
+    """-> the list of (encoder, delta) the firmware dispatched on session s, kept by a hook"""
+    if not hasattr(s, 'enc_events'):
+        s.enc_events = []
+
+        def hit(u, a, n, d):
+            sp = u.reg_read(UC_M68K_REG_A7)
+            ev = struct.unpack('>I', bytes(u.mem_read(sp + 4, 4)))[0]     # (brain, event)
+            s.enc_events.append(struct.unpack('>ii', bytes(u.mem_read(ev + 12, 8))))
+        s.m.uc.hook_add(UC_HOOK_CODE, hit, begin=ENC_DISPATCH, end=ENC_DISPATCH)
+    return s.enc_events
+
+
+def guarded(s):
+    """-> the firmware's knob handler would drop a message now (any knob: see the docstring)"""
+    m = s.m.uc
+    now = struct.unpack('>I', bytes(m.mem_read(KNOB_TICKS, 4)))[0]
+    stamps = struct.unpack('>%dI' % KNOBS, bytes(m.mem_read(KNOB_STAMPS, 4 * KNOBS)))
+    return any((now - t) & 0xffffffff <= KNOB_GUARD for t in stamps)
+
+
+def turn(s, encoder, detents, after_ms):
+    """Deliver detents one at a time (see the module docstring), then run after_ms."""
+    events, step, code = dispatches(s), 1 if detents > 0 else -1, s.encoder(encoder)
+    for _ in range(abs(detents)):
+        t0 = s.ms
+        while guarded(s) and s.ms - t0 < 2000 and not s.halted:
+            s.run_ms(5)                 # ~640 ms at most, after a counter wrap
+        n0, t0 = len(events), s.ms
+        s.turn(code, step, after_ms=0)
+        while len(events) == n0 and s.ms - t0 < DETENT_WAIT_MS and not s.halted:
+            s.run_ms(5)
+        got = sum(d for _, d in events[n0:])
+        if not s.halted and got != step * DETENT_COUNTS:
+            raise RuntimeError('turn %s at %d ms: the firmware dispatched %d counts for a detent'
+                               % (encoder, s.ms, got))
+    s.run_ms(after_ms)
+
+
+def keys(s, steps, steps_fn):
+    """Run key steps, turns delivered (turn), the rest by steps_fn. -> marks"""
+    marks, cur = [], []
+    for st in steps:
+        if st[0] == 'turn':
+            if cur:
+                marks += steps_fn(s, cur) or []
+                cur = []
+            turn(s, st[1], st[2], st[3])
+        else:
+            cur.append(st)
+    if cur:
+        marks += steps_fn(s, cur) or []
+    return marks
+
+
 def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
     """Run the script on session s (sym: the build's map). wait_steps(n): a steps line (default:
     n x 167 ms). steps_fn(s, steps) runs
     key steps (-> marks). pat: track_t base for poke (default: read 1.44's pointer).
     -> marks [(label, ms)]"""
     calls, marks = None, []
+    masked_feeds(s)
     for part in split(text):
         if part[0] == 'keys':
-            marks += steps_fn(s, part[1]) or []
+            marks += keys(s, part[1], steps_fn)
         elif part[0] == 'steps':
             (wait_steps or (lambda n: s.run_ms(167 * n)))(part[1])
         elif part[0] == 'calls':
