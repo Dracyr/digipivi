@@ -96,7 +96,7 @@ class Track:
     def qcfg(self):
         p = self.p
         return Q.Cfg(scale=p[P_SCALE], root=p[P_ROOT], base=p[P_BASE], modal=p[P_MODAL], fifths=p[P_FIFTHS],
-                     range=p[P_RANGE], mode=p[P_MODE], ibits=p[P_IBITS], delta=p[P_DELTA], rho=p[P_RHO],
+                     range=p[P_RANGE], mode=p[P_MODE], delta=p[P_DELTA], rho=p[P_RHO],
                      window=p[P_WINDOW], anchor=p[P_ANCHOR], kmask=self.kmask())
 
     def run_step(self, s, contour, i):

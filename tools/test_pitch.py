@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check src/pitch.c against PV's own code (tests/pvwtf_pitch_vectors.json) and tools/pitch_ref.py.
+"""Check src/pitch.c against tools/pitch_ref.py (and absolute mode against PV's own code,
+tests/pvwtf_pitch_vectors.json).
 
     python3 tools/test_pitch.py
 
-Builds pitch.c + gen.c for the host (gcc), loads them with ctypes, replays every pv.wtf
-vector and compares random states (wider than the vectors) with the Python port; then
+Builds pitch.c + gen.c for the host (gcc), loads them with ctypes, replays the pv.wtf
+absolute-mode vectors, every interval lookup, and random states with the Python port; then
 cross-compiles pitch.c with the ColdFire flags and prints its size and undefined symbols.
 """
 import ctypes
@@ -25,7 +26,7 @@ C = ctypes.c_byte
 
 
 class Cfg(ctypes.Structure):
-    _fields_ = [(n, C) for n in ('scale', 'root', 'base', 'modal', 'fifths', 'range', 'mode', 'ibits',
+    _fields_ = [(n, C) for n in ('scale', 'root', 'base', 'modal', 'fifths', 'range', 'mode',
                                  'delta', 'rho', 'window', 'anchor', 'invert', 'stretch')] + [('kmask', ctypes.c_ushort)]
 
 
@@ -45,7 +46,7 @@ def load():
     g = ctypes.CDLL(out)
     pc, pk, ps = ctypes.POINTER(Cfg), ctypes.POINTER(Contour), ctypes.POINTER(SR)
     for name, args, res in (('pitch_degrees', [pc], ctypes.c_int),
-                            ('pitch_interval', [ctypes.c_int] * 3 + [ctypes.c_uint], ctypes.c_int),
+                            ('pitch_interval', [ctypes.c_int] * 2 + [ctypes.c_uint], ctypes.c_int),
                             ('pitch_contour_reset', [pk], None), ('pitch_contour_cycle', [pc, pk], None),
                             ('pitch_contour_tick', [pc, pk, ctypes.c_uint], None),
                             ('pitch_note', [pc, ctypes.c_uint, ctypes.c_int, pk], ctypes.c_int),
@@ -73,7 +74,7 @@ def cross_size():
         ro = sum(int(l.split()[1]) for l in sec.splitlines() if l.startswith('.rodata'))
         und = subprocess.check_output([cc.replace('gcc', 'nm'), '-u', obj]).decode().split()
         return ('ColdFire: text %s (of which .rodata %d: interval table %d, scales %d), data %s, bss %s bytes; '
-                'undefined symbols: %s' % (out[0], ro, P.GRID * P.GRID * 9 * 2, 8 * 12 + 8, out[1], out[2],
+                'undefined symbols: %s' % (out[0], ro, P.GRID * (P.GRID - P.CENTRE) * 8, 8 * 12 + 8, out[1], out[2],
                                            ', '.join(u + (' (gen.c)' if u.startswith('gen_') else '') for u in und if u != 'U') or 'none'))
     except (OSError, subprocess.CalledProcessError) as e:
         return 'ColdFire build failed: %s' % e
@@ -93,34 +94,22 @@ def main():
     if open(P.TPATH).read() != P.table_source():
         fails.append('src/pitch_table.h is stale: python3 tools/pitch_ref.py --write-table')
 
-    # pv.wtf vectors
-    for d, r, nb, s in v['interval']:
-        got = ''.join(str(g.pitch_interval(d, r, nb, x) + 4) for x in range(1 << nb))
-        check('interval', (d, r, nb), got, s)
+    # every interval lookup, and bits above the 6 ignored
+    for d in range(P.GRID):
+        for r in range(P.GRID):
+            for k in range(P.RUNGS):
+                check('interval', (d, r, k), g.pitch_interval(d, r, k | (0xdeadbe00 & ~(P.RUNGS - 1))), P.interval(d, r, k))
+    # pv.wtf vectors, absolute mode (intervals: defined symmetric, docs/findings/pitch.md)
     for row in v['absolute']:
         q = P.cfg_from(row[:6], (row[7], row[8]), mode=P.ABSOLUTE)
         check('absolute', row, g.pitch_note(ctypes.byref(ccfg(q)), row[9], row[6], None), row[10])
-    for n, cv in enumerate(v['contour']):
-        q = P.cfg_from(cv['q'], cv['d'], mode=P.INTERVALS, ibits=cv['ibits'], delta=cv['delta'], rho=cv['rho'],
-                       window=cv['window'], anchor=cv['anchor'])
-        cq, c = ccfg(q), Contour()
-        g.pitch_contour_reset(ctypes.byref(c))
-        bits, length, got = cv['bits0'], cv['length'], []
-        for beat, nb in enumerate(cv['newBits']):
-            if beat % cv['cycle'] == 0:
-                g.pitch_contour_cycle(ctypes.byref(cq), ctypes.byref(c))
-            bits = P.shift(bits, length, int(nb))
-            g.pitch_contour_tick(ctypes.byref(cq), ctypes.byref(c), bits)
-            got.append(g.pitch_note(ctypes.byref(cq), bits, length, ctypes.byref(c)))
-        check('contour', '#%d' % n, got, [int(x) for x in cv['notes'].split()])
-
     # random states, wider than the vectors, against the Python port
     rnd = random.Random(11)
 
     def rand_cfg(mode):
         return P.Cfg(scale=rnd.randrange(9), kmask=rnd.choice([0, rnd.getrandbits(12), rnd.getrandbits(16)]), root=rnd.randrange(12), base=rnd.randint(0, 80),
                      modal=rnd.randint(-60, 60), fifths=rnd.randint(-6, 6), range=rnd.randint(1, 120), mode=mode,
-                     ibits=rnd.randint(1, 6), delta=rnd.randrange(17), rho=rnd.randrange(17),
+                     delta=rnd.randrange(17), rho=rnd.randrange(17),
                      window=rnd.randrange(3), anchor=rnd.choice([0, 0, 1, 2, 3, 5, 8, 12]),
                      invert=rnd.randint(0, 1) if rnd.random() < 0.4 else 0,
                      stretch=rnd.randint(-7, 7) if rnd.random() < 0.4 else 0)

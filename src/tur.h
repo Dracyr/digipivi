@@ -34,7 +34,7 @@ enum tur_param {
     TP_P_MODAL,  /* modal shift */
     TP_P_FIFTHS, /* circle of fifths -6..6: a transpose on top of the NOTE (page: FIFT) */
     TP_P_RANGE,  /* semitones 1..120 */
-    TP_P_IBITS,  /* intervals: 1..6 bits pick the interval (fixed at 6, not on the page) */
+    TP_P_IBITS,  /* always 6 (PITCH_IBITS): the bits that pick an interval; kept for the saves' numbering */
     TP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
     TP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     TP_P_WINDOW, /* intervals: enum pitch_window */

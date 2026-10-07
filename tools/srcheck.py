@@ -87,9 +87,9 @@ def expected(track_len, loops, pitch=False):
 
 def qcfg_of(pq):
     """struct pitch_cfg bytes -> pitch_ref.Cfg"""
-    v = struct.unpack('>14bH', pq)
-    return Q.Cfg(scale=v[0], root=v[1], base=v[2], modal=v[3], fifths=v[4], range=v[5], mode=v[6], ibits=v[7],
-                 delta=v[8], rho=v[9], window=v[10], anchor=v[11], invert=v[12], stretch=v[13], kmask=v[14])
+    v = struct.unpack('>13bxH', pq)     # 13 signed chars, a pad byte, kmask
+    return Q.Cfg(scale=v[0], root=v[1], base=v[2], modal=v[3], fifths=v[4], range=v[5], mode=v[6],
+                 delta=v[7], rho=v[8], window=v[9], anchor=v[10], invert=v[11], stretch=v[12], kmask=v[13])
 
 
 PNG = None

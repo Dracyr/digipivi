@@ -101,7 +101,6 @@ void tur_init(const struct live_clock *clocks)
         q->base = TUR_DEFAULT_NOTE - TUR_DEFAULT_NOTE % 12;
         q->range = 24;
         q->mode = PITCH_INTERVALS;
-        q->ibits = 6;
         q->delta = q->rho = PITCH_CENTRE;
         q->window = PITCH_WRAP;
         q->anchor = q->invert = q->stretch = 0;
@@ -128,7 +127,7 @@ int tur_get(int t, int param)
     case TP_P_MODAL:  return q->modal;
     case TP_P_FIFTHS: return q->fifths;
     case TP_P_RANGE:  return q->range;
-    case TP_P_IBITS:  return q->ibits;
+    case TP_P_IBITS:  return PITCH_IBITS;
     case TP_P_DELTA:  return q->delta;
     case TP_P_RHO:    return q->rho;
     case TP_P_WINDOW: return q->window;
@@ -165,7 +164,7 @@ int tur_set(int t, int param, int v)
     case TP_P_MODAL:  v = clampi(v, 0, 11); q->modal = (signed char)v; break;
     case TP_P_FIFTHS: v = clampi(v, -6, 6); q->fifths = (signed char)v; break;
     case TP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); q->range = (signed char)v; break;
-    case TP_P_IBITS:  v = clampi(v, 1, PITCH_MAX_IBITS); q->ibits = (signed char)v; break;
+    case TP_P_IBITS:  v = PITCH_IBITS; break;   /* fixed: kept for the saves' numbering */
     case TP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); q->delta = (signed char)v; break;
     case TP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); q->rho = (signed char)v; break;
     case TP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); q->window = (signed char)v; break;

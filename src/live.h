@@ -47,7 +47,7 @@ enum live_param {
     LP_P_MODAL,  /* modal shift */
     LP_P_FIFTHS, /* circle of fifths -6..6: a transpose on top of the NOTE (page: FIFT) */
     LP_P_RANGE,  /* semitones 1..120 */
-    LP_P_IBITS,  /* intervals: 1..6 bits pick the interval (0.8: fixed at 6, not on the page) */
+    LP_P_IBITS,  /* always 6 (PITCH_IBITS) */
     LP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
     LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     LP_P_WINDOW, /* intervals: enum pitch_window */

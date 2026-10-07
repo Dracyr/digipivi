@@ -23,7 +23,7 @@ enum pitch_window { PITCH_WRAP, PITCH_FOLD, PITCH_CLAMP };
 
 #define PITCH_GRID 17       /* delta, rho: index 0..16 = (index - 8) / 8, i.e. -1..+1 */
 #define PITCH_CENTRE 8      /* delta / rho 0 */
-#define PITCH_MAX_IBITS 6
+#define PITCH_IBITS 6       /* the register's low bits that pick an interval: 64 rungs (pv.wtf's sequencer) */
 #define PITCH_MAX_RANGE 120
 
 /* A track's quantizer and pitch settings (pv.wtf: state.quantizer + the pitch part of state.sr). */
@@ -35,7 +35,6 @@ struct pitch_cfg {
     signed char fifths;     /* circle of fifths, -6..6: + (fifths * 7) mod 12 semitones */
     signed char range;      /* semitones, 1..120 (pv.wtf: 1..4 octaves) */
     signed char mode;       /* enum pitch_mode */
-    signed char ibits;      /* intervals: low register bits that pick the interval, 1..6 (pv.wtf 6) */
     signed char delta;      /* intervals: 0..16, walk (small steps) <-> hop (big jumps) */
     signed char rho;        /* intervals: 0..16, fall <-> rise */
     signed char window;     /* intervals: enum pitch_window, at the range's edges */
@@ -53,8 +52,10 @@ struct pitch_contour {
 
 /* Scale degrees in the range: floor(range * scale size / 12), at least 1. */
 int pitch_degrees(const struct pitch_cfg *q);
-/* The interval (-4..4) for the low ibits of bits: pv.wtf mapNumberToInterval(bitsToNormalized). */
-int pitch_interval(int delta, int rho, int ibits, unsigned bits);
+/* The interval (-4..4) the low PITCH_IBITS of bits pick at grid point (delta, rho): pv.wtf
+ * mapNumberToInterval(bitsToNormalized), defined symmetric (rho and -rho mirror rung for
+ * rung; a rung on a boundary goes to the interval nearer 0). */
+int pitch_interval(int delta, int rho, unsigned bits);
 
 void pitch_contour_reset(struct pitch_contour *c);
 /* Call at the start of each loop, before that step's tick: the anchor. */

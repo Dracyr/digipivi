@@ -56,10 +56,10 @@ def tur_settings(tur):
     """tur_track bytes -> its settings in tur.h's TP_* order (the engine keeps them in reg and
     reg.pq, as tur_get reads them)"""
     i32 = lambda o: struct.unpack('>i', tur[o:o + 4])[0]
-    q = struct.unpack('>12b', tur[TUR_PQ:TUR_PQ + 12])  # scale root base modal fifths range mode ibits
-    scale, root, base, modal, fifths, rnge, mode, ibits, delta, rho, window, anchor = q  # delta rho window anchor
+    q = struct.unpack('>11b', tur[TUR_PQ:TUR_PQ + 11])  # struct pitch_cfg's first 11 fields
+    scale, root, base, modal, fifths, rnge, mode, delta, rho, window, anchor = q
     return [i32(TUR_SRLEN), i32(TUR_PROB), i32(TUR_SEED), i32(TUR_PITCH), mode, scale, root, base, modal,
-            fifths, rnge, ibits, delta, rho, window, anchor]
+            fifths, rnge, 6, delta, rho, window, anchor]     # TP_P_IBITS: always 6
 
 
 def track_state(rd, sym, t):

@@ -124,24 +124,21 @@ static int scale_value(unsigned v, int t, int len)
     return d;
 }
 
-int pitch_interval(int delta, int rho, int ibits, unsigned bits)
+int pitch_interval(int delta, int rho, unsigned bits)
 {
-    const unsigned short *th;
-    unsigned m;
-    int i, j;
-    if (ibits < 1)
-        ibits = 1;
-    if (ibits > PITCH_MAX_IBITS)
-        ibits = PITCH_MAX_IBITS;
+    const unsigned char *th;
+    int k = (int)(bits & (PITCH_RUNGS - 1)), sign = 1, i;
     delta = delta < 0 ? 0 : delta >= PITCH_GRID ? PITCH_GRID - 1 : delta;
     rho = rho < 0 ? 0 : rho >= PITCH_GRID ? PITCH_GRID - 1 : rho;
-    m = (1u << ibits) - 1;
-    j = (int)((bits & m) * (PITCH_UNITS / m));
-    th = pitch_thresh[delta][rho];
-    for (i = 0; i < 9; i++)
-        if (j < th[i])
-            return i - 4;
-    return 0;   /* past the last cumulative probability (it can sum to just under 1) */
+    if (rho < PITCH_CENTRE) {           /* falling: the mirror of rising */
+        rho = 2 * PITCH_CENTRE - rho;
+        k = PITCH_RUNGS - 1 - k;
+        sign = -1;
+    }
+    th = pitch_rungs[delta][rho - PITCH_CENTRE];
+    for (i = 0; i < 8 && k >= th[i]; i++)
+        ;
+    return sign * (i - 4);
 }
 
 void pitch_contour_reset(struct pitch_contour *c)
@@ -159,7 +156,7 @@ void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c)
 
 void pitch_contour_tick(const struct pitch_cfg *q, struct pitch_contour *c, unsigned bits)
 {
-    int r = pitch_degrees(q), p = c->pitch + pitch_interval(q->delta, q->rho, q->ibits, bits);
+    int r = pitch_degrees(q), p = c->pitch + pitch_interval(q->delta, q->rho, bits);
     if (q->window == PITCH_FOLD) {
         /* pv.wtf mirrors about 0 and about r - 1/2: together a period of 2r - 1 */
         if (p < 0 || p >= r) {

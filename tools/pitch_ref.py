@@ -5,8 +5,7 @@ Ported from the pv.wtf euclidean-sequencer playground (docs/findings/pitch.md):
 SCALES + getRotatedScale (modal shift), the Quantizer (root, base note, circle of fifths,
 range), SR.getPitch in both modes (absolute: _getStandardPitch; intervals: _updateContourPitch
 + _getContourPitch, with the invert and stretch deltas), generateIntervalProbs /
-mapNumberToInterval / bitsToNormalized, the wrap/fold/clamp windows and the anchor. The
-standalone createContourSR/tickContourSR (not called by the sequencer) are in legacy_run.
+mapNumberToInterval / bitsToNormalized, the wrap/fold/clamp windows and the anchor.
 
 Registers are ints, bit i = bits[i] (bit 0 newest), as in src/gen.c.
 
@@ -17,17 +16,17 @@ Integer units (where pv.wtf uses floats):
     product is (or is within an ulp of) an integer: counted by run_tests.
   - degrees in range: floor((range / 12) * notes) -> range * notes // 12 (identical for
     every range 1..120 and scale size, checked below).
-  - intervals: delta and rho on a 17-step grid, index 0..16 = (k - 8) / 8. Per grid point,
-    the 9 cumulative probabilities of generateIntervalProbs (computed by PV's own JS, in the
-    vectors) become thresholds in units of 1/9765 (9765 = lcm(2^k - 1, k = 1..6), so every
-    bitsToNormalized value v / (2^k - 1) of up to 6 interval bits is a whole number of
-    units): THRESH[d][r][i] = the least j with float(j / 9765) >= cumulative_i. Then
-    "normalized < cumulative_i" is exactly "j < THRESH" for every value, ties included,
-    because j / 9765 and v / (2^k - 1) are the same rational and so the same double.
-    The values fit u16 (src/pitch_table.h, written by --write-table).
+  - intervals: delta and rho on a 17-step grid, index 0..16 = (k - 8) / 8. The register's
+    low 6 bits (pv.wtf's sequencer's intervalBits) pick one of 64 rungs, rung k at k / 63
+    (bitsToNormalized); generateIntervalProbs gives the 9 intervals -4..+4 their shares of
+    0..1, and a rung takes the interval whose share holds it (mapNumberToInterval). Defined
+    symmetric, as the formula is (pv.wtf's floats and its tie rule are not quite): a rung on
+    a boundary goes to the interval nearer 0, so rho and -rho mirror rung for rung, and
+    only rho >= 0 is stored: per row, the rungs below each of the 8 upper boundaries (u8,
+    src/pitch_table.h, written by --write-table). docs/findings/pitch.md.
 
-    python3 tools/pitch_ref.py                 # check against tests/pvwtf_pitch_vectors.json
-    python3 tools/pitch_ref.py --write-table   # regenerate src/pitch_table.h from the vectors
+    python3 tools/pitch_ref.py                 # check (absolute mode against tests/pvwtf_pitch_vectors.json)
+    python3 tools/pitch_ref.py --write-table   # regenerate src/pitch_table.h
 """
 import json
 import math
@@ -54,21 +53,22 @@ MASK = 8            # PITCH_MASK: the scale in kmask (bit i = semitone i; bit 0 
 ABSOLUTE, INTERVALS = 0, 1
 WRAP, FOLD, CLAMP = 0, 1, 2
 GRID = 17           # delta / rho steps over -1..1
-UNITS = 9765        # lcm(1, 3, 7, 15, 31, 63)
-MAX_IBITS = 6
+CENTRE = 8          # delta / rho 0
+IBITS = 6           # the register bits that pick an interval
+RUNGS = 1 << IBITS
 
 
 class Cfg:
     """A track's quantizer; field names as struct pitch_cfg in src/pitch.h."""
 
     def __init__(self, scale=4, root=0, base=48, modal=0, fifths=0, range=24, mode=INTERVALS,
-                 ibits=6, delta=8, rho=8, window=WRAP, anchor=0, invert=0, stretch=0, kmask=0):
+                 delta=8, rho=8, window=WRAP, anchor=0, invert=0, stretch=0, kmask=0):
         self.scale, self.root, self.base, self.modal, self.fifths, self.range = scale, root, base, modal, fifths, range
-        self.mode, self.ibits, self.delta, self.rho, self.window, self.anchor = mode, ibits, delta, rho, window, anchor
+        self.mode, self.delta, self.rho, self.window, self.anchor = mode, delta, rho, window, anchor
         self.invert, self.stretch, self.kmask = invert, stretch, kmask
 
     def fields(self):
-        return [self.scale, self.root, self.base, self.modal, self.fifths, self.range, self.mode, self.ibits,
+        return [self.scale, self.root, self.base, self.modal, self.fifths, self.range, self.mode,
                 self.delta, self.rho, self.window, self.anchor, self.invert, self.stretch, self.kmask]
 
 
@@ -142,15 +142,47 @@ def note(q, bits, length, pitch=0):
 
 # ---- intervals ----
 
-def thresholds(probs):
-    """9 cumulative probabilities (summed as mapNumberToInterval does) -> units of 1/UNITS."""
-    out, cum = [], 0.0
-    for p in probs:
-        cum += p
-        j = max(0, int(cum * UNITS) - 2)
-        while j / UNITS < cum and j <= UNITS:
-            j += 1
-        out.append(j)
+def interval_probs(delta, rho):
+    """pv.wtf generateIntervalProbs (../blog: src/posts/assets/euclidean-rhythms/lib/rhythm-core.js),
+    delta and rho in -1..1 -> the 9 shares of -4..+4. delta: the size (walk <-> hop), a power
+    law on the distance from 0; rho: the direction (fall <-> rise), an exponential bias."""
+    size_exp = abs(delta) ** 0.7 * 8
+    bias = abs(rho) ** 1.5 * 4
+    w = []
+    for s in range(-4, 5):
+        d = abs(s) / 4
+        x = (1 - d) ** size_exp if delta < 0 else d ** size_exp if delta > 0 else 1.0
+        x = max(x, 0.0001)
+        if rho:
+            x *= math.exp(math.copysign(1, rho) * bias * s / 4)
+        w.append(x)
+    t = sum(w)
+    return [x / t for x in w]
+
+
+TIE = 1e-9          # a rung this close to a boundary is on it (only rational shares get there)
+
+
+def rung_intervals(d, r):
+    """Grid point (d, r) -> the interval index (0..8 = -4..+4) of each rung. The boundaries
+    below 0 summed from the bottom, those above from the top, so a symmetric row stays exactly
+    symmetric; a rung on a boundary goes to the side nearer 0."""
+    p = interval_probs((d - CENTRE) / 8, (r - CENTRE) / 8)
+    low = [sum(p[:i + 1]) for i in range(4)]            # the tops of -4..-1
+    high = [1 - sum(p[i + 1:]) for i in range(4, 8)]    # the tops of 0..+3
+    out = []
+    for k in range(RUNGS):
+        x, i = k / (RUNGS - 1), 0
+        for i, c in enumerate(low + high):
+            if abs(x - c) < TIE:
+                if i >= 4:          # a boundary above 0: the lower side is nearer 0
+                    break
+                continue            # below 0: the upper side is nearer 0
+            if x < c:
+                break
+        else:
+            i = 8
+        out.append(i)
     return out
 
 
@@ -158,23 +190,24 @@ _TABLE = None
 
 
 def table():
+    """[delta][rho - CENTRE][i]: for rho >= 0, the rungs below interval i + 1's (i = 0..7)."""
     global _TABLE
     if _TABLE is None:
-        v = json.load(open(VPATH))
-        _TABLE = [[None] * GRID for _ in range(GRID)]
-        for d, r, probs in v['probs']:
-            _TABLE[d][r] = thresholds(probs)
+        _TABLE = [[[sum(1 for x in rung_intervals(d, r) if x <= i) for i in range(8)]
+                   for r in range(CENTRE, GRID)] for d in range(GRID)]
     return _TABLE
 
 
-def interval(delta, rho, ibits, bits):
-    """mapNumberToInterval(bitsToNormalized(bits, ibits), generateIntervalProbs(delta, rho))."""
-    m = (1 << ibits) - 1
-    j = (bits & m) * (UNITS // m)
-    for i, t in enumerate(table()[delta][rho]):
-        if j < t:
-            return i - 4
-    return 0  # past the last cumulative (it can sum to just under 1): pv.wtf's "stay"
+def interval(delta, rho, bits):
+    """The interval (-4..+4) the register's low 6 bits pick at grid point (delta, rho)."""
+    k, sign = bits & (RUNGS - 1), 1
+    if rho < CENTRE:                    # the mirror of -rho
+        rho, k, sign = 2 * CENTRE - rho, RUNGS - 1 - k, -1
+    th = table()[delta][rho - CENTRE]
+    i = 0
+    while i < 8 and k >= th[i]:
+        i += 1
+    return sign * (i - 4)
 
 
 def window(q, p):
@@ -193,7 +226,7 @@ def window(q, p):
 
 def contour_tick(q, pitch, bits):
     """_updateContourPitch, after the register's tick."""
-    return window(q, pitch + interval(q.delta, q.rho, q.ibits, bits))
+    return window(q, pitch + interval(q.delta, q.rho, bits))
 
 
 def shift(bits, length, new):
@@ -212,23 +245,6 @@ def run(q, length, bits, newbits, cycle):
         if q.mode == INTERVALS:
             pitch = contour_tick(q, pitch, bits)
         notes.append(note(q, bits, length, pitch))
-    return notes
-
-
-def legacy_run(q, length, bits, newbits, anchor_beats):
-    """pv.wtf tickContourSR (createContourSR's register; not used by the sequencer): the anchor
-    counts beats and replaces that beat's interval, fifths add 7 per step without mod 12."""
-    pitch, count, notes = 0, 0, []
-    n = scale_len(q)
-    for nb in newbits:
-        bits = shift(bits, length, nb)
-        count += 1
-        if anchor_beats > 0 and count >= anchor_beats:
-            pitch, count = 0, 0
-        else:
-            pitch += interval(q.delta, 8, q.ibits, bits)
-        pitch = window(q, pitch)
-        notes.append(q.base + q.root + 12 * (pitch // n) + semis(q, pitch % n) + q.fifths * 7)
     return notes
 
 
@@ -255,14 +271,14 @@ def table_source():
     """src/pitch_table.h as --write-table writes it."""
     t = table()
     lines = ['/* SPDX-License-Identifier: GPL-2.0-or-later */',
-             '/* Generated by tools/pitch_ref.py --write-table from tests/pvwtf_pitch_vectors.json:',
-             ' * pv.wtf generateIntervalProbs(delta, rho) on the grid (k - 8) / 8, as 9 cumulative',
-             ' * thresholds in units of 1/%d (see tools/pitch_ref.py). Do not edit. */' % UNITS,
-             '#define PITCH_UNITS %d' % UNITS,
-             'static const unsigned short pitch_thresh[%d][%d][9] = {' % (GRID, GRID)]
+             '/* Generated by tools/pitch_ref.py --write-table: pv.wtf generateIntervalProbs(delta, rho) on',
+             ' * the grid (k - 8) / 8, for rho >= 0 (rho < 0 is its mirror), as the rungs of 6 register bits',
+             ' * below each of the 8 upper interval boundaries (see tools/pitch_ref.py). Do not edit. */',
+             '#define PITCH_RUNGS %d' % RUNGS,
+             'static const unsigned char pitch_rungs[%d][%d][8] = {' % (GRID, GRID - CENTRE)]
     for d in range(GRID):
-        lines.append('  { /* delta %+d/8 */' % (d - 8))
-        for r in range(GRID):
+        lines.append('  { /* delta %+d/8 */' % (d - CENTRE))
+        for r in range(GRID - CENTRE):
             lines.append('    { %s },' % ', '.join('%d' % x for x in t[d][r]))
         lines.append('  },')
     lines.append('};')
@@ -282,12 +298,21 @@ def run_tests():
         if got != want:
             fails.append('%s: got %s, want %s' % (name, got, want))
 
-    # 1. the interval table at every grid point, every value of 1..6 bits (exhaustive)
+    # 1. the intervals: rho and -rho mirror rung for rung; rho 0 is its own mirror; each
+    # interval's rungs are within one of its share of the 64 (point sampling: no more apart)
     n_int = 0
-    for d, r, nb, s in v['interval']:
-        got = ''.join(str(interval(d, r, nb, x) + 4) for x in range(1 << nb))
-        check('interval d%d r%d nb%d' % (d, r, nb), got, s)
-        n_int += len(s)
+    for d in range(GRID):
+        for r in range(GRID):
+            got = [interval(d, r, k) for k in range(RUNGS)]
+            check('mirror d%d r%d' % (d, r), got, [-interval(d, 2 * CENTRE - r, RUNGS - 1 - k) for k in range(RUNGS)])
+            p = interval_probs((d - CENTRE) / 8, (r - CENTRE) / 8)
+            for i in range(9):
+                n = got.count(i - 4)
+                if abs(n - p[i] * (RUNGS - 1)) > 1.0 + TIE:
+                    check('share d%d r%d interval %d' % (d, r, i - 4), n, round(p[i] * (RUNGS - 1)))
+            n_int += RUNGS
+    for d in range(GRID):
+        check('monotone d%d' % d, all(row == sorted(row) for row in table()[d]), True)
 
     # 2. absolute mode
     n_abs = abs_float = 0
@@ -302,26 +327,6 @@ def run_tests():
             else:
                 check('absolute %s' % row, got, want)
         n_abs += 1
-
-    # 3. intervals mode, sequences of beats
-    n_con = n_con_notes = 0
-    for c in v['contour']:
-        q = cfg_from(c['q'], c['d'], mode=INTERVALS, ibits=c['ibits'], delta=c['delta'], rho=c['rho'],
-                     window=c['window'], anchor=c['anchor'])
-        want = [int(x) for x in c['notes'].split()]
-        got = run(q, c['length'], c['bits0'], [int(x) for x in c['newBits']], c['cycle'])
-        check('contour #%d' % n_con, got, want)
-        n_con += 1
-        n_con_notes += len(want)
-
-    # 4. the standalone tickContourSR
-    n_leg = 0
-    for c in v['legacy']:
-        q = cfg_from(c['q'], mode=INTERVALS, ibits=c['ibits'], delta=c['delta'], window=c['window'])
-        want = [int(x) for x in c['notes'].split()]
-        got = legacy_run(q, c['length'], c['bits0'], [int(x) for x in c['newBits']], c['anchor'])
-        check('legacy #%d' % n_leg, got, want)
-        n_leg += 1
 
     # 5. the integer degree count equals pv.wtf's float forms for every range and scale
     for rng in range(1, 121):
@@ -353,10 +358,9 @@ def run_tests():
 
     for f in fails[:20]:
         print('FAIL', f)
-    print('%s: %d failures; pv.wtf vectors: %d interval lookups (exhaustive over the 17x17 grid, 1..6 bits), '
-          '%d absolute notes (%d differ by pv.wtf float rounding), %d interval sequences (%d notes), '
-          '%d tickContourSR sequences' % ('FAILED' if fails else 'OK', len(fails), n_int, n_abs, abs_float,
-                                          n_con, n_con_notes, n_leg))
+    print('%s: %d failures; %d interval lookups (every grid point and rung: mirrored, shares); '
+          'pv.wtf vectors: %d absolute notes (%d differ by pv.wtf float rounding)'
+          % ('FAILED' if fails else 'OK', len(fails), n_int, n_abs, abs_float))
     print('absolute mode, register values where pv.wtf\'s float degree is one below the exact one '
           '(of the values where value * degrees / (2^length - 1) is whole; all others agree), lengths 1..32, '
           'all scales:')
