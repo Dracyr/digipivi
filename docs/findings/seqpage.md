@@ -43,6 +43,17 @@ itself at `28(sp)` [D]. Far from every core site (nearest: 0x40072a34).
 | FONT5 (stock 5-px) | 0x402315c8 | 0x402319c8 | [D] (data matched after the header's 3 pointers) |
 | std::string(this,cstr,alloc&) | 0x4018ac7c | 0x4018afc8 | [D] masked signature |
 | View::invalidate | 0x400e512a | 0x400e539e | [V] |
+| frameRect draws a **rounded** frame: the edges stop one short of each corner (the stock track box's look) | | 0x400dd2ea | [D] decompiled (Ghidra, 2026-10-07) |
+| box(bmp,x0,y0,x1,y1,colour): frameRect, then fillRect one pixel inside, same colour (-1: the whole box inverted once) | | 0x400dd618 | [D] decompiled; drawn by stock's top bar |
+| hline(bmp,x0,y,x1,colour) / vline(bmp,x,y0,y1,colour): frameRect's edges | | 0x400dc9b8 / 0x400dcba0 | [D] decompiled |
+
+Who calls them on a stock page [D] (tracing the primitives' callers in digiemu, FLTR page,
+2026-10-07): the top bar `0x4003e110..0x4003e834` (the track box `%c%02d`, `P:%s%d`), the
+parameter slots' text `0x40043616` (x 33/59.., y 27/0), the filter graphic
+`0x400443be..0x4004487c`, and the title bar sliding in `0x400b0fae`/`0x400b1014` (y 64 -> 61
+over frames: why a snap right after a page change caught it mid-way). Ghidra runs from the
+devenv shell (`ref/digiemumac/tools/ghidra.sh`, `decompile.py`, `ghidraq.py`; the stock image
+extracted into the gitignored `out/ghidra-img/`, the project in `out/ghidra/`).
 
 Text routine notes [D]: `textf` draws white text, `y` is the glyph's bottom
 row (y = 0 is the panel's bottom). The text box routine is what the stock
