@@ -158,7 +158,8 @@ KNOB_STAMPS = 0x41972cfc    # 1.44: each knob's timestamp, KNOBS u32
 KNOBS = 9
 KNOB_GUARD = 39             # ticks after a stamp the handler drops a knob's messages
 DETENT_COUNTS = 4           # digiemu's counts per detent (devices/digitone.toml encoder_counts)
-DETENT_WAIT_MS = 80         # the firmware dispatches within a poll (~64 ms; 63 seen)
+DETENT_WAIT_MS = 500        # a detent's event: within a poll (~64 ms) in the suite, later under the
+                            # load probe's cycle model (accel max); nothing is fed again meanwhile
 
 
 UNMASK_STEP_MS = 0.01      # ~640 instructions at digiemu's 64 M/s; the mask is below 3 ~8% of the time
@@ -225,8 +226,8 @@ def turn(s, encoder, detents, after_ms):
             s.run_ms(5)
         got = sum(d for _, d in events[n0:])
         if not s.halted and got != step * DETENT_COUNTS:
-            raise RuntimeError('turn %s at %d ms: the firmware dispatched %d counts for a detent'
-                               % (encoder, s.ms, got))
+            raise RuntimeError('turn %s at %d ms: the firmware dispatched %d counts for a detent in %d ms'
+                               % (encoder, s.ms, got, s.ms - t0))
     s.run_ms(after_ms)
 
 
