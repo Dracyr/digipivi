@@ -39,13 +39,15 @@ many times; one source of truth per value.
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-The sequencer: three mods, 0.11 (continuing leuclid 0.9's numbering; split
+The sequencer: four mods, 0.11 (continuing leuclid 0.9's numbering; split
 from it: docs/plans/split.md, docs/findings/split.md), each working without
 the others, each with its Mod Menu entry:
 
-- `mods/pvbase`: the synth tracks' step fire as events (`ev_step_gate`,
-  `ev_step_note`), a step clock per track, the pattern's per-track data, the
-  SEQUENCER page frame (section keys: open one green, installed ones blue).
+- `mods/pvbase`: the step fires as events: decisions for the synth tracks
+  (`ev_step_gate`, `ev_step_note`) and filters for every track, MIDI too
+  (`ev_fire_step`, `_word`, `_cond`, `_notes`, `_vel`, `_locks`); the key-LED
+  frame (`ev_key_leds`); a step clock per track, the pattern's per-track data,
+  the SEQUENCER page frame (section keys: open one green, installed ones blue).
 - `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
   EUC/SR/TRK, DENS in pulses, CLUS, freeze, generated trigs blue; EUCLID and
@@ -53,6 +55,15 @@ the others, each with its Mod Menu entry:
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
   melody, `src/tur.c`: PTCH OFF/TRIG/REPL, scales or the keyboard's, FIFT;
   SHIFT REG (KILL) and QUANTIZER sections.
+- `mods/pvpunch` (PUNCH FX): 16 performance effects on the trig keys,
+  `src/punch.c`, a pipeline over what each fire reads and plays (repeat,
+  fragment, reverse, half-time; gate, thin, thicken, force conditions;
+  octaves, Camelot, scale swap; harmonize, velocity ramp, dub throw, FM
+  shock), held or latched, on the tracks of one mask (FUNC + T1-T4, MIDI for
+  the MIDI tracks; saved per pattern) or of T1-T4 held; FX mode, its own
+  screen (the 8 tracks, the effects running) and T1-T4/MIDI LEDs, no page
+  section.
+  Wraps the rhythm and the register: docs/findings/punch.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
@@ -75,13 +86,14 @@ scripts/fetch-refs.sh
 ```bash
 python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
-make test                     # every host test (generators, parts, live engine, pitch), built
+make test                     # every host test (generators, parts, live engine, pitch, punch), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-0.11.syx
+make release  # the release image: core + pvbase + pvturing + pvpunch + pveuclid -> out/dn144-pv-0.11.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
-EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), pv (all; default)
+EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
+                              # pv (all; default)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model (~12 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
@@ -140,9 +152,10 @@ Emulator tools (DNOS=1.44, a settled fwcheck work folder; scripts as
 `tools/keyscript.py`): `tools/golden.py`, `tools/livecheck.py` (every step
 of a track vs the model of the engine's settings read from RAM, plus notes),
 `tools/srcheck.py --pitch` (the register's rhythm and melody vs the model;
-the quantizer read from RAM per note), `tools/freezecheck.py`,
+the quantizer read from RAM per note), `tools/freezecheck.py`, `tools/punchcheck.py`
+(each effect, fire by fire, synth and MIDI tracks, vs src/punch.c),
 `tools/costprobe.py` (executed bytes per call of the mod's entry points, against
-`tests/cost-s1.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
+`tests/cost-s1.ceil`, `tests/cost-fires.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
 (each patch site keeps the registers, SR and stack its caller relies on), `tools/ledsnap.py`,
 `tools/kbdtable.py` (the firmware's keyboard scales vs the mod's copy); livecheck
 and srcheck take `--png DIR`, `tools/runkeys.py` writes PNGs for the rest. Note: `ref/digiemumac`

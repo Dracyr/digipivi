@@ -1,0 +1,15 @@
+# Ceilings for tools/costprobe.py on tests/cost-fires.keys (make emu): the step fires' entry
+# points (interrupt level) with pvpunch's effects latched, and pvpunch's UI entries. Executed
+# bytes of our own code per call, max over the run, ~20% above the first build (2026-10-07, -Os).
+# Raise one only for a deliberate change, in its commit, with the reason.
+pv_step      820    # 682: the step load, every step of every track: the clock, the step read (repeat etc.)
+pv_gate      705    # 588: both reads of the step word: the rhythm's gate, then the density row
+pv_cond      185    # 152: after a trig condition
+pv_prob      155    # 128: before a probability
+pv_notes    1220    # 1016: a fired note trig's notes: the register's, then the pitch row
+pv_vel       210    # 176: its velocity (the ramp)
+pv_locks     635    # 528: its locks (dub throw, FM shock)
+pv_leds     2150    # 1794: the key-LED frame (UI): the page's keys, FX mode's trig keys, T1-T4, MIDI
+punch_key   5800    # 4824: a key in FX mode; FUNC + T1-T4 packs the 128 patterns' masks
+punch_tick   160    # 132: the UI tick (a pattern change, the screen's state)
+punch_draw  5540    # 4614: FX mode's screen: 8 track cells, up to 14 names (firmware draws not counted)

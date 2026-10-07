@@ -22,6 +22,8 @@ from emu import fwcompare as fc, panel, panelleds
 
 SYM = {3: '#', 4: '+', 20: 'W', 23: 'Y', 9: 'G', 2: '.', 21: 'w', 14: 'B'}
 PAGE_LEDS = [45, 44, 43, 42]            # devices/digitone.toml page_leds, page 1 first
+TRACK_LEDS = (46, 47, 48, 49)          # T1-T4 in the LED stream (DN_LED_SET ids 47-50)
+MIDI_LED = 40                          # the MIDI key (DN_LED_SET id 41)
 
 
 class Leds:
@@ -76,6 +78,9 @@ def render(fb, ix, pal, path):
     y0 = 8 + 64 * s + 16
     for i in range(4):                  # page LEDs, small, top right of the keys
         rect(w - 16 - (4 - i) * 22, y0 - 12, w - 16 - (4 - i) * 22 + 16, y0 - 6, colour(PAGE_LEDS[i]))
+    for i, led in enumerate((MIDI_LED,) + TRACK_LEDS):   # MIDI, then T1-T4, small, top left
+        x = 16 + i * 22 + (6 if i else 0)
+        rect(x, y0 - 12, x + 16, y0 - 6, colour(led))
     for k in range(16):
         x = 16 + (k % 8) * (kw + gap)
         y = y0 + (k // 8) * (kh + gap)

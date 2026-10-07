@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The emulator suite on the release image (pvbase + pvturing + pveuclid, DN 1.44): build, boot it in digiemu
+# The emulator suite on the release image (pvbase + pvturing + pveuclid + pvpunch, DN 1.44): build, boot it in digiemu
 # (scripts/emu-boot.sh: fwcheck, ~75 s; skipped when out/check-emu already holds this build), then each
 # check (scripts/emu-check.sh, which lists every set's; CI runs the same ones as Dagger steps):
 #   golden checks: tests/golden/*.keys, what a user sees and hears per feature
 #     (tools/golden.py; --update records the current build as the golden)
-#   model checks: every step fired vs the engine's model (livecheck, srcheck, freezecheck)
-#   cost (pv set): each entry point's executed bytes per call under tests/cost-s1.ceil
+#   model checks: every step fired vs the engine's model (livecheck, srcheck, freezecheck,
+#     punchcheck)
+#   cost (pv set): each entry point's executed bytes per call under tests/cost-s1.ceil and
+#     tests/cost-fires.ceil (costfires)
 #   abi (pv set): every patch site keeps the registers, SR and stack its caller relies on
 # The checks run EMU_JOBS at a time (default 8, measured on an 11-core M3 Pro: a session takes
 # ~1.5 cores, the main CPU and the DSP's thread; sessions only read the work folder). Usage:
@@ -13,11 +15,12 @@
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
 # strict mode in the boot and the timed run (the render margin), and the cost probe's table.
 # EMU_SET: which mods (split step 5: each works without the others):
-#   pv (default) the release image (make release): all three; goldens tests/golden/, every story
+#   pv (default) the release image (make release): all four; goldens tests/golden/, every story
 #                and model check
 #   base         pvbase alone: plays as stock;       tests/golden-base/
 #   rhythm       pvbase + pveuclid;                  tests/golden-rhythm/, the rhythm's model checks
 #   pitch        pvbase + pvturing;                  tests/golden-pitch/
+#   punch        pvbase + pvpunch;                   tests/golden-punch/, the effects' model check
 # Each set boots in its own out/check-emu-SET.
 # Exit 1 if anything differs or fails.
 set -uo pipefail
@@ -54,7 +57,7 @@ for n in "${checks[@]}"; do run $n scripts/emu-check.sh $mset $n $update; done
 wait
 python3 tools/emu-report.py "${checks[@]}" || fail=1
 if [[ -n $full && $mset == pv && -z $golden_only && -z $update ]]; then
-  echo "== cost (tools/costprobe.py: executed bytes per call, tests/cost-s1.ceil)"
-  sed 's/^/  /' out/emu-cost.log
+  echo "== cost (tools/costprobe.py: executed bytes per call, tests/cost-s1.ceil, tests/cost-fires.ceil)"
+  sed 's/^/  /' out/emu-cost.log out/emu-costfires.log
 fi
 exit $fail

@@ -3,7 +3,8 @@
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/costprobe.py FOLDER SCRIPT [FN ...]
 
-FN: symbols from the .syx.map.json (default pv_gate tur_tick euc_tick seqp_enc).
+FN: symbols from the .syx.map.json (default: the --ceil file's, else pv_gate tur_tick
+euc_tick seqp_enc).
 A call runs from its entry to the first block of the mod's code seen with
 the stack above the entry's (its return). Bytes of the blocks between,
 callees in the mod included (firmware callees, e.g. a draw's text, are not).
@@ -37,7 +38,7 @@ if __name__ == '__main__':
                 ceil[f[0]] = int(f[1])
         del sys.argv[i:i + 2]
     folder, script = sys.argv[1:3]
-    names = sys.argv[3:] or ['pv_gate', 'tur_tick', 'euc_tick', 'seqp_enc']
+    names = sys.argv[3:] or (list(ceil) if ceil else ['pv_gate', 'tur_tick', 'euc_tick', 'seqp_enc'])
     sym = symbols(folder)
     lo, hi = 0x47be0000, sym['__bss_end']
     s = sc.session(folder)

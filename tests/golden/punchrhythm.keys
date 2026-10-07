@@ -1,0 +1,67 @@
+# pvpunch over the rhythm and the register: they answer for the step the
+# fire reads, then the effects change what they decided. EUCL on and PTCH
+# TRIG (the generated trigs play the register's melody), the page closed
+# (NO); FX mode, tracks 1 and 4 in the mask (FUNC + T1, T4); PLAY. Beat
+# repeat replays the generated trigs with their notes; thicken (latched) fires empty steps, which play the register's note
+# as generated trigs; octave up lifts the melody. The register and the
+# rhythm run on in real time underneath: let go, and track 1 plays where it
+# would have been.
+include tests/golden/_open.keys
+turn A +1
+wait 300
+tap FLTR
+wait 300
+turn A +1
+wait 300
+tap NO
+wait 400
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap YES
+wait 400
+press FUNC
+wait 100
+tap T1
+wait 100
+tap T4
+wait 100
+release FUNC
+wait 300
+tap PLAY
+steps 16
+snap euclid
+press 1
+steps 12
+snap repeat
+release 1
+steps 8
+snap released
+press FUNC
+steps 1
+tap 7
+steps 1
+release FUNC
+steps 16
+snap thicken
+press FUNC
+steps 1
+tap 7
+steps 1
+tap 9
+steps 1
+release FUNC
+steps 16
+snap octave
+tap NO
+steps 2
+tap NO
+steps 2
+tap STOP
+wait 500
+snap stopped

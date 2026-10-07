@@ -1,0 +1,270 @@
+# pvpunch: punch-in effects on pvbase's fire filters (pv 0.11, DN OS 1.44)
+
+Status: **works in digiemu on 1.44**, in the release image (pvbase + pveuclid + pvturing +
+pvpunch) and with pvbase alone underneath. Not on hardware. From the punch-fx spike
+(shelves-spikes `ccr-8a9d42e6-q5zc37`, `spikes/digi-euclid`, pfx 0.2; its findings:
+`docs/findings/punch-fx.md` there). Tags: **[V]** two independent checks, **[D]** read
+once, **[O]** open.
+
+## Why pvbase had to grow
+
+The spike patched 15 sites itself, four of them pvbase's (the gate 0x40094580, the
+word 0x400945f2, the notes 0x4009461e, the LED frame 0x40018332). elekloader refuses two
+mods on one site, so the spike could not be installed beside pvbase. In the pv family
+pvbase owns the step fires and offers them as events; it now owns every site the spike
+needed, and pvpunch patches nothing (`pvpunch 0.11: 0 sites`).
+
+## The interface (src/pv.h)
+
+Two kinds of events, all tables pvbase declares:
+
+- **Decisions** (as before; synth tracks 0-3): `ev_step_gate` (does the step fire),
+  `ev_step_note` (its notes). The first handler with an answer decides. pveuclid and
+  pvturing use them, unchanged.
+- **Filters** (new; every track, synth 0-3 and MIDI 4-7): each handler gets what the one
+  before it returned, the first what the stock step and the decisions made.
+
+| table | handler | sites (1.44) | stock instructions under the jsr |
+|---|---|---|---|
+| `ev_fire_step` | `int (t, step, len)` -> the step to read | 0x40094532 synth, 0x400948d4 MIDI (8 bytes) | `move.l 96(sp),d4; move.l 108(sp),d3` (d2 MIDI) |
+| `ev_fire_word` | `unsigned (t, step, first, word)` -> bits 0-1 | 0x40094580 / 0x400945f2 synth, 0x40094926 / 0x4009499c MIDI | the two reads of the step word |
+| `ev_fire_cond` | `int (t, step, pass)` -> 1, 0, -1 | 0x400945d4 / 0x4009497a (after the condition call), 0x400945de / 0x40094984 (the probability argument) | `lea 16(sp),sp; tst.l d0`; `mvs.b 968(a0),dN; move.l dN,-(sp)` |
+| `ev_fire_notes` | `const s8 *(t, step, notes, trk)` -> 8 notes | 0x4009461e synth, 0x400949c4 MIDI | `lea (a3,d0.l),a1; clr.l d0` (a2/a4 MIDI) |
+| `ev_fire_vel` | `int (t, step, velocity)` -> velocity | 0x4009480a synth, 0x40094bc2 MIDI | `move.l 48(sp),d0; moveq #1,d1`; `move.l 52(sp),d1; move.l a3,d0` |
+| `ev_fire_locks` | `int (t, step, struct pv_lock *out, room)` -> count | 0x400947ce synth | `move.l #1500,d0` |
+| `ev_key_leds` | `void (mgr)` (UI task) | 0x40018332 (the LED frame) | `jsr VIEWLEDS`, after the page's keys |
+
+Choices made in the interface:
+
+- **The clock sees the real step.** It moved from the first gate read to the step load
+  (`pv_step`), before the filters, so a remap (repeat, reverse) never moves a parity or a
+  loop. pveuclid and pvturing catch up from it as before.
+- **pvbase keeps the firmware's layouts.** A lock filter returns (slot, 8.8 value) pairs;
+  pvbase writes them into the event's list (set the slot's entry, else append, at most 79).
+  A word filter's answer is masked to bits 0-1. A step filter's answer outside 0..len-1 is
+  ignored. Velocity is clamped to 0..127. Mods never see the lists or the frame.
+- **A generated trig plays the track's NOTE on every track.** pvbase's default for a fire
+  with no stored note trig (a rhythm's, a thicken's) now covers the MIDI tracks too, so a
+  filter that fires an empty step needs no note logic of its own (the spike's `forced`
+  path is gone from the engine).
+- **The probability is forced by its argument.** 0x400fdce0 passes anything >= 100 without
+  touching its random state, and fails 0 [D: read]; `ev_fire_cond` -> 1 asks with 100, 0
+  with 0.
+- **MIDI locks are not offered.** The spike's MIDI lock site (0x40094b6e) did nothing: which
+  lock parameter is which CC slot is unknown [O]. No site without a use.
+
+## Where the effects sit: around the rhythm and the register
+
+Per fire the order is: the step read (`ev_fire_step`: position row) -> the decisions
+(pveuclid's gate, pvturing's note) **for the step read** -> the filters (density, pitch,
+expression rows) over what they decided. So:
+
+- **Beat repeat, fragment, reverse, half-time replay the generated pattern and its
+  melody**: pveuclid's gate and pvturing's note are asked about the step read, in the loop
+  playing (the clock's parity). tests/golden/punchrhythm.keys: a 4-step repeat over EUCL +
+  PTCH TRIG plays the generated trig on step 20 with its register note 67 four times
+  **[V]** (golden + the engines' own model checks unchanged).
+- **The rhythm and the register run on in real time underneath**: their clocks advance by
+  the real step, so letting go lands where they would have been (the golden's `released`:
+  36 and 40, the loop's own notes).
+- **Density filters act on what the rhythm decided**: thin drops any note trig that fires,
+  generated or stored; thicken fires empty steps, which are generated trigs: with PTCH TRIG
+  they play the register's note (`punchrhythm` `thicken`: 13 steps on track 1, register
+  notes), without it the track's NOTE (punchcheck `thicken`: note 60) **[V]**.
+- **Pitch filters transpose what the register chose** (octave up over the melody: 85 -> 97,
+  84 -> 96) **[V]**.
+- One approximation: a read step from the anchor's slice is answered from the loop
+  playing now; when a repeat spans a loop wrap, a track whose two loops differ (an SR part,
+  a register rebuild) plays the new loop's steps in the old slice's places. [D] PV's call
+  whether that matters [O].
+
+## The mod (mods/pvpunch, src/punch.c)
+
+The engine is the spike's fx.c renamed (`punch_*`), with: no `forced` notes path (pvbase's
+NOTE); `punch_word` returns at once when no density effect is on and the step is not
+muted (both reads alike); a step past the length is left alone; the interrupt's state is
+never written by the UI task (`punch_init` sets the settings only; `punch_reset`, the
+whole state, is for host tests: the device starts at 0). The glue: no writable initialized
+data (the spike's `last_pattern = -1` and `pfx_midi_dub = 0xff` are gone: `last_pattern1`,
+no MIDI locks), the mask per pattern in project block 'PVPU' (was 'PFX1'). The Mod Menu
+(hold a track key) > PUNCH FX is its home: it turns FX mode on.
+
+### The tracks: one mask (PV's design, 2026-10-07)
+
+The spike had a track mask per row of effects (position, density, pitch, expression), with
+T1-T4 toggling tracks in the rows of the trig keys held. PV's design replaces them with one
+mask of all 8 tracks; I found no reason to keep the rows. The engine takes
+`punch_conf.tracks` (bit t: track t takes every effect; none: nothing happens); the glue
+writes it as `mask ^ held`:
+
+- **FUNC + T1-T4** toggles a track in the mask. The mask is saved per pattern ('PVPU',
+  version 1, now {pattern, mask} pairs for the patterns whose mask is not empty: 47 fit;
+  never released, so no older form is read).
+- **MIDI** switches what T1-T4 address: the synth tracks or the MIDI tracks (a mode, shown on
+  screen). Its key code is 2 (digiemu's devices/digitone.toml labels it MIDI).
+- **T1-T4 held** (no FUNC) invert those tracks while held: a one-off pick. A key's release
+  takes back the track its press put in play, even if MIDI switched the group meanwhile.
+- **The default mask is empty**: an effect does nothing until a track is in play (PV: "with
+  nothing masked, hold T1+T2, press an effect"). The trig keys are dark while no track is
+  in play, grey otherwise.
+- **MIDI and T1-T4 (presses, releases, repeats) are FX mode's**: they do not reach the
+  firmware, so its MIDI mode and active track stay as they were in FX mode (the stock MIDI
+  key would turn T1-T4 to the MIDI tracks; a T key selects the active track). To change
+  the active track, leave FX mode (NO with nothing on). Holding a T key opens no Mod Menu
+  (ev_hold is FX mode's, as before).
+- **Kept**: trig key held = its effect while held; FUNC + trig latches (no clash: FUNC + T
+  is the mask, FUNC + trig a latch); NO panics (then leaves); YES steps quantize (step,
+  beat, bar; not shown on screen [O]).
+- The SEQUENCER page's keys still come after FX mode's (ev_key order 35 vs 40), so with the
+  page open FX mode has T1-T4 and MIDI.
+
+### The screen (ev_draw, after the page's: FX mode draws over it)
+
+- Left, 37 px of 128: the synth tracks (T1-T4) above the MIDI tracks (M1-M4), each a 2x2 of
+  cells drawn as the SEQUENCER page's track box (14 x 9, corners left out, the name at
+  +3, +2: seqpage.c), wrapped in a rounded box; the group T1-T4 address outlined once more,
+  2 px out.
+- A track in play (mask ^ held) is filled with its name inverted (the rounded shape
+  inverted after the text, as the page inverts its title bar); the others are outlines.
+- Right: the names of the effects running (held or latched, while a track is in play), two
+  columns of 7; past 14, the last place says "+N". With none, an idle face, drawn by
+  `draw_idle()` alone so the icon can change.
+- Redraws: punch_tick keeps what the screen shows (mode, group, tracks, effects) as one
+  word and asks for a frame when it changes, as the page does (`ctrl + 0x20`). Leaving FX
+  mode asks for one too, so the stock screen (or the page) comes back at once.
+- Firmware calls: FILLRECT and TEXTF (FONT5), the page's.
+
+### The track keys' LEDs (PV's design)
+
+In FX mode pvpunch sets T1-T4 and MIDI in the LED frame before the stock views (the first
+setter wins), so stock's active-track red and its MIDI-mode white give way:
+
+- T1-T4: the group they address, the synth tracks blue, the MIDI tracks purple; half
+  (palette 15, 36) while the track is in play (mask ^ held), full (14, 35) while an effect
+  is on (held or latched; the wish, not the quantized engine state) and it is in play; off
+  out of play.
+- MIDI: white (20) while T1-T4 address the MIDI tracks, off otherwise (as stock).
+- Outside FX mode nothing is claimed: stock's LEDs (the `left`, `stopped` snaps: T1 red).
+- **DN_LED_SET ids: T1-T4 are 47-50, MIDI 41** (src/dn1_144.h `DN_LED_TRACKKEY`,
+  `DN_LED_MIDIKEY`) **[V]**: the firmware's id table at *0x4052b1c4 holds 47..50 (read in
+  RAM), and setting them lights LED stream 46-49 and 40 in the goldens, one below, as the
+  trig and page keys are.
+- The goldens' PNGs (tools/ledsnap.py `render`) now draw MIDI and T1-T4 small, top left
+  above the trig keys. Only the punch stories were re-recorded with it; other goldens keep
+  their older PNGs (the PNGs are for review, the compare is the JSON).
+- Re-recorded goldens: only LEDs 40 and 46-49 changed, in FX-mode snaps (diffed). New snap
+  `punchmask/midi-hit` (MIDI track 1 hit: full purple).
+
+Earlier UI fixes, kept:
+
+- **The menu's screen stayed up after PUNCH FX** in the spike (its own `fxmode.png`):
+  nothing asked for a redraw. FX mode's own screen asks now.
+- **A held key blinked on a frame counter**: its phase at a snap moved with the build's
+  timing, so it could not be in a golden. It blinks with the active track's steps (solid
+  while stopped): golden.py snaps mid-step, so the phase is the story's.
+
+Sizes (-Os, as the other mods since 0.11; tools/resources.py): pvpunch 5148 bytes (`.bss`
+with 128 bytes of masks); pvbase 5888 with 16 sites (was 4). The release's RAM 33696 ->
+40172 of 131072.
+
+## What each gate showed
+
+### make test
+
+`tools/test_punch.py` (the spike's test_pfx.py on punch.c, wired into `make test`): 41
+checks, every effect and the combos, quantize, the track mask (empty by default, a track
+leaving it drops its effects at its next fire), stop; and a ColdFire cross-compile
+(nothing unresolved) **[V]**. The keys' mask ^ held lives in the glue: the goldens check it.
+
+### make release
+
+- `-Wextra -Werror`, ucbug, opsweep: clean. No `.data` in any object of pvbase or pvpunch.
+- Stack (tools/stackcheck.py, interrupt budgets 256, the stubs' bytes on top: 24-56):
+  pv_step 92, pv_gate 80, pv_cond 32, pv_prob 28, pv_notes 192, pv_vel 28, pv_locks 108;
+  pv_leds 60 (1024). Measured by abicheck, stubs included: sread 112, gate 116, notes 216,
+  slocks 140, mcond 56, mvel 52; but word 320, mread 276, mgate 288, mprob 288. abicheck
+  takes the lowest SP seen in our code while a site is open, so a fire that runs in the
+  UI task (a re-arm, 0x40094be2) and is interrupted by the sequencer's fire counts the
+  second fire's frames too; main showed the same at the notes site (228, bound 104 + 24).
+  [D: the explanation is read, not traced; O]
+
+### make emu (release image)
+
+Rebased twice on a moving main (0.11: -Os, `src/shift64.c`); these are the 0.11 -Os
+figures, every gate rerun after the rebase.
+
+- **Goldens**: every existing story unchanged but `page`'s two Mod Menu screens, which now
+  list PUNCH FX third (screens only; LEDs and fires the same, compared ignoring TEMPO):
+  re-recorded. New: `punch` (the idle face, FUNC + T1, repeat on track 1 only, latched
+  octave, T1 held taking it out of play, panic, leave), `punchmask` (MIDI mode, FUNC + T1
+  on MIDI track 1, a one-off T4 hold with repeat: track 4 repeats, track 1 straight, beat
+  quantize, a pattern change: latch released, A01's mask back, all 16 latched: 13 names and
+  "+3"), `punchrhythm` (over EUCL + PTCH TRIG). Every PNG looked at.
+- **Model checks**: livecheck x5, freezecheck, srcheck x3 as before **[V]**;
+  `tools/punchcheck.py` (the spike's pfxfx.py + pfxreport.py in one tool, against the
+  same build with no effect instead of stock): **23 scenarios, every fire of every track
+  matches the engine**, synth track 1's events (notes, velocity, our locks), MIDI track
+  5's payloads and the note-ons sent, as with no effect outside the window **[V]**.
+- **ABI** (tools/abicheck.py; new: each site's SP delta, the caller's stack above both SPs):
+  17 sites, 13442 calls, only each site's own registers changed **[V]**. New script
+  tests/cost-fires.keys: MIDI note trigs and trig conditions poked in, so every site runs.
+- **Cost** (tests/cost-fires.ceil, new; executed bytes per call, max, effects latched on
+  tracks 1 and 5): pv_step 682, pv_gate 588, pv_notes 1016, pv_locks 528, pv_vel 176,
+  pv_cond 152, pv_prob 128; UI: pv_leds 1794 (the trig keys, T1-T4, MIDI), punch_draw
+  4614 (our code; the firmware's draws not counted), punch_key 4824 (FUNC + T packs the 128 patterns' masks; a press
+  otherwise ~130), punch_tick 132. With pvpunch idle (cost-s1, its ceilings unchanged):
+  pv_gate max ~410 of 1000 (the word filter runs while playing); pv_step ~410 a fire (the
+  clock, the length, the quantize bookkeeping) **[D]**.
+- `DIGIEMU_EXACT=1`: every golden of the pv and punch sets replays the same **[V]**.
+- The suite's checks are `scripts/emu-check.sh`'s (main split them for CI's Dagger steps):
+  the `punch` set's build is in emu-build.sh; its goldens, `punch-pos`, `punch-dens`,
+  `punch-pitch`, `punch-expr` (punchcheck in four jobs) and, in the pv set, `costfires` are
+  named checks there; CI's ALL_SETS has `punch`.
+- `dagger call emu --src=. --sets=punch` (CI's Dagger steps, Linux): 7 passed, the
+  punch set's goldens and punchcheck as on the Mac **[V]**. From a jj workspace whose `ref`
+  and `firmware` are symlinks it failed (the upload ignores `ref/**` but not the link
+  `ref` itself, which hides the container's refs); run with them moved aside.
+- Sets: `base` (pvbase alone) green, its `plain` the stock recording; `rhythm`, `pitch`
+  green; new `punch` (pvbase + pvpunch): `plain` (the stock recording, copied from
+  golden-base), `punch`, `punchmask`, and punchcheck's 23 scenarios. Differences between
+  the pv and punch sets' goldens are the re-arm fires while stopped that pveuclid and
+  pvturing cause (as in golden-base vs golden) and the menu's screen.
+
+### make load
+
+It failed at first, on main too (e9016ff): under loadprobe's cycle clock the firmware
+dispatched a detent 88 ms after its feed, past the 80 ms tools/keyscript.py allowed (traced
+detent by detent: every one delivered, 4 counts). Main's 6db578b now waits up to 500 ms;
+the figures below were taken with a 200 ms wait, the same run (the wait ends at the
+dispatch).
+
+Share of the core's cycles on digiemu's cycle model **[D]** (a model, not the device):
+
+| script, segment | pvbase | pvpunch | pveuclid | pvturing | firmware busy |
+|---|---|---|---|---|---|
+| cost-s1, playing (main e9016ff, -O2, for scale) | 0.03% | - | 0.01% | 0.02% | 62.8% |
+| cost-s1, playing | 0.03% | 0.00% | 0.01% | 0.02% | 62.8% |
+| cost-s1, peak (prob) | 0.08% (e9016ff 0.07%) | 0.00% | 0.06% | 0.28% | 65.8% |
+| cost-fires, six effects latched (tracks 1, 5) | 0.03% | 0.01% | 0.01% | 0.02% | 62.7% |
+| cost-fires, all 16 latched (FX screen drawing) | 0.03% | 0.01% | 0.01% | 0.02% | 62.1% |
+
+## Open
+
+- [O] Hardware: the feel of the quantize, the blink, the screen on the OLED, the CPU share
+  on a unit.
+- [O] The quantize setting (YES) is not on the screen.
+- [O] The idle icon: a face for now (`draw_idle`); PV is weighing a fermata or a sleeping
+  face.
+- [O] A settings section (repeat length, gate pattern, thin/thicken %, harmonize interval,
+  the dub/FM slots and values): none, as the spike; YES only steps quantize. PV's call.
+- [O] FX mode keeps MIDI and T1-T4 from the firmware: the active track cannot change in FX
+  mode (with the SEQUENCER page open too; YES is FX mode's there as well). Taken: FX mode
+  first; leave it to change track.
+- [O] MIDI tracks: CC locks (dub throw, FM shock) and which CC slot a lock parameter is.
+- [O] A repeat over a loop wrap reads the new loop's steps (above).
+- [O] The fire also runs from the UI task (a re-arm, 0x40094be2): while playing, an edit's
+  re-arm counts as a fire for the engine's quantize and ramp counters only when it is a
+  new step (the same step built again does not advance anything); not exercised.
+- [O] Save and reload of the 'PVPU' block: not exercised (core 2.2's project data, verified
+  for the other blocks: core22.md).
+- [O] Digitakt: the same fire shape [D in the spike]; not built.

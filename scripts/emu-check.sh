@@ -7,8 +7,8 @@
 # Usage: scripts/emu-check.sh SET NAME [--update]   NAME: golden-STORY or a model check
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
 #        scripts/emu-check.sh --stories SET          the set's golden stories
-# SET (EMU_SET): pv the release image (all three mods), base pvbase alone, rhythm + pveuclid,
-# pitch + pvturing.
+# SET (EMU_SET): pv the release image (all four mods), base pvbase alone, rhythm + pveuclid,
+# pitch + pvturing, punch + pvpunch.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 unset DEVELOPER_DIR SDKROOT              # the nix shell's Apple SDK hides the host gcc
@@ -16,8 +16,8 @@ export DNOS=1.44 PATH="/usr/bin:$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; base|rhythm|pitch) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, base, rhythm or pitch" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, base, rhythm, pitch or punch" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
@@ -25,11 +25,13 @@ stories() {
     base)   echo page plain ;;
     rhythm) echo page plain euclid split bool leds freeze arp ;;
     pitch)  echo page plain plainpitch ;;
+    punch)  echo plain punch punchmask ;;
   esac
 }
-models() {                               # the model checks: the rhythm's, the register's, cost, ABI
+models() {                               # the model checks: the rhythm's, the effects', the register's, cost, ABI
   case $1 in pv|rhythm) echo lock09 clus09 partsview09 dens09 prob09 freeze09 ;; esac
-  case $1 in pv) echo sr pitch08 repl09 cost abi ;; esac
+  case $1 in pv|punch) echo punch-pos punch-dens punch-pitch punch-expr ;; esac
+  case $1 in pv) echo sr pitch08 repl09 cost costfires abi ;; esac
 }
 
 case ${1:-} in
@@ -55,7 +57,12 @@ case $n in
   sr)          "$py" tools/srcheck.py "$folder" tests/live-euclid-sr.keys ;;
   pitch08)     "$py" tools/srcheck.py "$folder" tests/pitch08.keys --pitch ;;
   repl09)      "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl ;;
+  punch-pos)   "$py" tools/punchcheck.py "$folder" off repeat fragment reverse half repeat+half fragment+reverse ;;
+  punch-dens)  "$py" tools/punchcheck.py "$folder" gate gate2 thin thicken thin+thicken cond ;;
+  punch-pitch) "$py" tools/punchcheck.py "$folder" octup octdown octboth camelot camelot-down scale ;;
+  punch-expr)  "$py" tools/punchcheck.py "$folder" harmonize vramp dub device ;;
   cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
+  costfires)   "$py" tools/costprobe.py "$folder" tests/cost-fires.keys --ceil tests/cost-fires.ceil ;;
   abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys tests/cost-fires.keys ;;
   *)           echo "$n: not a check (scripts/emu-check.sh --list $mset)"; return 2 ;;
 esac

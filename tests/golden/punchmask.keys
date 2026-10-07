@@ -1,0 +1,132 @@
+# pvpunch's tracks: MIDI mode, one-off picks, quantize and the mask per
+# pattern. In FX mode MIDI switches T1-T4 to the MIDI tracks (the MIDI group
+# outlined twice, the MIDI key white); FUNC + T1 puts MIDI track 1 in the
+# mask (T1 half purple); trig 1 held hits it (full purple); MIDI again:
+# back to the synth tracks (blue). Playing, hold T4 (track 4 in play while
+# held, a one-off) and trig 1: REPEAT, track 4 repeats, track 1 plays straight. YES:
+# quantize to the beat, and the same hold engages on the next beat.
+# Stopped (PTN + a trig key switches at once; the trig keys are stock's
+# while PTN is held): FUNC + T2 into A01's mask, FUNC + trig 9 latches
+# octave up; PTN + trig 2 = A02: its mask empty, the latch released; PTN +
+# trig 1 = A01: its mask back. FUNC + every trig key latches all 16: the
+# screen lists 13 and "+3". NO releases them, NO again leaves FX mode.
+include tests/fixed-seed.keys
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap YES
+wait 400
+tap MIDI
+wait 300
+snap midi-mode
+press FUNC
+wait 100
+tap T1
+wait 100
+release FUNC
+wait 300
+snap mask-m1
+press 1
+wait 300
+snap midi-hit
+release 1
+wait 300
+tap MIDI
+wait 300
+snap synth-mode
+tap PLAY
+steps 10
+press T4
+steps 1
+press 1
+steps 8
+snap oneoff-repeat
+release 1
+steps 1
+release T4
+steps 4
+snap oneoff-released
+tap YES
+steps 3
+press T4
+steps 1
+press 1
+steps 8
+snap beat
+release 1
+steps 1
+release T4
+steps 2
+tap STOP
+wait 500
+press FUNC
+wait 100
+tap T2
+wait 100
+tap 9
+wait 100
+release FUNC
+wait 300
+snap latched
+press PTN
+wait 100
+tap 2
+wait 100
+release PTN
+wait 600
+snap a02
+press PTN
+wait 100
+tap 1
+wait 100
+release PTN
+wait 600
+snap a01
+press FUNC
+wait 100
+tap 1
+wait 100
+tap 2
+wait 100
+tap 3
+wait 100
+tap 4
+wait 100
+tap 5
+wait 100
+tap 6
+wait 100
+tap 7
+wait 100
+tap 8
+wait 100
+tap 9
+wait 100
+tap 10
+wait 100
+tap 11
+wait 100
+tap 12
+wait 100
+tap 13
+wait 100
+tap 14
+wait 100
+tap 15
+wait 100
+tap 16
+wait 100
+release FUNC
+wait 300
+snap all-latched
+tap NO
+wait 300
+tap NO
+wait 400
+snap left

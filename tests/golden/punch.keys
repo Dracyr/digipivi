@@ -1,0 +1,62 @@
+# Punch-in effects (pvpunch) on the factory pattern, as a performer plays
+# them. Hold T1: the Mod Menu; its last entry, PUNCH FX (YES), turns FX mode
+# on: its screen shows the 8 tracks (synth above, MIDI below; T1-T4 address
+# the synth group, outlined twice), none in play, and the idle face. FUNC +
+# T1 puts track 1 in the mask (filled; its key half blue, full while an
+# effect is on). PLAY; hold trig 1 (beat repeat) for 8 steps: REPEAT on
+# screen, track 1 repeats the 4 steps from where it was
+# (its trig on 16 twice), track 4 plays straight, the key blinks with the
+# steps; let go: track 1 plays on from the real playhead. FUNC + trig 9
+# latches octave up (solid red, OCT UP). Holding T1 inverts it while held:
+# out of play, the octave stops, the face is back. NO releases the latch, NO
+# again leaves FX mode (the stock screen and trig keys).
+include tests/fixed-seed.keys
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+snap menu
+tap YES
+wait 400
+snap idle
+press FUNC
+wait 100
+tap T1
+wait 100
+release FUNC
+wait 300
+snap mask-t1
+tap PLAY
+steps 10
+press 1
+steps 8
+snap repeat
+release 1
+steps 6
+snap released
+press FUNC
+steps 1
+tap 9
+steps 1
+release FUNC
+steps 8
+snap octave
+press T1
+steps 6
+snap t1-held-out
+release T1
+steps 2
+tap NO
+steps 4
+snap panic
+tap NO
+steps 2
+snap left
+tap STOP
+wait 500
+snap stopped

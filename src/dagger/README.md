@@ -8,7 +8,7 @@ reasoning: `docs/plans/ci.md`.
 dagger call test --src=.      # host tests, ~1 min cold
 dagger call release --src=.   # the release image's hashes
 dagger call emu --src=.       # goldens and model checks, ~4 min on an M3 Pro
-dagger call emu --src=. --sets=pv,base,rhythm,pitch --jobs=6   # every set; checks 6 at a time
+dagger call emu --src=. --sets=pv,base,rhythm,pitch,punch --jobs=6   # every set; checks 6 at a time
 dagger call pr --src=.        # all three, every set, as CI runs them
 dagger call emu --src=. --platform=linux/amd64   # the runner's architecture, under Rosetta
 dagger call mods --src=. export --path=out/dist  # the release's .elemod files, SHA256SUMS, notes

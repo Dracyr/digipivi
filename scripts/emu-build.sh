@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a set's image for the emulator: out/dn144-emu-SET.syx and its .map.json.
-# Usage: scripts/emu-build.sh SET   (pv: the release image; base, rhythm, pitch: scripts/emu-check.sh)
+# Usage: scripts/emu-build.sh SET   (pv: the release image; base, rhythm, pitch, punch: scripts/emu-check.sh)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 unset DEVELOPER_DIR SDKROOT              # the nix shell's Apple SDK hides the host gcc
@@ -14,7 +14,8 @@ case $mset in                           # pv: the release image (scripts/build-r
   base)    built=pvbase; b pvbase 2>&1 | logto out/emu-build.log || ok= ;;
   rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
   pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
-  *)       echo "EMU_SET: pv, base, rhythm or pitch" >&2; exit 2 ;;
+  punch)   built=pvpunch; { b pvbase && b pvpunch out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  *)       echo "EMU_SET: pv, base, rhythm, pitch or punch" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
 syx=out/dn144-emu-$mset.syx              # the set's image (a build names it after its last mod)

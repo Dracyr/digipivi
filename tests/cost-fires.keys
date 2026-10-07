@@ -1,7 +1,13 @@
-# Every step-fire site called, for tools/abicheck.py. MIDI track 5 (t 4)
-# gets note trigs on steps 0 and 4 (notes 60, 62), step 4 a trig condition,
-# as does track 1's step 0 (the condition sites; the other trigs take the
-# probability sites). PLAY, then STOP.
+# Every step-fire site and filter at work, for tools/abicheck.py and the
+# interrupt's costs (tools/costprobe.py, tests/cost-fires.ceil). MIDI track 5
+# (t 4) gets note trigs on steps 0 and 4 (notes 60, 62), step 4 a trig
+# condition, as does track 1's step 0 (the condition sites; the other trigs
+# take the probability sites). Mod Menu > PUNCH FX, tracks 1 and 5 in the
+# mask (FUNC + T1; MIDI, FUNC + T1, MIDI); FUNC + trig keys latch
+# beat repeat, thicken, force conditions, octave up, velocity ramp and dub
+# throw (every filter's handler past its early exits); PLAY. Then every
+# effect at once (the rest latched too), then none. Segments: idle, some,
+# all, none.
 poke 4 1 01
 poke 4 9 01
 poke 4 1c0 3c
@@ -9,7 +15,79 @@ poke 4 1e0 3e
 poke 4 144 10
 poke 0 140 10
 wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap YES
+wait 400
+press FUNC
+wait 100
+tap T1
+wait 100
+release FUNC
+wait 100
+tap MIDI
+wait 100
+press FUNC
+wait 100
+tap T1
+wait 100
+release FUNC
+wait 100
+tap MIDI
+wait 400
 tap PLAY
+wait 3000
+snap idle
+press FUNC
+wait 100
+tap 1
+wait 100
+tap 7
+wait 100
+tap 8
+wait 100
+tap 9
+wait 100
+tap 14
+wait 100
+tap 15
+wait 100
+release FUNC
 wait 4000
+snap some
+press FUNC
+wait 100
+tap 2
+wait 100
+tap 3
+wait 100
+tap 4
+wait 100
+tap 5
+wait 100
+tap 6
+wait 100
+tap 10
+wait 100
+tap 11
+wait 100
+tap 12
+wait 100
+tap 13
+wait 100
+tap 16
+wait 100
+release FUNC
+wait 4000
+snap all
+tap NO
+wait 2000
+snap none
 tap STOP
 wait 500
