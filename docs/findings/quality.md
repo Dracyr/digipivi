@@ -115,3 +115,18 @@ Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
   `parts_rows` call as the masks: 652.
 - Costs: `pv_gate` 768 -> 278, `euc_tick` 90326 -> 59748; RAM 52024 -> 45808 (pveuclid
   28.3 -> 22.3 KB); euc.c 650 -> ~480 lines.
+
+### -Os, and writable data among the code (2026-10-07)
+
+- **[D] -Os** (with pvbase exporting `__ashldi3`/`__lshrdi3`, 0 mismatches over 6016 shifts on
+  Unicorn's ColdFire): RAM 45808 -> 33964; executed bytes +1% to +14% per call, CPU share
+  +0.01 to 0.03 points (loadprobe). Not adopted: under -Os three goldens and repl09 failed in
+  both fast and exact mode, while each engine, built -Os and run alone on the same emulated
+  CPU, matched its reference.
+- **[D] Writable `.data` sat on code pages**: elekloader's mod.ld puts `.data` in `.run`. Six
+  statics (`pd`, `pd_gen` in both glues, `freeze_t`, `kill_track`, seqpage's `shown`) moved to
+  `.bss` (none encoded as 0, `struct pdb` const with its counter outside). Under -Os that
+  fixed `register` (PROB and SEED turns had no effect) and `euclid`; at -O2 nothing changes.
+- **[O] -Os still fails `split`**: split 2's ROT ends at 1, not 2 (RAM read at the end of the
+  story; -O2: 2). Not padding: `.bss` moved off the last code page, still 1. A lost encoder
+  detent is the lead (tools' runners disagree on when), not found.

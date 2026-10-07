@@ -237,12 +237,12 @@ int seqp_enc(void *brain, void *ev)
 
 void seqp_tick(void *ctrl)
 {
-    static int shown = -1;              /* the track the page last showed */
+    static int shown1;                  /* the track the page last showed + 1; 0 none */
     static unsigned shown_step;         /* the step and loop drawn */
     const struct pv_section *sec;
     int i;
-    if (open_ && pv_track() != shown) {
-        shown = pv_track();
+    if (open_ && pv_track() + 1 != shown1) {
+        shown1 = pv_track() + 1;
         dirty = 1;
     }
     for (i = 0; i < PV_SECTIONS; i++) {

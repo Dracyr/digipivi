@@ -33,7 +33,8 @@ unsigned tur_played;                    /* notes given (tests) */
 unsigned tur_pd_data[TUR_PD_SIZE / 4];  /* core copies this to/from the project */
 static unsigned char pd_tmp[TUR_PD_SIZE];
 static short pd_def[PDB_TRACKS * TP_COUNT];
-static unsigned pd_gen = ~0u;           /* tur_gen when the block was packed */
+static unsigned pd_gen1;                /* tur_gen + 1 when the block was packed; 0 never */
+static unsigned pd_full;                /* entries left out at the last packing (evidence) */
 unsigned tur_pd_loads, tur_pd_found;    /* evidence */
 
 static int pd_skip(int f)
@@ -46,8 +47,8 @@ static void pd_set(int t, int f, int v)
     tur_set(t, f, v);
 }
 
-static struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 1,
-                         tur_get, pd_set, pd_skip, 0 };
+static const struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 1,
+                         tur_get, pd_set, pd_skip, &pd_full };
 
 static void init(void)
 {
@@ -66,7 +67,7 @@ void tur_pd_loaded(int found)
     init();
     if (found && pdb_apply(&pd))
         tur_pd_found++;
-    pd_gen = ~0u;
+    pd_gen1 = 0;
 }
 
 struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
@@ -79,8 +80,8 @@ void tur_ev_tick(void *ctrl)
     (void)ctrl;
     if (!inited)
         init();
-    if (tur_gen != pd_gen) {            /* a save holds the settings as they are */
-        pd_gen = tur_gen;
+    if (tur_gen + 1 != pd_gen1) {       /* a save holds the settings as they are */
+        pd_gen1 = tur_gen + 1;
         pdb_store(&pd);
     }
     if (!pv_ready)

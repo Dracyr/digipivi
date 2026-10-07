@@ -55,7 +55,7 @@ static const struct pv_slot quant_slot[8] = {
     {"-", K_NONE, 0, 0, PV_F_NUM, 0, 0, 0},
 };
 
-static int kill_track = -1;             /* the track PROB's push writes 0s on, -1 none */
+static int kill_track1;                 /* the track PROB's push writes 0s on, + 1; 0 none */
 
 static int get(const struct pv_slot *b)
 {
@@ -96,14 +96,14 @@ static void add(const struct pv_slot *b, int steps)
 
 static void kill_off(void)
 {
-    if (kill_track >= 0)
-        tur_set_write(kill_track, 0);
-    kill_track = -1;
+    if (kill_track1)
+        tur_set_write(kill_track1 - 1, 0);
+    kill_track1 = 0;
 }
 
 static const char *shift_label(const struct pv_slot *b)
 {
-    return b == &shift_slot[SLOT_PROB] && kill_track >= 0 ? "KILL" : 0;
+    return b == &shift_slot[SLOT_PROB] && kill_track1 ? "KILL" : 0;
 }
 
 static void shift_push(int i, int down, int func, int tap)
@@ -111,9 +111,9 @@ static void shift_push(int i, int down, int func, int tap)
     (void)func; (void)tap;
     if (i != SLOT_PROB)
         return;
-    if (down && kill_track < 0) {
-        kill_track = pv_track();
-        tur_set_write(kill_track, 1);
+    if (down && !kill_track1) {
+        kill_track1 = pv_track() + 1;
+        tur_set_write(kill_track1 - 1, 1);
     } else if (!down) {
         kill_off();
     }

@@ -72,7 +72,7 @@ static const struct pv_slot part_slot[8] = {
 
 static int part;                        /* the PART sub-page, 0..3 */
 static int sw_shown;                    /* ticks left showing EUCL's ON/OFF as its name */
-static int freeze_t = -1;               /* FREEZE? asked for this track, -1 none */
+static int freeze_t1;                   /* FREEZE? asked for track freeze_t1 - 1; 0 none */
 static int swallow_yes_release;
 static int freeze_err;                  /* ticks left showing a failed freeze */
 int euc_freeze(int t);                  /* glue.c */
@@ -180,7 +180,7 @@ static void add(const struct pv_slot *b, int steps)
     if (!applies(b))
         return;
     if (b->fmt == PV_F_SWITCH && pv_func_held && steps < 0 && raw_get(b)) {
-        freeze_t = t;                   /* FUNC + off: ask first */
+        freeze_t1 = t + 1;                   /* FUNC + off: ask first */
         return;
     }
     if (b->fmt == PV_F_SWITCH)
@@ -227,13 +227,13 @@ static const char *euclid_label(const struct pv_slot *b)
 static int euclid_key(int id, unsigned flags)
 {
     int press = (flags & 1) && !(flags & 8);
-    if (id == PV_KEY_YES && (freeze_t >= 0 || swallow_yes_release)) {   /* ours, FUNC or not */
-        if (press && freeze_t >= 0) {
-            if (euc_freeze(freeze_t))
+    if (id == PV_KEY_YES && (freeze_t1 || swallow_yes_release)) {   /* ours, FUNC or not */
+        if (press && freeze_t1) {
+            if (euc_freeze(freeze_t1 - 1))
                 freeze_err = PV_SW_TICKS;
             else
                 sw_shown = PV_SW_TICKS; /* the switch's name shows OFF */
-            freeze_t = -1;
+            freeze_t1 = 0;
             swallow_yes_release = 1;
         } else if (!(flags & 1)) {
             swallow_yes_release = 0;
@@ -241,8 +241,8 @@ static int euclid_key(int id, unsigned flags)
         pv_redraw();
         return 1;
     }
-    if (freeze_t >= 0 && press && id != PV_KEY_FUNC) {
-        freeze_t = -1;                  /* NO or any other key: no freeze */
+    if (freeze_t1 && press && id != PV_KEY_FUNC) {
+        freeze_t1 = 0;                  /* NO or any other key: no freeze */
         pv_redraw();
         return id == PV_KEY_NO;
     }
@@ -252,9 +252,9 @@ static int euclid_key(int id, unsigned flags)
 static int euclid_turn(int n)
 {
     (void)n;
-    if (freeze_t < 0)
+    if (!freeze_t1)
         return 0;
-    freeze_t = -1;                      /* a turn: no freeze, and the turn does nothing */
+    freeze_t1 = 0;                      /* a turn: no freeze, and the turn does nothing */
     return 1;
 }
 
@@ -276,7 +276,7 @@ static void euclid_push(int i, int down, int func, int tap)
 
 static void euclid_close(void)
 {
-    freeze_t = -1;
+    freeze_t1 = 0;
 }
 
 static int euclid_tick(int shown)
@@ -286,8 +286,8 @@ static int euclid_tick(int shown)
         r = 1;                          /* back to the switch's own name */
     if (freeze_err && !--freeze_err)
         r = 1;
-    if (freeze_t >= 0 && (!shown || pv_track() != freeze_t)) {
-        freeze_t = -1;                  /* the page, track or section moved on */
+    if (freeze_t1 && (!shown || pv_track() + 1 != freeze_t1)) {
+        freeze_t1 = 0;                  /* the page, track or section moved on */
         r = 1;
     }
     return r;
@@ -350,7 +350,7 @@ static void draw_pattern(void *bmp, int sel)
 
 static void euclid_draw(void *bmp)
 {
-    if (freeze_t >= 0) {
+    if (freeze_t1) {
         TEXTBOX(bmp, FONT5, 64, 22, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "FREEZE TO TRIGS?");
         TEXTBOX(bmp, FONT5, 64, 10, 1, 0, "XXXXXXXXXXXXXXXXXXXX", "YES / NO");
     } else {

@@ -20,11 +20,13 @@ struct pdb {
     int (*get)(int t, int f);
     void (*set)(int t, int f, int v);
     int (*skip)(int f);                 /* never saved or loaded */
-    unsigned full;                      /* entries left out at the last packing (evidence) */
+    unsigned *full;                     /* entries left out at the last packing (evidence): the
+                                         * mod's, so the struct can be const (no writable data
+                                         * among the code: docs/tiger-style.md) */
 };
 
 /* right after the engine's init: its defaults */
-static void pdb_defaults(struct pdb *b)
+static void pdb_defaults(const struct pdb *b)
 {
     int t, f;
     for (t = 0; t < PDB_TRACKS; t++)
@@ -33,10 +35,10 @@ static void pdb_defaults(struct pdb *b)
 }
 
 /* the engine's settings into data, if they changed it */
-static void pdb_store(struct pdb *b)
+static void pdb_store(const struct pdb *b)
 {
     int t, f, n = 0, i, max = (b->size - 2) / 3;
-    b->full = 0;
+    *b->full = 0;
     for (i = 0; i < b->size; i++)
         b->tmp[i] = 0;
     for (t = 0; t < PDB_TRACKS; t++)
@@ -45,7 +47,7 @@ static void pdb_store(struct pdb *b)
             if (b->skip(f) || (short)v == b->def[t * b->fields + f])
                 continue;
             if (n == max) {
-                b->full++;
+                ++*b->full;
                 continue;
             }
             b->tmp[2 + 3 * n] = (unsigned char)(t << 6 | f);
@@ -64,7 +66,7 @@ static void pdb_store(struct pdb *b)
 }
 
 /* a loaded block onto the engine (fresh from its init): -> 1 if it was ours */
-static int pdb_apply(struct pdb *b)
+static int pdb_apply(const struct pdb *b)
 {
     const unsigned char *d = b->data;
     int i, n, max = (b->size - 2) / 3;

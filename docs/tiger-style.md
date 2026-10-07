@@ -35,6 +35,11 @@ experience.
   clamped, an internal one asserted. Prefer making the disagreement
   unrepresentable to asserting it: one copy of a value, not a mirror kept in
   step.
+- **No writable initialized data.** elekloader links `.data` into `.run`,
+  among the code, so a static that starts at -1 lives on a code page and every
+  write to it looks like self-modifying code to the emulator (its translated
+  code in that page is thrown away). Statics start at 0 (encode "none" as 0:
+  a track + 1), and tables of pointers are `const`.
 - **Explicitly sized types where layout matters**: what the interrupt reads,
   what is saved (`pdblock.h`'s s16), what the emulator tools read from RAM
   (`euc_layout`, `tur_layout`).

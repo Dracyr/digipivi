@@ -39,7 +39,8 @@ static const struct euc_reg *reg_now(void)
 unsigned euc_pd_data[EUC_PD_SIZE / 4];  /* core copies this to/from the project */
 static unsigned char pd_tmp[EUC_PD_SIZE];
 static short pd_def[PDB_TRACKS * PD_FIELDS];
-static unsigned pd_gen = ~0u;           /* euc_gen when the block was packed */
+static unsigned pd_gen1;                /* euc_gen + 1 when the block was packed; 0 never */
+static unsigned pd_full;                /* entries left out at the last packing (evidence) */
 unsigned euc_pd_loads, euc_pd_found;    /* evidence */
 
 static int pd_skip(int f)
@@ -65,8 +66,8 @@ static void pd_set(int t, int f, int v)
     }
 }
 
-static struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 1,
-                         pd_get, pd_set, pd_skip, 0 };
+static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 1,
+                         pd_get, pd_set, pd_skip, &pd_full };
 
 static void init(void)
 {
@@ -84,7 +85,7 @@ void euc_pd_loaded(int found)
     init();
     if (found && pdb_apply(&pd))
         euc_pd_found++;
-    pd_gen = ~0u;
+    pd_gen1 = 0;
 }
 
 struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
@@ -98,8 +99,8 @@ void euc_ev_tick(void *ctrl)
     if (!inited)
         init();
     euc_set_reg(reg_now());
-    if (euc_gen != pd_gen) {            /* a save holds the settings as they are */
-        pd_gen = euc_gen;
+    if (euc_gen + 1 != pd_gen1) {       /* a save holds the settings as they are */
+        pd_gen1 = euc_gen + 1;
         pdb_store(&pd);
     }
     if (!pv_ready)
