@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pv: pvbase's interface to the mods built on it (docs/plans/split.md):
- * pveuclid (the rhythm), pvturing (the register and its melody) and pvpunch
- * (performance effects), each optional. Everything goes through tables
+ * pveuclid (the rhythm), pvturing (the register and its melody), pvpunch
+ * (performance effects) and pvperform (scenes and macros), each optional. Everything goes through tables
  * pvbase declares (mod.json collections: an entry per contributing mod,
  * sorted by order, ending in 0), so a mod that is not installed is simply
  * not in them.
@@ -23,6 +23,11 @@
  *   ev_fire_locks parameter locks added to the step (synth tracks).
  * So a filter wraps the decisions: the rhythm and the register answer for
  * the step it reads, and it changes what they decided (docs/findings/punch.md).
+ * Audio interrupt (once per audio block, ~1500 a second):
+ *   ev_audio_block the block's sound parameter words, every voice and the
+ *                 global FX, before the stock controllers and LFOs: each
+ *                 handler in order changes what the one before it left
+ *                 (pvperform; docs/findings/perform.md).
  * UI task:
  *   ev_key_leds   the key-LED frame, after the page's keys, before the views.
  *   pv_sections   the SEQUENCER page's sections (struct pv_section), by key.
@@ -87,6 +92,19 @@ extern const pv_cond_fn ev_fire_cond[];
 extern const pv_notes_fn ev_fire_notes[];
 extern const pv_vel_fn ev_fire_vel[];
 extern const pv_locks_fn ev_fire_locks[];
+
+/* ---- the audio block (audio interrupt: lookups and arithmetic, no firmware calls) ---- */
+
+#define PV_VOICES 8
+#define PV_SLOTS 79                     /* a voice's parameter words (the synth's PARAMS slots) */
+#define PV_FX_RECORD PV_VOICES          /* the global FX (chorus, delay, reverb, master): record 8 */
+/* words: the block's parameter words (8.8 fixed point), voice v's slot s at
+ * words[PV_SLOTS * v + s], the global FX's slot s at words[PV_SLOTS *
+ * PV_FX_RECORD + s]. The firmware refills them from its smoothing every
+ * block, so a change lasts one block and never accumulates; the kit is not
+ * touched. voice_track[v]: the track voice v plays (0-3; else none). */
+typedef void (*pv_block_fn)(short *words, const int *voice_track);
+extern const pv_block_fn ev_audio_block[];
 
 /* ---- the key LEDs (UI task) ---- */
 

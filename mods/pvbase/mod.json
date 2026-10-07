@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys). It owns the step fires of the synth and MIDI tracks and offers them as events: two decisions (does a synth track's step fire; which notes it plays) and filters over what every fire plays (the step it reads, the trig, its condition, notes, velocity and locks); keeps a step clock per track, and draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys; pvperform: scenes and macros). It owns the step fires of the synth and MIDI tracks and offers them as events: two decisions (does a synth track's step fire; which notes it plays) and filters over what every fire plays (the step it reads, the trig, its condition, notes, velocity and locks); and each audio block's sound parameters, before the stock controllers and LFOs; keeps a step clock per track, and draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -27,7 +27,8 @@
   "-DACTIVE_TRACK_AT=0x41368ce0"
  ],
  "defsym": {
-  "VIEWLEDS": "0x400e5f96"
+  "VIEWLEDS": "0x400e5f96",
+  "CONTROLLERS": "0x4009c078"
  },
  "sites": [
   {
@@ -125,6 +126,12 @@
    "stock": "4eb9400e5f96",
    "op": "jsr",
    "target": "pv_site_leds"
+  },
+  {
+   "addr": "0x4009dba0",
+   "stock": "4eb94009c078",
+   "op": "jsr",
+   "target": "pv_site_block"
   }
  ],
  "collections": {
@@ -136,6 +143,7 @@
   "ev_fire_notes": 4,
   "ev_fire_vel": 4,
   "ev_fire_locks": 4,
+  "ev_audio_block": 4,
   "ev_key_leds": 4,
   "pv_sections": 4,
   "pv_register": 4

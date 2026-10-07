@@ -173,6 +173,20 @@
 #define DN_AUDIO_STEP_PASSED   0x40094594u /* [V] first insn past the (word & 3) test; d4 = t, d3 = step */
 #define DN_MIDI_STEP_FIRE      0x400948c0u /* [V] tracks 4-7                              */
 
+/* ---- the audio interrupt (vector 191, 0x4009d120; docs/findings/perform.md) ---- */
+/* Once per 32-frame block (~1500 a second): the voices' parameter words are
+ * smoothed into blk + 80, then the controllers (mod wheel, breath,
+ * aftertouch), the LFOs, pitch, pan and gain ride on them, then they are
+ * packed for the second CPU. */
+#define DN_AUDIO_CONTROLLERS   0x4009c078u /* [V] void (short *blk80): the controller stage */
+#define DN_AUDIO_BLOCK_SITE    0x4009dba0u /* [V] its `jsr` in the ISR; blk80 at 4(sp) (pvbase's site) */
+#define DN_BLOCK_VOICE0        9           /* [V] blk80 + 2 * (9 + 79 v + s): voice v, slot s (8.8); v = 8: the global FX */
+#define DN_VOICE_TRACK         0x80003f8cu /* [V] s32[8]: the track each voice plays, set at note-on */
+#define DN_ENGINE_SET          0x4009c992u /* [V] void (s16 value, track, slot): the engine's target for every
+                                              voice of a track (8: the FX record), as the UI after a knob turn */
+#define DN_ENGINE_KIT          0x80003f54u /* [D] the engine's kit data; its FX record (79 s16) at +0x530 */
+#define DN_ENGINE_KIT_FX       0x530
+
 /* ---- controller modulation (per Sound, in the pattern's kit) ---------- */
 #define DN_KIT_SOUND0_OFF      0x60        /* [V] Sound objects in KitActive: +0x60 + 0x328*t, t 0..3 */
 #define DN_SOUND_OBJ_SIZE      0x328

@@ -10,4 +10,5 @@ pvbase:pv_notes          256    # the sequencer interrupt: pv_site_notes, pv_sit
 pvbase:pv_vel            256    # the sequencer interrupt: pv_site_svel, pv_site_mvel (+ the stub's 28)
 pvbase:pv_locks          256    # the sequencer interrupt: pv_site_slocks (+ the stub's 32)
 pvbase:pv_leds          1024    # the key-LED frame site (pv_site_leds)
+pvbase:pv_block          256    # the audio interrupt: pv_site_block (+ the stub's 8)
 pveuclid:euc_led_trig   1024    # the trig-LED site

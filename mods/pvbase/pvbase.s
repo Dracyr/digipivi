@@ -330,3 +330,20 @@ pv_site_leds:
         jsr     pv_leds
         addq.l  #4, %sp
         jmp     VIEWLEDS
+
+| ---- the audio block (ev_audio_block; the audio interrupt) ----------------
+
+| 0x4009dba0, over `jsr CONTROLLERS` (the audio ISR's controller stage; its
+| argument, blk + 80, the block's smoothed parameter words, is at 4(sp)):
+| the handlers change the words first, then the stock call runs as it was
+| (a tail jump: it returns to the ISR), so the controllers and the LFOs
+| still ride on what they leave. With no handler, only the test and the
+| jump: this runs ~1500 times a second.
+        .globl  pv_site_block
+pv_site_block:
+        tst.l   ev_audio_block
+        beq.s   1f
+        move.l  4(%sp), -(%sp)          | blk + 80
+        jsr     pv_block
+        addq.l  #4, %sp
+1:      jmp     CONTROLLERS

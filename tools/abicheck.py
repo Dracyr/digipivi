@@ -40,6 +40,7 @@ SITES = {'pv_site_sread': {'d3', 'd4'},          # over move.l 96(sp),d4; move.l
          'pv_site_mvel': {'d0', 'd1'},           # over move.l 52(sp),d1; move.l a3,d0
          'pv_site_slocks': {'d0'},               # over move.l #1500,d0
          'pv_site_leds': C_CALL,                 # over jsr VIEWLEDS (a tail jump to it)
+         'pv_site_block': C_CALL,                # over jsr CONTROLLERS (a tail jump to it)
          'euc_led_trig': C_CALL}                 # over jsr stepFlag
 SP_DELTA = {'pv_site_scond': 16, 'pv_site_mcond': 16,     # lea 16(sp),sp
             'pv_site_sprob': -4, 'pv_site_mprob': -4}     # move.l dN,-(sp)

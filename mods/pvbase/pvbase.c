@@ -13,6 +13,8 @@
  *     pv_notes: ev_step_note's handlers (synth tracks), else a generated
  *       trig's notes: the track's NOTE; then ev_fire_notes'.
  *     pv_vel, pv_locks: ev_fire_vel's, ev_fire_locks' (synth tracks).
+ *   Audio interrupt (pvbase.s pv_site_block, ~1500 a second): pv_block,
+ *     ev_audio_block's handlers on the block's parameter words.
  *   pv_leds (the key-LED frame): the page's keys, then ev_key_leds'.
  *   pv_rearm: while stopped, the sequencer prepares the first step again for
  *     tracks an engine changed: once per tick, after the engines' (order 50),
@@ -274,6 +276,15 @@ void pv_locks(int t, int step, unsigned char *list)
     }
     for (i = 0; i < n; i++)
         lock_set(list, &got[i]);
+}
+
+/* ---- the audio block (the audio interrupt, pvbase.s pv_site_block) ------ */
+/* blk80: the block's words (DN_BLOCK_VOICE0 shorts in, voice 0's slot 0) */
+void pv_block(short *blk80)
+{
+    const pv_block_fn *h;
+    for (h = ev_audio_block; *h; h++)
+        (*h)(blk80 + DN_BLOCK_VOICE0, (const int *)DN_VOICE_TRACK);
 }
 
 /* ---- the key-LED frame (UI task, pvbase.s pv_site_leds) ----------------- */
