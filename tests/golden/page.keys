@@ -58,5 +58,5 @@ tap GLOBAL
 wait 600
 snap global
 tap NO
-wait 400
+wait 3000                   # the stock title scrolls in after a page change: snap it settled
 snap end
