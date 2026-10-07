@@ -27,6 +27,7 @@ pveuclid:euc_part_rows  table:pv_register@4
 pveuclid:euc_pd_loaded  data:pveuclid:pd
 pveuclid:euc_set        table:pv_register@3
 pveuclid:euc_snapshot   table:pv_register@4
+pveuclid:shown_past     table:pv_register@4
 pveuclid:euc_tick       table:pv_register@1 table:pv_register@2
 pvturing:init           data:pvturing:pd
 pvturing:shift_draw     fw

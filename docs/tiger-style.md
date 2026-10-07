@@ -61,9 +61,11 @@ experience.
   (pulses with density, a part's length with its weight) is found by a
   galloping search (`step_edge`). A plain bisection of the whole range cost
   more than the scan it replaced, since a count often spans a few values.
-- **Code is RAM.** It shares the 128 KB with the data. Inlining and
-  unrolling buy cycles we do not need (the mods' load is well under 1%);
-  `-Os` would halve the code but is open (docs/findings/quality.md).
+- **Code is RAM.** It shares the 128 KB with the data, and inlining and
+  unrolling buy cycles we do not need (the mods' load is well under 1%), so
+  the mods build with `-Os`. gcc then shifts a 64-bit mask by a variable
+  through libgcc, which a mod has not: pvbase exports `__ashldi3` and
+  `__lshrdi3` (`src/shift64.c`) to every mod on it.
 - **The cost ceilings are the oracle.** A change made for speed shows in
   `tests/cost-s1.ceil`'s numbers, or it was not one.
 

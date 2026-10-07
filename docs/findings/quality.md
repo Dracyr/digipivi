@@ -127,7 +127,9 @@ Build dn1-5d52046133 and later, Digitone mk1 OS 1.44, `make emu` green.
   statics (`pd`, `pd_gen` in both glues, `freeze_t`, `kill_track`, seqpage's `shown`) moved to
   `.bss` (none encoded as 0, `struct pdb` const with its counter outside). Under -Os that
   fixed `register` (PROB and SEED turns had no effect) and `euclid`; at -O2 nothing changes.
-- **[O] -Os still fails `split`**: split 2's ROT ends at 1, not 2 (RAM read at the end of the
+- **[V] -Os adopted** once input was deterministic (next section): the suite, the exact
+  mode and every EMU_SET pass on it. RAM 45156 -> about 33700 bytes.
+- **[V, solved below] -Os failed `split`**: split 2's ROT ends at 1, not 2 (RAM read at the end of the
   story; -O2: 2). Not padding: `.bss` moved off the last code page, still 1. A lost encoder
   detent is the lead (tools' runners disagree on when), not found.
 

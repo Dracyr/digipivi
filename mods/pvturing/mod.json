@@ -17,6 +17,7 @@
   "gensr.c"
  ],
  "cflags": [
+  "-Os",
   "-DTRANSPORT_AT=0x4138f208",
   "-DFILLRECT_AT=0x400dd506",
   "-DTEXTF_AT=0x400de0dc",

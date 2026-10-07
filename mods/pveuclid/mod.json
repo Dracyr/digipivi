@@ -16,6 +16,7 @@
   "gen.c"
  ],
  "cflags": [
+  "-Os",
   "-DPROJECT_PP_AT=0x419f0de0",
   "-DPATDATA_PP_AT=0x4138f214",
   "-DLEDMGR_AT=0x4014a540",
