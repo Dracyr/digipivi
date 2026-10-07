@@ -56,7 +56,7 @@ case $n in
   pitch08)     "$py" tools/srcheck.py "$folder" tests/pitch08.keys --pitch ;;
   repl09)      "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl ;;
   cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
-  abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys ;;
+  abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys tests/cost-fires.keys ;;
   *)           echo "$n: not a check (scripts/emu-check.sh --list $mset)"; return 2 ;;
 esac
 }

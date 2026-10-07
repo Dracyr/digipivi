@@ -5,10 +5,15 @@
  *     keyboard SCALE/ROOT and stored note trigs, read as data from the active
  *     pattern buffer (no object methods: ev_tick runs during boot, before the
  *     project objects are built, and a virtual call then jumped to 0).
- *   pv_gate (interrupt level, pvbase.s): the step clock of every synth track,
- *     then ev_step_gate's handlers.
- *   pv_notes (interrupt level): ev_step_note's handlers, else a generated
- *     trig's notes: the track's NOTE.
+ *   Interrupt level (pvbase.s, both step fires; lookups only):
+ *     pv_step: the step clock of every track (the real step), then
+ *       ev_fire_step's handlers: the step the fire reads.
+ *     pv_gate: ev_step_gate's handlers (synth tracks), then ev_fire_word's.
+ *     pv_cond, pv_prob: ev_fire_cond's.
+ *     pv_notes: ev_step_note's handlers (synth tracks), else a generated
+ *       trig's notes: the track's NOTE; then ev_fire_notes'.
+ *     pv_vel, pv_locks: ev_fire_vel's, ev_fire_locks' (synth tracks).
+ *   pv_leds (the key-LED frame): the page's keys, then ev_key_leds'.
  *   pv_rearm: while stopped, the sequencer prepares the first step again for
  *     tracks an engine changed: once per tick, after the engines' (order 50),
  *     not before the second tick with a pattern.
@@ -31,7 +36,7 @@ gen_mask pv_stored[PV_SYNTH];
 int pv_ready;
 static int ready_ticks;                 /* ticks with a pattern so far */
 static int inited;
-static signed char notes_buf[PV_SYNTH][8];
+static signed char notes_buf[PV_TRACKS][8];
 unsigned pv_generated;                  /* generated trigs given the NOTE (tests) */
 
 static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
@@ -108,41 +113,178 @@ void pv_tick_end(void *ctrl)
             ((rearm_fn)REARM_AT)(t);
 }
 
-/* Interrupt level (pvbase.s): the clock on the trig test's read, then the
- * handlers. */
-int pv_gate(int t, int step, int first, unsigned word)
+/* ---- the step fires (interrupt level, pvbase.s) ------------------------ */
+
+#define LOCKS_MAX 79                    /* the firmware's lock list: entries */
+#define LIST_COUNT 0x08                 /* u32 count; {u16 slot, s16 value} at +0x14, 8 bytes apart */
+#define LIST_PAIRS 0x14
+#define LIST_STRIDE 8
+
+/* the track's length as the sequencer plays it now, 1..64 */
+static int fire_len(int t, const unsigned char *pat)
 {
-    const pv_gate_fn *h;
-    int d;
-    if ((unsigned)t >= PV_SYNTH || (unsigned)step >= GEN_MAX_STEPS)
-        return -1;
-    if (first)
-        clock_step(&pv_clocks[t], step);
-    for (h = ev_step_gate; *h; h++)
-        if ((d = (*h)(t, step, first, word)) != -1)
-            return d;
-    return -1;
+    const unsigned char *ps = pat + DN_PATDATA_SETTINGS_OFF;
+    int len = ps[DN_PS_SCALE_MODE] == 1 ? u16_at(pat + DN_TRACK_STRIDE * t + DN_TR_LENGTH)
+                                        : u16_at(ps + DN_PS_LENGTH);
+    return len >= 1 && len <= GEN_MAX_STEPS ? len : GEN_MAX_STEPS;
 }
 
-/* Interrupt level (pvbase.s): the notes a fired step plays, or 0 (its own). */
+/* The fire's step load: the clock sees the real step, the filters pick the
+ * step read. -> the step to read. */
+int pv_step(int t, int real, const unsigned char *pat)
+{
+    const pv_step_fn *h;
+    int len, read = real, r;
+    if ((unsigned)t >= PV_TRACKS || (unsigned)real >= GEN_MAX_STEPS)
+        return real;
+    clock_step(&pv_clocks[t], real);
+    if (!ev_fire_step[0] || !IN_DDR(pat))
+        return real;
+    len = fire_len(t, pat);
+    for (h = ev_fire_step; *h; h++)
+        if ((unsigned)(r = (*h)(t, read, len)) < (unsigned)len)
+            read = r;
+    return read;
+}
+
+/* Both reads of the step word: the decision (synth tracks), then the
+ * filters. -> the word, bits 0-1 as they decide. */
+unsigned pv_gate(int t, int step, int first, unsigned word)
+{
+    const pv_gate_fn *g;
+    const pv_word_fn *f;
+    int d = -1;
+    if ((unsigned)t >= PV_TRACKS || (unsigned)step >= GEN_MAX_STEPS)
+        return word;
+    if (t < PV_SYNTH)
+        for (g = ev_step_gate; *g; g++)
+            if ((d = (*g)(t, step, first, word)) != -1)
+                break;
+    if (d == 1)
+        word |= DN_STEP_TRIG;
+    else if (d == 0)
+        word &= ~(unsigned)DN_STEP_TRIG;
+    for (f = ev_fire_word; *f; f++)
+        word = (word & ~3u) | ((*f)(t, step, first, word) & 3u);
+    return word;
+}
+
+static int cond_of(int t, int step, int pass)
+{
+    const pv_cond_fn *h;
+    if ((unsigned)t >= PV_TRACKS)
+        return pass;
+    for (h = ev_fire_cond; *h; h++)
+        pass = (*h)(t, step, pass);
+    return pass;
+}
+
+/* After a trig condition's call: fails, its answer (0 passes). -> the answer. */
+int pv_cond(int t, int step, int fails)
+{
+    int pass = cond_of(t, step, fails == 0);
+    if (pass == -1 || pass == (fails == 0))
+        return fails;
+    return pass ? 0 : 1;
+}
+
+/* A probability before it is asked. -> the probability to ask with:
+ * 100 always passes, 0 never (1.44 0x400fdce0). */
+int pv_prob(int t, int step, int prob)
+{
+    int pass = cond_of(t, step, -1);
+    return pass == 1 ? 100 : pass == 0 ? 0 : prob;
+}
+
+/* The notes a fired note trig plays, or 0: the step's own. */
 const signed char *pv_notes(int t, int step, unsigned word, const unsigned char *trk)
 {
     const pv_note_fn *h;
-    const signed char *n;
+    const pv_notes_fn *f;
+    const signed char *n = 0, *own;
     int generated, i;
-    if ((unsigned)t >= PV_SYNTH || (unsigned)step >= GEN_MAX_STEPS || !(word & 1))
+    if ((unsigned)t >= PV_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !(word & DN_STEP_TRIG))
         return 0;
-    generated = !(((const unsigned short *)trk)[step] & 1);    /* fires with no stored note trig */
-    for (h = ev_step_note; *h; h++)
-        if ((n = (*h)(t, step, word, generated, trk)) != 0)
-            return n;
-    if (!generated)
-        return 0;
-    notes_buf[t][0] = (signed char)trk[DN_TR_DEF_NOTE1];   /* as a stock single-note trig */
-    for (i = 1; i < 8; i++)
-        notes_buf[t][i] = 0;
-    pv_generated++;
-    return notes_buf[t];
+    generated = !(((const unsigned short *)trk)[step] & DN_STEP_TRIG); /* fires with no stored note trig */
+    if (t < PV_SYNTH)
+        for (h = ev_step_note; *h; h++)
+            if ((n = (*h)(t, step, word, generated, trk)) != 0)
+                break;
+    if (!n && generated) {
+        notes_buf[t][0] = (signed char)trk[DN_TR_DEF_NOTE1];   /* as a stock single-note trig */
+        for (i = 1; i < 8; i++)
+            notes_buf[t][i] = 0;
+        pv_generated++;
+        n = notes_buf[t];
+    }
+    if (!ev_fire_notes[0])
+        return n;
+    own = (const signed char *)trk + DN_TR_NOTE_LOCK + 8 * step;
+    if (!n)
+        n = own;
+    for (f = ev_fire_notes; *f; f++)
+        n = (*f)(t, step, n, trk);
+    return n == own ? 0 : n;
+}
+
+int pv_vel(int t, int step, int v)
+{
+    const pv_vel_fn *h;
+    if ((unsigned)t >= PV_TRACKS || !ev_fire_vel[0])
+        return v;
+    for (h = ev_fire_vel; *h; h++)
+        v = (*h)(t, step, v);
+    return v < 0 ? 0 : v > 127 ? 127 : v;
+}
+
+/* A lock into the event's list (1.44: the synth fire's, read in its lock
+ * resolve 0x400944cc): the slot's entry if it has one, else a new one. */
+static void lock_set(unsigned char *list, const struct pv_lock *k)
+{
+    unsigned *count = (unsigned *)(list + LIST_COUNT);
+    unsigned i, n = *count < LOCKS_MAX ? *count : LOCKS_MAX;
+    unsigned char *e;
+    for (i = 0; i < n; i++) {
+        e = list + LIST_PAIRS + LIST_STRIDE * i;
+        if (*(unsigned short *)e == k->slot) {
+            *(short *)(e + 2) = k->value;
+            return;
+        }
+    }
+    if (n >= LOCKS_MAX)
+        return;
+    e = list + LIST_PAIRS + LIST_STRIDE * n;
+    *(unsigned short *)e = k->slot;
+    *(short *)(e + 2) = k->value;
+    *count = n + 1;
+}
+
+/* The synth fire's lock list (0: none) after its own locks. */
+void pv_locks(int t, int step, unsigned char *list)
+{
+    struct pv_lock got[PV_LOCKS];
+    const pv_locks_fn *h;
+    int n = 0, i;
+    if ((unsigned)t >= PV_SYNTH || !ev_fire_locks[0] || !IN_DDR(list))
+        return;
+    for (h = ev_fire_locks; *h && n < PV_LOCKS; h++) {
+        int k = (*h)(t, step, got + n, PV_LOCKS - n);
+        if (k > 0 && k <= PV_LOCKS - n)
+            n += k;
+    }
+    for (i = 0; i < n; i++)
+        lock_set(list, &got[i]);
+}
+
+/* ---- the key-LED frame (UI task, pvbase.s pv_site_leds) ----------------- */
+void seqp_leds(void *mgr);
+
+void pv_leds(void *mgr)
+{
+    const pv_leds_fn *h;
+    seqp_leds(mgr);
+    for (h = ev_key_leds; *h; h++)
+        (*h)(mgr);
 }
 
 /* ---- ev_hold ------------------------------------------------------------ */

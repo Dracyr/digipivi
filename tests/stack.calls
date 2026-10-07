@@ -4,8 +4,15 @@
 # call (outside the bound). A new indirect call fails the check until it is listed here.
 # pv_register's words (src/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
 # 5 note, 6 pitch.
-pvbase:pv_gate          table:ev_step_gate
-pvbase:pv_notes         table:ev_step_note
+pvbase:pv_step          table:ev_fire_step
+pvbase:pv_gate          table:ev_step_gate table:ev_fire_word
+pvbase:cond_of          table:ev_fire_cond
+pvbase:pv_cond          table:ev_fire_cond
+pvbase:pv_prob          table:ev_fire_cond
+pvbase:pv_notes         table:ev_step_note table:ev_fire_notes
+pvbase:pv_vel           table:ev_fire_vel
+pvbase:pv_locks         table:ev_fire_locks
+pvbase:pv_leds          table:ev_key_leds
 pvbase:pv_tick_end      fw                      # REARM
 pvbase:seqp_draw        fw table:pv_sections    # FILLRECT, TEXTF, TEXTBOX; a section's draw, title, slots
 pvbase:seqp_enc         table:pv_sections

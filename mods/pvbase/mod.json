@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody). It owns the synth tracks' step fire and offers it to them as two events (does a step fire; which notes it plays), keeps a step clock per track, and draws the SEQUENCER page they add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys). It owns the step fires of the synth and MIDI tracks and offers them as events: two decisions (does a synth track's step fire; which notes it plays) and filters over what every fire plays (the step it reads, the trig, its condition, notes, velocity and locks); keeps a step clock per track, and draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 2.2.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -31,10 +31,28 @@
  },
  "sites": [
   {
+   "addr": "0x40094532",
+   "stock": "282f0060262f006c",
+   "op": "jsr",
+   "target": "pv_site_sread"
+  },
+  {
    "addr": "0x40094580",
    "stock": "30330a00c280",
    "op": "jsr",
    "target": "pv_site_gate"
+  },
+  {
+   "addr": "0x400945d4",
+   "stock": "4fef00104a80",
+   "op": "jsr",
+   "target": "pv_site_scond"
+  },
+  {
+   "addr": "0x400945de",
+   "stock": "732803c82f01",
+   "op": "jsr",
+   "target": "pv_site_sprob"
   },
   {
    "addr": "0x400945f2",
@@ -49,6 +67,60 @@
    "target": "pv_site_notes"
   },
   {
+   "addr": "0x400947ce",
+   "stock": "203c000005dc",
+   "op": "jsr",
+   "target": "pv_site_slocks"
+  },
+  {
+   "addr": "0x4009480a",
+   "stock": "202f00307201",
+   "op": "jsr",
+   "target": "pv_site_svel"
+  },
+  {
+   "addr": "0x400948d4",
+   "stock": "282f0060242f006c",
+   "op": "jsr",
+   "target": "pv_site_mread"
+  },
+  {
+   "addr": "0x40094926",
+   "stock": "30320a00c280",
+   "op": "jsr",
+   "target": "pv_site_mgate"
+  },
+  {
+   "addr": "0x4009497a",
+   "stock": "4fef00104a80",
+   "op": "jsr",
+   "target": "pv_site_mcond"
+  },
+  {
+   "addr": "0x40094984",
+   "stock": "712803c82f00",
+   "op": "jsr",
+   "target": "pv_site_mprob"
+  },
+  {
+   "addr": "0x4009499c",
+   "stock": "d08230320a00",
+   "op": "jsr",
+   "target": "pv_site_mword"
+  },
+  {
+   "addr": "0x400949c4",
+   "stock": "49f208004280",
+   "op": "jsr",
+   "target": "pv_site_mnotes"
+  },
+  {
+   "addr": "0x40094bc2",
+   "stock": "222f0034200b",
+   "op": "jsr",
+   "target": "pv_site_mvel"
+  },
+  {
    "addr": "0x40018332",
    "stock": "4eb9400e5f96",
    "op": "jsr",
@@ -58,6 +130,13 @@
  "collections": {
   "ev_step_gate": 4,
   "ev_step_note": 4,
+  "ev_fire_step": 4,
+  "ev_fire_word": 4,
+  "ev_fire_cond": 4,
+  "ev_fire_notes": 4,
+  "ev_fire_vel": 4,
+  "ev_fire_locks": 4,
+  "ev_key_leds": 4,
   "pv_sections": 4,
   "pv_register": 4
  },

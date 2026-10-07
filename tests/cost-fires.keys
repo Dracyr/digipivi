@@ -1,0 +1,15 @@
+# Every step-fire site called, for tools/abicheck.py. MIDI track 5 (t 4)
+# gets note trigs on steps 0 and 4 (notes 60, 62), step 4 a trig condition,
+# as does track 1's step 0 (the condition sites; the other trigs take the
+# probability sites). PLAY, then STOP.
+poke 4 1 01
+poke 4 9 01
+poke 4 1c0 3c
+poke 4 1e0 3e
+poke 4 144 10
+poke 0 140 10
+wait 1000
+tap PLAY
+wait 4000
+tap STOP
+wait 500
