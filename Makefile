@@ -11,6 +11,7 @@ test:
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
 	python3 tools/test_punch.py
+	python3 tools/test_perform.py
 
 # the release image: core + pvbase + pvturing + pveuclid + pvpunch -> out/dn144-pv-<version>.syx
 release:
