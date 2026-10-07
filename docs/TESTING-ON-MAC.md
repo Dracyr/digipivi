@@ -8,8 +8,8 @@ silicon Mac (M1 or later) and the stock Digitone OS file.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.10.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + pvbase + pvturing + pveuclid 0.10, already built (`make release`) | sent with this guide |
-| `pvbase-0.10.elemod`, `pveuclid-0.10.elemod`, `pvturing-0.10.elemod` | the mods, for OS 1.44 (need core-dn1 2.2; pveuclid and pvturing each need pvbase, not each other) | sent with this guide (or built: section 6) |
+| `dn144-pv-0.11.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + pvbase + pvturing + pveuclid 0.11, already built (`make release`) | sent with this guide |
+| `pvbase-0.11.elemod`, `pveuclid-0.11.elemod`, `pvturing-0.11.elemod` | the mods, for OS 1.44 (need core-dn1 2.2; pveuclid and pvturing each need pvbase, not each other) | sent with this guide (or built: section 6) |
 | `core-dn1-2.2-os1.44.elemod` | core-dn1 2.2 for OS 1.44, built from elekloader 6f378ce (`out/core-2.2-os1.44.elemod`, renamed) | sent with this guide |
 
 The three mods:
@@ -23,7 +23,7 @@ The three mods:
 **Why the core matters.** The mods are built for **core-dn1 2.2** (project
 data, the Mod Menu). elekloader 0.4.0 (the current release, Mac app and web)
 has core-dn1 2.0a built in, and the mods do not link on it. Until an
-elekloader release carries 2.2, use the prebuilt `dn144-pv-0.10.syx`
+elekloader release carries 2.2, use the prebuilt `dn144-pv-0.11.syx`
 (recommended: go to section 2), or elekloader with core 2.2 installed from
 file (section 3).
 
@@ -31,10 +31,10 @@ Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
-37bbdb17f771ebd9e77fc6b824116146249430e0dbe007dd183fa54e0edaf90b  pvbase-0.10.elemod
-1e531fefe5765a2ebe6594f86b3ffbdbae4102d6dbb08e1a9694b6aee8b6bc97  pvturing-0.10.elemod
-28496f896d4b471a0123d20058b2f154e432d54dcac93642265f149b03fd7df0  pveuclid-0.10.elemod
-1b02e46ab65ee341f58aa8468288a7cd171f5660a26627dde0e63927b2724d1e  dn144-pv-0.10.syx
+dc10a9b0cab92f8057825fe7759272692b6b669a60c1c8c5c782d388e4b84e2b  pvbase-0.11.elemod
+8d5c2d2ce4510ae3bcc3ec62a2c62feac88410b4b7a87963e1db4ba9fa7158e7  pvturing-0.11.elemod
+4c3765ed37f6034eba04e9140e0cfa6c9d6e9c54e3873cafa182eef0d751d8ea  pveuclid-0.11.elemod
+db36b221608ec9b1389590ea046a8e1e3f0055e426bb114d1261db202e37c0fc  dn144-pv-0.11.syx
 d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
 ```
 
@@ -66,8 +66,8 @@ detents loses some in the firmware's own encoder handling.
 3. **+ Install from file…** -> `core-dn1-2.2-os1.44.elemod`. It is listed as
    a second **core**. **Untick the built-in core 2.0a and tick core 2.2**: a
    build links exactly one core.
-4. **+ Install from file…** -> each of `pvbase-0.10.elemod`,
-   `pveuclid-0.10.elemod`, `pvturing-0.10.elemod`; tick pvbase and either or
+4. **+ Install from file…** -> each of `pvbase-0.11.elemod`,
+   `pveuclid-0.11.elemod`, `pvturing-0.11.elemod`; tick pvbase and either or
    both of the others.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
@@ -173,7 +173,7 @@ stock OS files:
 
 ```bash
 scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 2.2
-make release            # out/dn144-pv-0.10.syx and the three .elemod files, sha256 printed
+make release            # out/dn144-pv-0.11.syx and the three .elemod files, sha256 printed
 make test               # host tests (no firmware needed)
 make emu                # the emulator suite on the release image
 ```
