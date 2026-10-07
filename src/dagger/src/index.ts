@@ -4,7 +4,7 @@
  * The module only sets up the machine; the checks are the Makefile's. The only build
  * that leaves the engine is the mods' .elemod files (mods, publish); never a .syx.
  */
-import { dag, Container, Directory, Platform, Secret, object, func, argument } from "@dagger.io/dagger"
+import { dag, Container, Directory, File, Platform, ReturnType, Secret, object, func, argument } from "@dagger.io/dagger"
 
 // devenv.lock's nixpkgs: the Mac's m68k toolchain (gcc 16.2, binutils 2.46), cached for
 // x86_64-linux and aarch64-linux.
@@ -14,13 +14,15 @@ const NIX_IMAGE = "nixos/nix:2.35.2"
 const DEBIAN_IMAGE = "debian:bookworm"
 const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
-// make emu with sessions for two thirds of the cores (~1.5 cores each)
-const EMU = ["bash", "-c", "EMU_JOBS=$(( $(nproc) * 2 / 3 > 0 ? $(nproc) * 2 / 3 : 1 )) make emu"]
+// Emulator checks at once: a session takes ~1.5 cores (the main CPU and the DSP's thread).
+const EMU_JOBS = 6
+const ALL_SETS = "pv,base,rhythm,pitch"
 
-// Source filter for every `src` argument. The TS introspector evaluates decorator
-// arguments without module-level bindings, so the literal is repeated. Keep in sync:
+// Source filter for every `src` argument (docs/ and AGENTS.md: no check reads them, so a docs
+// change reruns nothing). The TS introspector evaluates decorator arguments without
+// module-level bindings, so the literal is repeated. Keep in sync:
 // [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**",
-//  "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"]
+//  "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"]
 
 @object()
 export class Digipivi {
@@ -29,7 +31,7 @@ export class Digipivi {
    */
   @func()
   async test(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     return await this.base(platform)
@@ -44,7 +46,7 @@ export class Digipivi {
    */
   @func()
   async release(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     return await this.emulator(src, platform)
@@ -53,30 +55,73 @@ export class Digipivi {
   }
 
   /**
-   * The emulator suite on the release image: goldens and model checks. Sessions take
-   * ~1.5 cores each, so it runs two thirds of the cores' worth.
+   * The emulator suite, as steps: each set's image built (scripts/emu-build.sh), booted once
+   * (scripts/emu-boot.sh, cached by the image's bytes), then every check of the set
+   * (scripts/emu-check.sh --list) its own step, `jobs` at a time, each with its own log. Returns
+   * the report (tools/emu-report.py); fails with it if a check failed.
+   * sets: comma-separated EMU_SETs (pv, base, rhythm, pitch).
    */
   @func()
   async emu(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
+    sets = "pv",
+    jobs = EMU_JOBS,
   ): Promise<string> {
-    return await this.emulator(src, platform)
-      .withExec(EMU)
-      .stdout()
+    const results = await Promise.all(sets.split(",").map(async (set) => {
+      const booted = this.booted(src, set, platform)
+      const names = (await booted.withExec(["scripts/emu-check.sh", "--list", set]).stdout()).split(/\s+/).filter((n) => n)
+      return names.map((name) => ({ set, name, booted }))
+    }))
+    const checks = results.flat()
+    const done = await pool(checks, jobs, async ({ set, name, booted }) => {
+      const c = booted.withExec(["scripts/emu-check.sh", set, name], { expect: ReturnType.Any })
+      await c.sync()
+      return { set, name, json: c.file(`/src/out/emu-results/${name}.json`), log: c.file(`/src/out/emu-logs/${set}-${name}.log`) }
+    })
+    let dir = dag.directory()
+    for (const d of done) {
+      dir = dir.withFile(`emu-results/${d.set}-${d.name}.json`, d.json).withFile(`out/emu-logs/${d.set}-${d.name}.log`, d.log)
+    }
+    const report = this.base(platform)
+      .withFile("/src/tools/emu-report.py", src.file("tools/emu-report.py"))
+      .withDirectory("/src", dir)
+      .withExec(["python3", "tools/emu-report.py", "--dir", "emu-results", "--groups"], { expect: ReturnType.Any })
+    const text = await report.stdout()
+    if ((await report.exitCode()) !== 0) throw new Error(text)
+    return text
+  }
+
+  /**
+   * A set's image, built from the source; the work folder of its boot mounted where the
+   * checks read it. The boot sees only the image and its script, so it holds while the image
+   * does.
+   */
+  booted(src: Directory, set: string, platform?: Platform): Container {
+    const built = this.emulator(src, platform).withExec(["scripts/emu-build.sh", set])
+    const syx = `out/dn144-emu-${set}.syx`
+    const boot = this.prepared(src.file("scripts/fetch-refs.sh"), platform)
+      .withFile("/src/scripts/emu-boot.sh", src.file("scripts/emu-boot.sh"))
+      .withFile("/src/tests/smoke-dn1.keys", src.file("tests/smoke-dn1.keys"))
+      .withFile(`/src/${syx}`, built.file(`/src/${syx}`))
+      .withFile(`/src/${syx}.map.json`, built.file(`/src/${syx}.map.json`))
+      .withEnvVariable("VERBOSE", "1")
+      .withExec(["scripts/emu-boot.sh", syx, set])
+      .directory(`/src/out/check-emu-${set}`)
+    return built.withDirectory(`/src/out/check-emu-${set}`, boot)
   }
 
   /**
    * Everything CI runs: tests first (they fail fastest), then the release, then the
-   * emulator suite.
+   * emulator suite on every set (each mod alone with pvbase, and all together).
    */
   @func()
   async pr(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     const out = [await this.test(src, platform), await this.release(src, platform)]
-    out.push(await this.emu(src, platform))
+    out.push(await this.emu(src, platform, ALL_SETS))
     return out.join("\n")
   }
 
@@ -86,7 +131,7 @@ export class Digipivi {
    */
   @func()
   mods(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Directory {
     return this.dist(src, platform).directory("/src/out/dist")
@@ -98,7 +143,7 @@ export class Digipivi {
    */
   @func()
   async publish(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     tag: string,
     token: Secret,
     server = "https://git.pv.wtf",
@@ -117,7 +162,7 @@ export class Digipivi {
    */
   dist(src: Directory, platform?: Platform, load = false): Container {
     const built = this.emulator(src, platform)
-    return (load ? built.withExec(EMU).withExec(["make", "load"]) : built.withExec(["make", "release"]))
+    return (load ? this.booted(src, "pv", platform).withExec(["make", "load"]) : built.withExec(["make", "release"]))
       .withExec(["scripts/dist.sh"])
   }
 
@@ -148,15 +193,24 @@ export class Digipivi {
    * layers before the source hold until fetch-refs.sh (its pins) changes.
    */
   emulator(src: Directory, platform?: Platform): Container {
+    return this.prepared(src.file("scripts/fetch-refs.sh"), platform)
+      .withEnvVariable("VERBOSE", "1")  // logs as they run (build, boot, each check)
+      .withDirectory("/src", src)
+  }
+
+  /**
+   * The base with the pinned refs, the stock OS files and the Digitone core
+   * (scripts/fetch-refs.sh) and digiemu with its patched Unicorn: no source, so it holds
+   * until fetch-refs.sh changes.
+   */
+  prepared(fetchRefs: File, platform?: Platform): Container {
     return this.base(platform)
-      .withFile("/src/scripts/fetch-refs.sh", src.file("scripts/fetch-refs.sh"))
+      .withFile("/src/scripts/fetch-refs.sh", fetchRefs)
       .withExec(["bash", "scripts/fetch-refs.sh"])
       .withWorkdir("/src/ref/digiemumac")
       .withExec(["uv", "sync", "--frozen"])
       .withExec(["bash", "tools/install-patched-unicorn.sh"])
       .withWorkdir("/src")
-      .withEnvVariable("VERBOSE", "1")  // logs as they run (build, boot, each check)
-      .withDirectory("/src", src)
   }
 
   /**
@@ -176,4 +230,17 @@ export class Digipivi {
         "for p in $paths; do [ ! -d $p/bin ] || ln -s $p/bin/* /m68k-bin/; done",
       ].join("\n")])
   }
+}
+
+/** fn over items, at most n at once, in order. */
+async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i])
+    }
+  }))
+  return out
 }

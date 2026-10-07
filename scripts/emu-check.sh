@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# One emulator check on a booted image (scripts/emu-boot.sh), its output on stdout and in
+# out/emu-logs/SET-NAME.log, its result in out/emu-results/NAME.json (name, set, ok, seconds, the
+# summary line; tools/emu-report.py prints them); exit 1 if it fails. Each set's checks are
+# listed here, so the suite (scripts/emu-suite.sh) and CI (src/dagger: a step per check) run
+# the same ones.
+# Usage: scripts/emu-check.sh SET NAME [--update]   NAME: golden-STORY or a model check
+#        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
+#        scripts/emu-check.sh --stories SET          the set's golden stories
+# SET (EMU_SET): pv the release image (all three mods), base pvbase alone, rhythm + pveuclid,
+# pitch + pvturing.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+unset DEVELOPER_DIR SDKROOT              # the nix shell's Apple SDK hides the host gcc
+export DNOS=1.44 PATH="/usr/bin:$PATH:$PWD/.devenv/profile/bin"
+py=$PWD/ref/digiemumac/.venv/bin/python
+
+gdir() {                                 # a set's goldens
+  case $1 in pv) echo tests/golden ;; base|rhythm|pitch) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, base, rhythm or pitch" >&2; exit 2 ;; esac
+}
+stories() {
+  case $1 in
+    pv)     ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_' ;;
+    base)   echo page plain ;;
+    rhythm) echo page plain euclid split bool leds freeze arp ;;
+    pitch)  echo page plain plainpitch ;;
+  esac
+}
+models() {                               # the model checks: the rhythm's, the register's, cost, ABI
+  case $1 in pv|rhythm) echo lock09 clus09 partsview09 dens09 prob09 freeze09 ;; esac
+  case $1 in pv) echo sr pitch08 repl09 cost abi ;; esac
+}
+
+case ${1:-} in
+  --list)
+    mset=$2; shift 2
+    gdir $mset > /dev/null
+    for n in ${@:-$(stories $mset)}; do echo golden-$n; done
+    models $mset | tr ' ' '\n'
+    exit 0 ;;
+  --stories) stories $2 | tr ' ' '\n'; exit 0 ;;
+esac
+
+mset=$1 n=$2 update=${3:-}
+dir=$(gdir $mset)
+folder=$(ls -d out/check-emu-$mset/work/build/dn1-* 2>/dev/null | head -1)
+[[ -n $folder ]] || { echo "$n: no booted image in out/check-emu-$mset (scripts/emu-boot.sh)" >&2; exit 2; }
+check() {
+case $n in
+  golden-*)    "$py" tools/golden.py "$folder" ${n#golden-} --dir $dir $update ;;
+  lock09|clus09|partsview09|dens09|prob09)
+               "$py" tools/livecheck.py "$folder" tests/$n.keys 1 ;;
+  freeze09)    "$py" tools/freezecheck.py "$folder" tests/freeze09.keys --track 1 ;;
+  sr)          "$py" tools/srcheck.py "$folder" tests/live-euclid-sr.keys ;;
+  pitch08)     "$py" tools/srcheck.py "$folder" tests/pitch08.keys --pitch ;;
+  repl09)      "$py" tools/srcheck.py "$folder" tests/pitch-repl09.keys --repl ;;
+  cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
+  abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys ;;
+  *)           echo "$n: not a check (scripts/emu-check.sh --list $mset)"; return 2 ;;
+esac
+}
+mkdir -p out/emu-logs out/emu-results
+t0=$(date +%s)
+check 2>&1 | tee out/emu-logs/$mset-$n.log
+status=${PIPESTATUS[0]}
+"$py" - "$n" "$mset" "$status" "$(( $(date +%s) - t0 ))" out/emu-logs/$mset-$n.log out/emu-results/$n.json <<'PY'
+import json, sys
+name, mset, status, seconds, log, out = sys.argv[1:7]
+lines = [l.rstrip() for l in open(log, errors='replace') if l.strip()]
+summary = lines[-1] if lines else ''
+if summary.startswith(name.replace('golden-', '', 1) + ' '):    # golden.py names its own line
+    summary = summary.split(None, 1)[1].strip()
+json.dump({'name': name, 'set': mset, 'ok': status == '0', 'status': int(status),
+           'seconds': int(seconds), 'summary': summary, 'log': log}, open(out, 'w'))
+PY
+exit $status

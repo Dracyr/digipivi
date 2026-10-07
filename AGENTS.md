@@ -90,7 +90,11 @@ scripts/emu-suite.sh --update [names]              # a changed feature: record i
 
 CI (Forgejo, `.forgejo/workflows/`) runs the same targets in a Dagger module
 (`src/dagger/README.md`): `dagger call pr --src=.` locally, on every pull
-request and push to `main`; a push to `main` uploads the mods' `.elemod` files
+request and push to `main`. The emulator suite is three scripts both use:
+`scripts/emu-build.sh SET` (the image), `scripts/emu-boot.sh` (fwcheck's boot,
+cached in CI by the image's bytes), `scripts/emu-check.sh SET NAME` (one check,
+its result in `out/emu-results/`; `--list SET` the set's checks), and
+`tools/emu-report.py` prints the results as a test runner does; a push to `main` uploads the mods' `.elemod` files
 as an artifact (30 days). A tag `v<version>` runs the checks, then publishes a
 release with them (`scripts/dist.sh`).
 

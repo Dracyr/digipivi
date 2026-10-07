@@ -8,7 +8,8 @@ reasoning: `docs/plans/ci.md`.
 dagger call test --src=.      # host tests, ~1 min cold
 dagger call release --src=.   # the release image's hashes
 dagger call emu --src=.       # goldens and model checks, ~4 min on an M3 Pro
-dagger call pr --src=.        # all three, as CI runs them
+dagger call emu --src=. --sets=pv,base,rhythm,pitch --jobs=6   # every set; checks 6 at a time
+dagger call pr --src=.        # all three, every set, as CI runs them
 dagger call emu --src=. --platform=linux/amd64   # the runner's architecture, under Rosetta
 dagger call mods --src=. export --path=out/dist  # the release's .elemod files, SHA256SUMS, notes
 ```
@@ -16,6 +17,16 @@ dagger call mods --src=. export --path=out/dist  # the release's .elemod files, 
 `publish` (the release workflow) runs `pr`, then makes a Forgejo release of
 `mods`; CI uploads `mods` as an artifact of each push to `main`. The `.elemod` files are the only build that leaves the engine; never a
 `.syx` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
+
+## The emulator suite as steps
+
+`emu` builds each set's image (`scripts/emu-build.sh`), boots it once (`scripts/emu-boot.sh`)
+in a container that sees only the image, so the boot is cached by the image's bytes, then runs
+every check (`scripts/emu-check.sh --list SET`) as its own step, `jobs` at a time, each with its
+own log. It ends with one report (`tools/emu-report.py`: a line per check, each failure's log
+in a `::group::`, the totals), and fails with it if a check failed. `docs/` and `AGENTS.md` are
+not uploaded, so a docs-only change reruns nothing; a source change reruns the build and the
+checks, and the boot only if the image's bytes changed. `make emu` runs the same scripts.
 
 ## Layers
 
