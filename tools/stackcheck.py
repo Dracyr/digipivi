@@ -16,7 +16,7 @@ named; the interrupt's entries call none.
 import glob, json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch')
+MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch', 'pvperform')
 CORE_TABLES = ('ev_', 'core_')                 # core's: events, core_menu, core_projdata, ...
 RET = 4                                        # jsr/bsr: the return address
 

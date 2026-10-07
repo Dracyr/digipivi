@@ -13,7 +13,7 @@ test:
 	python3 tools/test_punch.py
 	python3 tools/test_perform.py
 
-# the release image: core + pvbase + pvturing + pveuclid + pvpunch -> out/dn144-pv-<version>.syx
+# the release image: core + pvbase + pvturing + pveuclid + pvpunch + pvperform -> out/dn144-pv-<version>.syx
 release:
 	scripts/build-release.sh
 

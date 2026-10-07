@@ -11,7 +11,7 @@ emulator (out/load.json, tools/loadprobe.py; omitted when there is none).
 import glob, hashlib, json, os, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch')
+MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch', 'pvperform')
 LOAD_CONDITIONS = ('digiemu 0.3 cycle model (MCF5441x manual timings, 250 MHz, zero-wait memory), '
                    'tests/cost-s1.keys: the factory pattern playing on Digitone mk1 OS 1.44, track 1 '
                    'with a BOOL part on SRC SR and PTCH TRIG, then PROB and DENS turned')

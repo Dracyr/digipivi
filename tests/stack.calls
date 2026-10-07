@@ -54,3 +54,10 @@ pvpunch:quant_flash     fw
 pvpunch:tag             fw
 pvpunch:led             fw                      # the LED manager
 pvpunch:track_leds      fw
+pvperform:perform_leds  fw                      # the LED manager
+pvperform:perform_draw  fw                      # FILLRECT, TEXTF: the PERFORM page
+pvperform:scene_name    fw
+pvperform:frame_row     fw
+pvperform:param_name    fw
+pvperform:dest_name     fw
+pvperform:rec_end       fw                      # the engine's setter (RECORD puts the sounds back)

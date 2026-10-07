@@ -78,7 +78,8 @@
 
 /* PatternSettings data offsets (same as Digitakt) */
 #define DN_PS_TEMPO_X120       0x12  /* [D] u16 BPM*120                               */
-#define DN_PS_LENGTH           0x14  /* [D] s16 master length                         */
+#define DN_PS_LENGTH           0x14  /* [V] s16 master length; per-track mode: 1 is INF (perform.md) */
+#define DN_PS_CHANGE           0x16  /* [V] s16 per-track mode's master change (CHG); 1: OFF (perform.md) */
 #define DN_PS_SCALE_MODE       0x19  /* [D] s8, 1 = per-track                         */
 #define DN_PS_MASTER_SCALE     0x1a  /* [D] s8                                        */
 
@@ -163,7 +164,9 @@
 
 /* ---- sequencer -------------------------------------------------------- */
 #define DN_TRANSPORT_STATE     0x4138f208u /* [V] u32: 1 playing (digiemu transport_state) */
-#define DN_MASTER_STEP         0x4138f20cu /* [V] u8                                      */
+#define DN_MASTER_STEP         0x4138f20cu /* [V] u8: the bar in eighths (0..7, 12 ticks each), not a step (perform.md) */
+#define DN_MASTER_COUNT        0x4138f1c8u /* [V] u16: master steps of the pattern, the next to play; wraps at the
+                                              master length (INF: counts on); 0 at a pattern switch (perform.md) */
 #define DN_TICK_IN_STEP        0x4138f20du /* [V] u8                                      */
 #define DN_TRACK_PLAYHEADS     0x4138f1f0u /* [V] u8[8] per-track step (1.43 0x4138e1f0)  */
 #define DN_TRACK_TICKS         0x4138f1f8u /* [D] u8[8] per-track tick in step            */

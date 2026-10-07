@@ -41,7 +41,7 @@ export class Digipivi {
   }
 
   /**
-   * The release image (core + pvbase + pvturing + pvpunch + pveuclid), with the Unicorn crash
+   * The release image (core + pvbase + pvturing + pvpunch + pvperform + pveuclid), with the Unicorn crash
    * check. Returns the build's summary and hashes.
    */
   @func()
@@ -126,7 +126,7 @@ export class Digipivi {
   }
 
   /**
-   * What a release distributes (scripts/dist.sh): the three mods' .elemod files,
+   * What a release distributes (scripts/dist.sh): the mods' .elemod files,
    * SHA256SUMS, NOTES.md and the resource report (no load: that is the release's). Never a .syx.
    */
   @func()

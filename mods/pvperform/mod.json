@@ -1,0 +1,112 @@
+{
+ "id": "pvperform",
+ "version": "0.11",
+ "title": "PV Perform",
+ "category": "Sequencer",
+ "author": "digipivi",
+ "license": "GPL-2.0-or-later",
+ "description": "Scenes and 8 macros over the synth tracks' sound parameters and the global FX, applied every audio block on top of what the pattern plays, before the stock controllers and LFOs; the kit is never written (needs pvbase). Mod Menu (hold a track key) > PERFORM opens its page, the only place it takes keys: A-H are 8 macros, push one for its setup (4 destinations from a list of the stock controller destinations and the FX by name, previewed as you scroll; T1-T4 pick the track; E-H depths). The trig keys hold 16 scenes over a pool of locks: a trig key puts its scene on B (JUMP) or arms it for the next bar (DROP, YES switches), FUNC + trig on A; LEVEL is the A/B crossfader (FUNC + LEVEL: DROP's fade in steps). Trig + YES records a scene: tweak on the stock pages, back on the page the trig key stores what changed and the sounds go back. Trig + NO clears it; trig + LEVEL push lists its locks and their interpolation. LEVEL push: A/B global or per pattern. The scenes, the destinations and A/B are saved with the project; the knobs are live. Needs core-dn1 2.2.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "glue.c",
+  "perform.c"
+ ],
+ "cflags": [
+  "-Os",
+  "-DFILLRECT_AT=0x400dd506",
+  "-DTEXTF_AT=0x400de0dc",
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DFONT5_AT=0x402319c8"
+ ],
+ "subscribe": [
+  {
+   "event": "ev_key",
+   "fn": "perform_key",
+   "order": 38
+  },
+  {
+   "event": "ev_enc",
+   "fn": "perform_enc",
+   "order": 38
+  },
+  {
+   "event": "ev_tick",
+   "fn": "perform_tick",
+   "order": 46
+  },
+  {
+   "event": "ev_hold",
+   "fn": "perform_hold",
+   "order": 40
+  },
+  {
+   "event": "ev_draw",
+   "fn": "perform_draw",
+   "order": 92
+  }
+ ],
+ "contribute": [
+  {
+   "to": "ev_audio_block",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:perform_block",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_key_leds",
+   "order": 55,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:perform_leds",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:perform_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_menu",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:perform_menu",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core",
+  "pvbase"
+ ],
+ "resources": {
+  "names": [
+   "projdata:PVPF"
+  ]
+ }
+}
