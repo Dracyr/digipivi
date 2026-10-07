@@ -1,0 +1,172 @@
+{
+ "id": "pvpunch",
+ "version": "0.11",
+ "title": "PV Punch",
+ "category": "Sequencer",
+ "author": "digipivi",
+ "license": "GPL-2.0-or-later",
+ "description": "16 performance effects on the trig keys, a fixed pipeline over what each step fire reads and plays, never the clock (needs pvbase): 1-4 position (beat repeat, fragment, reverse, half-time), 5-8 density (gate, thin, thicken, force conditions), 9-12 pitch (octave up, octave down, Camelot, scale swap), 13-16 expression (harmonize, velocity ramp, dub throw: delay send, FM shock: feedback). Synth and MIDI tracks; with pveuclid and pvturing the effects replay and change what they play. Mod Menu (hold a track key) > PUNCH FX turns FX mode on, its screen the 8 tracks and the effects running: hold a trig key for an effect while held, FUNC + trig latches it; it plays on the tracks in the mask (FUNC + T1-T4; MIDI switches T1-T4 to the MIDI tracks), or while T1-T4 are held on those inverted. YES quantizes to step, beat or bar; NO releases everything, again leaves. The mask is saved per pattern with the project. Needs core-dn1 2.2.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "glue.c",
+  "punch.c"
+ ],
+ "cflags": [
+  "-Os",
+  "-DFILLRECT_AT=0x400dd506",
+  "-DTEXTF_AT=0x400de0dc",
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DFONT5_AT=0x402319c8"
+ ],
+ "subscribe": [
+  {
+   "event": "ev_key",
+   "fn": "punch_key",
+   "order": 35
+  },
+  {
+   "event": "ev_tick",
+   "fn": "punch_tick",
+   "order": 45
+  },
+  {
+   "event": "ev_hold",
+   "fn": "punch_hold",
+   "order": 40
+  },
+  {
+   "event": "ev_draw",
+   "fn": "punch_draw",
+   "order": 95
+  }
+ ],
+ "contribute": [
+  {
+   "to": "ev_fire_step",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_step",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_fire_word",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_word",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_fire_cond",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_cond",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_fire_notes",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_notes",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_fire_vel",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_vel",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_fire_locks",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_ev_locks",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "ev_key_leds",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_leds",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 45,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_menu",
+   "order": 45,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:punch_menu",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core",
+  "pvbase"
+ ],
+ "resources": {
+  "names": [
+   "projdata:PVPU"
+  ]
+ }
+}

@@ -10,8 +10,9 @@ test:
 	python3 tools/test_live.py
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
+	python3 tools/test_punch.py
 
-# the release image: core + pvbase + pvturing + pveuclid -> out/dn144-pv-<version>.syx
+# the release image: core + pvbase + pvturing + pveuclid + pvpunch -> out/dn144-pv-<version>.syx
 release:
 	scripts/build-release.sh
 

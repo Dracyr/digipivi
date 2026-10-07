@@ -135,6 +135,9 @@
                                               same site in 1.43, `jsr 0x400e5d22` */
 #define DN_LED_PAGEKEY         20          /* [V] DN_LED_SET ids 20..25 = keys TRIG..LFO: one above the LED
                                               stream's ids (digiemu devices/digitone.toml, ledsnap: 19..24) */
+#define DN_LED_TRACKKEY        47          /* [V] DN_LED_SET ids 47..50 = keys T1..T4 (LED stream 46..49; the
+                                              firmware's id table at *0x4052b1c4 [D]; pvpunch's goldens) */
+#define DN_LED_MIDIKEY         41          /* [V] DN_LED_SET id of the MIDI key (LED stream 40; pvpunch's goldens) */
 #define DN_LED_MODE_OFF        1           /* [V] (colour forced to DN_LED_OFF)           */
 #define DN_LED_MODE_ON         2           /* [V] solid                                   */
 /* palette indices (41 RGB entries sent by the firmware, 0..31 per channel) [V] */
@@ -143,6 +146,9 @@
 #define DN_LED_RED_HALF        4           /* (15,0,0)                                    */
 #define DN_LED_GREEN           9           /* (0,31,0)                                    */
 #define DN_LED_BLUE            14          /* (0,0,31): leuclid's generated trigs (0.9)   */
+#define DN_LED_BLUE_HALF       15          /* (0,0,15)                                    */
+#define DN_LED_PURPLE          35          /* (31,0,31)                                   */
+#define DN_LED_PURPLE_HALF     36          /* (15,0,15)                                   */
 #define DN_LED_WHITE           20          /* (31,31,31) playhead                         */
 #define DN_LED_YELLOW          23          /* (31,31,0) lock trig                         */
 

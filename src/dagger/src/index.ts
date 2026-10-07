@@ -41,7 +41,7 @@ export class Digipivi {
   }
 
   /**
-   * The release image (core + pvbase + pvturing + pveuclid), with the Unicorn crash
+   * The release image (core + pvbase + pvturing + pvpunch + pveuclid), with the Unicorn crash
    * check. Returns the build's summary and hashes.
    */
   @func()

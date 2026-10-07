@@ -41,3 +41,12 @@ pvturing:shift_draw     fw
 pvturing:tur_ev_tick    data:pvturing:pd
 pvturing:tur_pd_loaded  data:pvturing:pd
 pvturing:tur_use        fn:pvturing:entropy
+pvpunch:punch_leds      fw                      # the LED manager
+pvpunch:punch_draw      fw                      # FILLRECT, TEXTF: FX mode's screen
+pvpunch:outline         fw
+pvpunch:cell            fw
+pvpunch:group           fw
+pvpunch:draw_idle       fw
+pvpunch:names           fw
+pvpunch:led             fw                      # the LED manager
+pvpunch:track_leds      fw

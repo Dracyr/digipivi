@@ -22,7 +22,7 @@ from unicorn import UC_HOOK_BLOCK
 import glob
 
 RUN = 0x47be0000
-MODS = ('core-2.2-os1.44', 'pvbase', 'pveuclid', 'pvturing')   # link order (build-release.sh)
+MODS = ('core-2.2-os1.44', 'pvbase', 'pveuclid', 'pvpunch', 'pvturing')   # link order (build-release.sh)
 
 
 def ranges(out):
