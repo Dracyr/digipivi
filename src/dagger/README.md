@@ -18,6 +18,10 @@ dagger call mods --src=. export --path=out/dist  # the release's .elemod files, 
 `mods`; CI uploads `mods` as an artifact of each push to `main`. The `.elemod` files are the only build that leaves the engine; never a
 `.syx` (AGENTS.md, rule 1). To look around: `dagger call base terminal`.
 
+From a jj workspace whose `ref` and `firmware` are symlinks, move the links aside
+while `dagger call` runs: the upload ignores `ref/**` but not the link `ref`, which
+hides the container's refs (docs/findings/punch.md).
+
 ## The emulator suite as steps
 
 `emu` builds each set's image (`scripts/emu-build.sh`), boots it once (`scripts/emu-boot.sh`)

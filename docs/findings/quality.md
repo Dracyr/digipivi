@@ -218,3 +218,6 @@ got to by then, and every wait was paid in full. Now they wait for what a wait s
   plays is compared, not how often. Re-recorded every set: only stopped duplicates left the
   goldens (49 snaps; the screens and LEDs the same but TEMPO, which is not compared).
 - **[O]** The timings above shared the machine with other agents: re-time on an idle one.
+- **[O]** `tools/ledsnap.py` shows stale key LEDs at every snap of a key script, where
+  golden.py's recorder reads them right (the UX review, docs/findings/ux-review.md, recorded
+  through golden.py for that). Unfixed; use golden.py's PNGs for LEDs.
