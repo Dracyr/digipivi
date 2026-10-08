@@ -103,7 +103,8 @@ keys (placing trigs in grid recording) work with the page open.
 
 EUCLID and SPLIT come with pveuclid, SHIFT REG and QUANTIZER with pvturing;
 the keys stay put when only one is installed (the others are then the
-stock pages' keys).
+stock pages' keys). A turned knob shows its full name and value in the
+title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
 
 - **EUCLID**: **DENS** shows the hits in a loop (`16/64`) and moves one
   pulse per detent (in SPLT1, the default; in SPLT2-4 the splits move together); a push

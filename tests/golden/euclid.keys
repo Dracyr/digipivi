@@ -1,8 +1,9 @@
 # EUCLID (TRIG): EUCL switches the generator on (its name shows ON for a
-# second); in SPLT1 (one split over the loop) DENS shows the loop's hits and
+# second); in SPLT1 (the default: one split over the loop) DENS shows the loop's hits and
 # moves a pulse per detent (pushed: four; in SPLT2-4 the splits move
 # together); CLUS moves from Euclid towards the start cluster and a push with no
-# turn puts it back; playing, the pattern under the knobs is what fires.
+# turn puts it back; playing, the pattern under the knobs is what fires. Each
+# turn shows the knob's full name and value in the title bar (the popup).
 include tests/golden/_open.keys
 snap off
 turn A +1
@@ -10,9 +11,6 @@ wait 200
 snap on-just
 wait 1200
 snap on
-turn D -3
-wait 300
-snap splt1
 turn B +1
 wait 300
 snap dens-17

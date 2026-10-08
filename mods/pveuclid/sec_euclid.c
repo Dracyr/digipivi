@@ -31,7 +31,10 @@
  * only), LOGIC (BOOL, layers 2-4), SRC (BOOL only), DENS and CLUS (a Euclid
  * source only). CLUS draws a slider: start-cluster left, Euclid at the
  * middle tick, end-cluster right. Offsets show signed. No track ROT: a
- * split's own (SPLT1 for one over the whole loop). */
+ * split's own (SPLT1, the default, for one over the whole loop). A turned
+ * knob shows its full name and value in the title bar (full(): "Density
+ * Split 2=10/32"): DENS as the hits it plays, CLUS as Euclid or how far
+ * towards a cluster. */
 
 #include "pv.h"
 #include "euc.h"
@@ -70,7 +73,17 @@ static const struct pv_slot part_slot[8] = {
     {"-", K_NONE, 0, 0, PV_F_NUM, A_ANY, 0, 0},
 };
 
+/* the popup's full names: EUCLID's A-D, then by split slot, [BOOL] (E-H: DENS or CLUS) */
+static const char *const euclid_full[4] = { "Euclid", "Density", "Cluster", "Mode" };
+static const char *const part_full[2][7] = {
+    { "Density Split", "Length Split", "Cluster Split", "Rotation Split", "Invert Split", "Logic Split",
+      "Source Split" },
+    { "Density Layer", "Length Layer", "Cluster Layer", "Rotation Layer", "Invert Layer", "Logic Layer",
+      "Source Layer" },
+};
+
 static int part;                        /* the PART sub-page, 0..3 */
+static int partk_dens;                  /* E-H turned last with FUNC: its DENS (the popup) */
 static int sw_shown;                    /* ticks left showing EUCL's ON/OFF as its name */
 static int freeze_t1;                   /* FREEZE? asked for track freeze_t1 - 1; 0 none */
 static int swallow_yes_release;
@@ -171,6 +184,7 @@ static void add(const struct pv_slot *b, int steps)
         int k = b->param;
         if (!partk_live(t, k))
             return;
+        partk_dens = pv_func_held;
         if (pv_func_held)
             euc_dens_step(t, k, steps);
         else
@@ -358,11 +372,53 @@ static void euclid_draw(void *bmp)
     }
 }
 
+/* Split or layer k's popup value: DENS its hits (PV_F_FRAC), CLUS the
+ * clustering it plays and the main's (PV_F_CLUS2). */
+static void part_value(int k, int dens, int *fmt, int *v)
+{
+    int t = pv_track(), lens[PARTS_N], pulses[PARTS_N], main, c;
+    if (dens) {
+        euc_part_counts(t, lens, pulses);
+        *fmt = PV_F_FRAC;
+        *v = pulses[k] << 8 | (lens[k] & 0xff);
+        return;
+    }
+    main = euc_get(t, EP_CLU);
+    c = main + euc_get_part(t, k, EPP_CLU);
+    *fmt = PV_F_CLUS2;
+    *v = main << 9 | (c < 0 ? 0 : c > GEN_ONE ? GEN_ONE : c);
+}
+
+static const char *euclid_name(const struct pv_slot *b, int *fmt, int *v, int *n)
+{
+    int k = b->param, boolean = euc_get(pv_track(), EP_MODE) == PARTS_BOOLEAN;
+    if (freeze_t1)
+        return 0;                       /* FREEZE? asked: the turn changed nothing yet */
+    if (b->kind != K_PARTK)
+        return euclid_full[b - euclid_slot];
+    if (!partk_live(pv_track(), k))
+        return 0;                       /* not in play: the turn did nothing */
+    part_value(k, partk_dens, fmt, v);
+    *n = k + 1;
+    return part_full[boolean][partk_dens ? 0 : 2];
+}
+
+static const char *part_name(const struct pv_slot *b, int *fmt, int *v, int *n)
+{
+    int i = b - part_slot;
+    if (i >= 7)
+        return 0;
+    if (b->param == EPP_DENS || b->param == EPP_CLU)
+        part_value(part, b->param == EPP_DENS, fmt, v);
+    *n = part + 1;
+    return part_full[euc_get(pv_track(), EP_MODE) == PARTS_BOOLEAN][i];
+}
+
 const struct pv_section sec_euclid = {
     .name = "EUCLID", .slot = euclid_slot, .rows = 1,   /* E-H: the pattern's place */
     .get = get, .add = add, .applies = applies, .label = euclid_label,
     .draw = euclid_draw, .key = euclid_key, .turn = euclid_turn, .push = euclid_push,
-    .close = euclid_close, .tick = euclid_tick, .per_step = 1, .page = 0,
+    .close = euclid_close, .tick = euclid_tick, .full = euclid_name, .per_step = 1, .page = 0,
 };
 
 static void part_title(void *bmp)
@@ -392,5 +448,6 @@ static void part_again(void)
 const struct pv_section sec_part = {
     .name = "SPLIT", .slot = part_slot, .rows = 2,
     .get = get, .add = add, .applies = applies,
-    .title = part_title, .draw = part_draw, .turn = part_turn, .again = part_again, .per_step = 1, .page = 1,
+    .title = part_title, .draw = part_draw, .turn = part_turn, .again = part_again, .full = part_name,
+    .per_step = 1, .page = 1,
 };

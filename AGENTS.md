@@ -47,7 +47,9 @@ the others, each with its Mod Menu entry:
   (`ev_step_gate`, `ev_step_note`) and filters for every track, MIDI too
   (`ev_fire_step`, `_word`, `_cond`, `_notes`, `_vel`, `_locks`); the key-LED
   frame (`ev_key_leds`); a step clock per track, the pattern's per-track data,
-  the SEQUENCER page frame (section keys: open one green, installed ones blue).
+  the SEQUENCER page frame (section keys: open one green, installed ones blue;
+  a turned knob's full name and value in the title bar, as stock's
+  `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup").
 - `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
   EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs

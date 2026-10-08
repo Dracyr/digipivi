@@ -24,14 +24,19 @@
  *     length) work at the first press (a stock popup would draw under the
  *     page: tests/golden/nav.keys);
  *   ev_enc takes every encoder: the section's turn(), then its add() on
- *     the slot.
+ *     the slot, and the slot's full name and value replace the title for
+ *     PV_POPUP_TICKS, as stock shows a turned parameter (its section's
+ *     full(); docs/findings/seqpage.md, "The parameter popup").
  * The stock view underneath (the SOUND menu) stays where it was.
  * Nothing is drawn and no redraw is forced before the first key event.
  * Addresses per OS come from mod.json cflags (FILLRECT_AT, TEXTF_AT,
  * TEXTBOX_AT, FONT5_AT). */
 
 #include "pv.h"
+#include "pvassert.h"
 #include "dn1_144.h"
+
+#define FONT_MSG ((const void *)DN_FONT_MSG)   /* stock's top-bar message font */
 
 #ifndef ACTIVE_TRACK_AT
 #error ACTIVE_TRACK_AT (s32 active track 0..7) comes from mod.json
@@ -76,6 +81,8 @@ static int installed(int k)
 }
 
 static int open_, section, acc[8];
+static int popup_ticks;                 /* ticks left showing the popup; 0 none */
+static int popup_slot;                  /* the slot it shows, 0..7, of the section open */
 static int swallow_no_release, keys_seen, dirty;
 static unsigned char enc_held[8];       /* encoder pushes held */
 static unsigned char enc_turned[8];     /* turned since its push (a push without a turn: a tap) */
@@ -110,6 +117,7 @@ void seqpage_close(void)
     int i;
     open_ = 0;
     dirty = 1;
+    popup_ticks = 0;
     for (i = 0; i < 8; i++)
         enc_held[i] = 0;
     for (i = 0; i < PV_SECTIONS; i++) {
@@ -184,6 +192,7 @@ int seqp_key(void *brain, void *ev)
             if (id - KEY_TRIG_ == section && sec->again)
                 sec->again();
             section = id - KEY_TRIG_;   /* a section opens on its last sub-page */
+            popup_ticks = 0;            /* the title of the section shown */
         }
         dirty = 1;
     }
@@ -226,8 +235,13 @@ int seqp_enc(void *brain, void *ev)
         d = acc[n - 1] / 4;
         acc[n - 1] -= 4 * d;
         if (d) {
-            if (sec->slot)
+            if (sec->slot) {
                 sec->add(&sec->slot[n - 1], enc_held[n - 1] ? d * ENC_FAST : d);   /* pushed: faster */
+                if (sec->full && sec->applies(&sec->slot[n - 1])) {
+                    popup_slot = n - 1;
+                    popup_ticks = PV_POPUP_TICKS;
+                }
+            }
             enc_turned[n - 1] = 1;
         }
     }
@@ -243,8 +257,11 @@ void seqp_tick(void *ctrl)
     int i;
     if (open_ && pv_track() + 1 != shown1) {
         shown1 = pv_track() + 1;
+        popup_ticks = 0;                /* another track's value: not the one turned */
         dirty = 1;
     }
+    if (popup_ticks && !--popup_ticks)
+        dirty = 1;                      /* the title again */
     for (i = 0; i < PV_SECTIONS; i++) {
         const struct pv_section *sec = sec_of(i);
         if (sec && sec->tick && sec->tick(open_ && i == section))
@@ -339,6 +356,46 @@ static void draw_slot(void *bmp, const struct pv_section *sec, const struct pv_s
         TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "%d", v);
 }
 
+/* The parameter popup in the title's place, white text (the frame inverts the
+ * bar after it): stock's look and font, "Density=5/16". One call: every
+ * format takes (name, n, s1, i1, s2, i2), as many as it reads. -> 0 if the
+ * section has none for the slot (the title is drawn). */
+static int draw_popup(void *bmp, const struct pv_section *sec, const struct pv_slot *b)
+{
+    static const char *const sub[5] = { "", " 1", " 2", " 3", " 4" };
+    int fmt = b->fmt, v = sec->get(b), n = 0, i1 = v, i2 = 0, c;
+    const char *name = sec->full(b, &fmt, &v, &n), *f = "%s%s=%s%d", *s1 = "", *s2 = "";
+    if (!name)
+        return 0;
+    i1 = v;
+    PV_ASSERT(fmt != PV_F_TEXT || b->text);
+    if (fmt == PV_F_SIGNED) {
+        s1 = v > 0 ? "+" : "";
+    } else if (fmt == PV_F_TEXT || fmt == PV_F_SWITCH) {
+        f = "%s%s=%s";
+        s1 = fmt == PV_F_SWITCH ? (v ? "ON" : "OFF") : b->text[v < 0 ? 0 : v >= b->ntext ? b->ntext - 1 : v];
+    } else if (fmt == PV_F_NOTE) {
+        s1 = pv_pc[v % 12];
+        i1 = v / 12;
+    } else if (fmt == PV_F_FRAC) {
+        f = "%s%s=%s%d/%s%d";
+        i1 = v >> 8;
+        i2 = v & 0xff;
+    } else if (fmt == PV_F_CLUS || fmt == PV_F_CLUS2) {     /* Euclid, or how far to a cluster */
+        c = fmt == PV_F_CLUS2 ? v & 0x1ff : v;
+        f = c == GEN_ONE / 2 ? "%s%s=Euclid" : "%s%s=%s%d%%";
+        s1 = c < GEN_ONE / 2 ? (n ? "S" : "Start ") : (n ? "E" : "End ");  /* a split's: S18%, to fit */
+        i1 = (c < GEN_ONE / 2 ? GEN_ONE / 2 - c : c - GEN_ONE / 2) * 100 / (GEN_ONE / 2);
+    } else if (fmt == PV_F_LEN) {      /* its length, the change (+8) */
+        f = "%s%s=%s%d (%s%d)";
+        i1 = v & 0xff;
+        i2 = v >> 8;
+        s2 = i2 > 0 ? "+" : "";
+    }
+    TEXTF(bmp, FONT_MSG, 19, 56, -1, f, name, sub[n < 0 || n > 4 ? 0 : n], s1, i1, s2, i2);
+    return 1;
+}
+
 void seqp_draw(void *bmp, void *ctrl)
 {
     const struct pv_section *sec = sec_of(section);   /* open: always an installed one */
@@ -354,7 +411,9 @@ void seqp_draw(void *bmp, void *ctrl)
     FILLRECT(bmp, 0, 56, 0, 62, 1);
     FILLRECT(bmp, 13, 56, 13, 62, 1);
     TEXTF(bmp, FONT5, 3, 57, -1, "T%d", pv_track() + 1);
-    if (sec->title)
+    if (popup_ticks && sec->full && draw_popup(bmp, sec, &sec->slot[popup_slot]))
+        ;
+    else if (sec->title)
         sec->title(bmp);
     else
         TEXTBOX(bmp, FONT5, PV_TITLE_X, 57, 1, 0, "XXXXXXXXXX", "%s", sec->name);

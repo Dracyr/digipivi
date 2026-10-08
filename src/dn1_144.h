@@ -103,7 +103,16 @@
 /* ---- UI --------------------------------------------------------------- */
 #define DN_VIEW_INVALIDATE     0x400e539eu /* [V] void (View*) (1.43 0x400e512a)          */
 #define DN_VIEW_LEDS_DIRTY     0x400e53d6u /* [V] void (View*) (1.43 0x400e5162)          */
-#define DN_VIEW_POPUP          0x400e54a2u /* [D] (View*, std::string*, 0)                */
+#define DN_VIEW_POPUP          0x400e54a2u /* [V] bool (View*, shared_ptr<View>*, 0): pushes a view (decompiled; not a text popup) */
+/* The top-bar message (docs/findings/seqpage.md, "The parameter popup"): a page
+ * view's message object (+0x6c) holds a string the top bar shows for a while,
+ * sliding in (0x400b0fae), black on the white title bar: a page's full name on
+ * opening ("Multi-mode Filter (1/2)"), a turned parameter's "Frequency=105.50". */
+#define DN_MSG_SET             0x400ae202u /* [V] void (Msg*, std::string*): copy (32 chars), show 0x400ae1dc's ticks */
+#define DN_MSG_SETF            0x400ae25cu /* [D] void (Msg*, const char *fmt, ...): the same, formatted ("Knob %d: %s") */
+#define DN_MSG_TICKS           0x400ae1dcu /* [D] int (void): 120, 30 in song mode */
+#define DN_PARAM_KNOB          0x400452dau /* [V] a parameter page's encoder event: applies, then DN_MSG_SET "%s=%s" (long name, value) */
+#define DN_FONT_MSG            0x4022e088u /* [V] the top-bar message's font (mixed case; drawn at x 19, y 56) */
 #define DN_KEYDISP             0x40016fc0u /* [D] top-level key dispatcher (core ev_key)  */
 #define DN_MAINSCREEN_KEY      0x4003f3c8u /* [D] MainScreenView::consumeKeyEvent         */
 #define DN_GRID_KEY            0x4004704eu /* [D] PatternGridView::consumeKeyEvent        */
@@ -181,7 +190,8 @@
 #define DN_MODCONF_SET_DEST    0x400ab800u /* [V] void (SoundModConf*, slot, descriptor index); notifies */
 #define DN_MODCONF_GET_DEST    0x400ab66eu /* [D] */
 #define DN_MODCONF_GET_DEPTH   0x400ab760u /* [D] */
-#define DN_PARAM_DESC_TABLE    0x4018d454u /* [D] 182 x 60-byte descriptors; +0x24 mod flags */
+#define DN_PARAM_DESC_TABLE    0x4018d454u /* [D] 182 x 60-byte descriptors; +0x24 mod flags; [V] +0x28 the long name
+                                              ("Attack Time"), +0x2c its group ("Amp"), +0x30 the short ("ATK") */
 #define DN_MODDEST_LIST        0x40021cecu /* [D] vector<int> (ParameterSet*, u32 flagmask) */
 #define DN_MODFLAG_CTRL        0x200       /* [V] controllers' list; LFO2 0x600, LFO1 0xe00 [V] */
 

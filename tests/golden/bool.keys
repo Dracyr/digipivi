@@ -7,7 +7,7 @@
 include tests/golden/_open.keys
 turn A +1
 wait 300
-turn D +2
+turn D +5
 wait 1500
 snap bool2
 tap SYN1

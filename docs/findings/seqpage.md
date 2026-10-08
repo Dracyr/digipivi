@@ -63,6 +63,49 @@ menu's "..." is `textbox(bmp, FONT5, x+19, y+2, 2, 0, 0, "...")`. Three
 more fonts are referenced by the stock text routines (1.43 0x402309c4,
 0x40231f58, 0x4022eb58; 1.44 +0x400) [D, not tried].
 
+## 2a. The parameter popup: stock's top-bar message (OS 1.44)
+
+UX review item 10 (EUCLID's E-H knobs showed nothing). Found with Ghidra (the project
+`out/ghidra`, folder os144, of the main repo) and digiemu tracing (probes in the session
+scratchpad: every call of the text routines, and of chosen addresses, with their strings).
+
+- **What stock does** [V] (emulator, FLTR page, `turn E +8`): the top bar's white title shows
+  `Frequency=105.50`, the parameter's long name, `=`, its value, black text, sliding up into
+  the bar, for ~4 s after the last change; the knob's own label shows its value meanwhile
+  (`FREQ` reads `105.50`). Opening a page shows its long name there the same way
+  (`Multi-mode Filter (1/2)`). Two detents (one 4-count event each in digiemu) did not
+  change FREQ: the encoder accumulator `0x400dbfe6` (acceleration) returned 0, and no
+  message; eight did.
+- **The message object** [V]: a page view holds it at `+0x6c` (here `0x41a5b6a0`, the same
+  for the page title and the parameter). `0x400ae202(msg, std::string*)` copies the string
+  (cut to 32 chars) to `msg+0x48`, sets `msg+0x4c` to `0x400ae1dc()`'s ticks (120; 30 in
+  song mode) and marks it dirty (`0x400ac29c`: `msg+0x38 = 1`); `msg+0x45` locks it.
+  `0x400ae25c(msg, fmt, ...)` formats first (`Knob %d: %s` in the control-all mode). Seen
+  called with both strings above; decompiled.
+- **Who sets it** [V]: `0x400452da`, a parameter page's encoder event: the accumulator, the
+  page's apply (vtable +0x5c), then `"%s=%s"` (the long name via vtable +0x58, the value
+  string `0x40089a02(param, value)`) and `0x400ae202`; for encoders 10+ (not A-H) it tries
+  `"%s:%s"` with the group first if it fits 110 px.
+- **Who draws it** [V]: `0x400b0fae..0x400b1014` (not a function in the analysis), with
+  `0x400de0b8(bmp, font 0x4022e088, x 19, y 0x41 -> 0x38, 16, std::string*)`: the font is
+  the mixed-case one at `0x4022e088` (DN_FONT_MSG).
+- **Parameter descriptors** [V]: `0x4018d454`, 182 x 60 bytes: +0x28 the long name
+  (`Attack Time`), +0x2c its group (`Amp`), +0x30 the short name (`ATK`), +0x34 a formatter
+  (dumped, and read at +0x28 by the routines above).
+
+**Why the page does not call it** [D]: the message belongs to the stock view under the page
+(an overlay, section 3, clears the whole frame after `drawAll`), so the stock bar would draw
+it under ours; reaching it means finding the view under the page (any view: the SOUND menu,
+the TRIG page ...) and building a `std::string` with the firmware's allocator (a mutex: UI
+task only). **Our equivalent** (pvbase `seqpage.c`, `draw_popup`): the frame shows the slot
+turned last in the title's place for `PV_POPUP_TICKS` (120, stock's), in stock's font and
+place (`textf` with `0x4022e088` at x 19, y 56, inverted with the bar): the section's
+`full()` gives the full name (and a split/layer number) and the value as the slot shows it,
+DENS as the hits a split plays (`Density Split 2=10/32`), CLUS as `Euclid` or `Start 40%` /
+`End 40%` (a split's `S40%` / `E40%`: `Cluster Split 1=Start 18%` ran past the bar's end).
+No slide-in. A change of section, track or a close ends it. Every section of
+pveuclid and pvturing has names (docs/findings/pitch.md, "Defaults and the page").
+
 ## 3. The page: overlay mode (A) vs a firmware View (B)
 
 **B, a real View**, would need: a C++-shaped object with the `View` base

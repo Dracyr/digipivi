@@ -156,6 +156,10 @@ PV's decisions on `../digipivi-ux/docs/findings/ux-review.md` (TURING 2/5), 2026
 - **Saves**: blocks are version 2; a version 1 block (0.11) loads onto 0.11's defaults (ANCH
   0, MODE SPLT4 in pveuclid) and its ANCH, in loops, as 16 steps each (`pd_prior`,
   `src/pdblock.h`). [V] host (`check_pd_split`).
+- **Full names** (the parameter popup, docs/findings/seqpage.md): SHIFT REG Pitch Mode,
+  Register Length, Probability, Interval Size (DLTA), Direction (RHO), Range Edge (WIN),
+  Anchor Steps, Seed; QUANTIZER Pitch Trigs, Scale, Modal Shift, Range Octaves, Fifths (KEY
+  and KBD are read only: no popup).
 
 ### Regrouping SHIFT REG and QUANTIZER [O] (proposal, not built)
 

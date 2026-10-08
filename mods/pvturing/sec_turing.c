@@ -49,6 +49,11 @@ static const struct pv_slot shift_slot[8] = {
     {"ANCH", K_MAIN, TP_P_ANCHOR, 1, PV_F_NUM, 0, 0, 0},
     {"SEED", K_MAIN, TP_SR_SEED, 1, PV_F_NUM, 0, 0, 0},
 };
+/* the popup's full names, by slot (docs/findings/pitch.md, "The page") */
+static const char *const shift_full[8] = {
+    "Pitch Mode", "Register Length", "Probability", "Interval Size",
+    "Direction", "Range Edge", "Anchor Steps", "Seed"
+};
 static const struct pv_slot quant_slot[8] = {
     {"PTCH", K_MAIN, TP_PITCH, 1, TXT(t_ptch)},
     {"SCAL", K_SCALE, TP_P_SCALE, 1, TXT(t_scale)},
@@ -59,6 +64,10 @@ static const struct pv_slot quant_slot[8] = {
     {"KBD", K_INFO, 1, 0, TXT(t_kbd)},              /* the keyboard's scale */
     {"-", K_NONE, 0, 0, PV_F_NUM, 0, 0, 0},
 };
+static const char *const quant_full[8] = {
+    "Pitch Trigs", "Scale", "Modal Shift", "Range Octaves", "Fifths", 0, 0, 0
+};
+
 /* SCAL KBD over a chromatic keyboard: plays TUR_KBD_FALLBACK's scale */
 static int kbd_fallback(int t)
 {
@@ -132,6 +141,18 @@ static const char *quant_label(const struct pv_slot *b)
     return b->kind == K_INFO && b->param && kbd_fallback(pv_track()) ? "CHRO>" : 0;
 }
 
+static const char *shift_name(const struct pv_slot *b, int *fmt, int *v, int *n)
+{
+    (void)fmt; (void)v; (void)n;
+    return shift_full[b - shift_slot];
+}
+
+static const char *quant_name(const struct pv_slot *b, int *fmt, int *v, int *n)
+{
+    (void)fmt; (void)v; (void)n;
+    return quant_full[b - quant_slot];   /* KEY, KBD: read only, nothing turned */
+}
+
 static void shift_push(int i, int down, int func, int tap)
 {
     (void)func; (void)tap;
@@ -171,12 +192,12 @@ static void shift_draw(void *bmp)
 const struct pv_section sec_shift = {
     .name = "SHIFT REG", .slot = shift_slot, .rows = 2,
     .get = get, .add = add, .applies = applies, .label = shift_label,
-    .draw = shift_draw, .push = shift_push, .close = kill_off, .per_step = 1, .page = 2,
+    .draw = shift_draw, .push = shift_push, .close = kill_off, .full = shift_name, .per_step = 1, .page = 2,
 };
 
 const struct pv_section sec_quant = {
     .name = "QUANTIZER", .slot = quant_slot, .rows = 2,
-    .get = get, .add = add, .applies = applies, .label = quant_label, .page = 3,
+    .get = get, .add = add, .applies = applies, .label = quant_label, .full = quant_name, .page = 3,
 };
 
 /* the Mod Menu entry (core_menu): the page on SHIFT REG */

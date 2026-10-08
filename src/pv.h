@@ -124,6 +124,7 @@ extern const struct pv_register *const pv_register[];
 #define PV_KEY_YES  13
 #define PV_KEY_NO   14
 #define PV_SW_TICKS 30                  /* ~1 s of UI ticks: a switch's ON/OFF, an error */
+#define PV_POPUP_TICKS 120              /* ~4 s: the parameter popup, as stock's (0x400ae1dc) */
 #define PV_TITLE_X 72                   /* a title's centre (on the bar, x 16-127; y 57) */
 
 /* a slot's value as drawn: the section's get() */
@@ -167,6 +168,12 @@ struct pv_section {
     void (*again)(void);                /* its key pressed with it shown */
     void (*close)(void);                /* the page closed */
     int (*tick)(int shown);             /* every UI tick, page open or not: 1 redraw */
+    /* The parameter popup: the slot turned last, in the title bar for
+     * PV_POPUP_TICKS as stock shows a parameter ("Frequency=105.50"): its
+     * full name, *n after it (1-4: " 2"; 0 none), "=", the value as *fmt
+     * shows *v (PV_F_*; preset: b->fmt and get(b); PV_F_TEXT reads
+     * b->text). -> the full name, or 0: no popup (the title stays). */
+    const char *(*full)(const struct pv_slot *b, int *fmt, int *v, int *n);
     unsigned char per_step;             /* redraw at every step played */
     unsigned char page;                 /* its page key: 0 TRIG .. 5 LFO */
 };

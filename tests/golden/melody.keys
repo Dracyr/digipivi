@@ -1,6 +1,7 @@
 # QUANTIZER (FLTR): PTCH TRIG, the generated trigs play the register's
-# melody in the scale (SCAL), KEY its key; FIFT moves it round the circle of
-# fifths, RNGE its range in octaves; PTCH REPL: every trig that fires plays
+# melody in the scale (SCAL: KBD first, the factory keyboard's chromatic
+# scale played as its minor pentatonic; two detents right: MAJ), KEY its
+# key; FIFT moves it round the circle of fifths, RNGE its range in octaves; PTCH REPL: every trig that fires plays
 # the register's note, the track's own trigs too. Notes in the golden fires.
 include tests/golden/_open.keys
 turn A +1
@@ -14,7 +15,7 @@ snap ptch-trig
 tap PLAY
 steps 23
 snap playing-trig
-turn B -1
+turn B +2
 steps 2
 snap scale
 turn E +2

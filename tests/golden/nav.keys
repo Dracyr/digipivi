@@ -64,7 +64,7 @@ wait 300
 tap YES
 wait 1000
 tap PTN
-wait 1000
+wait 3000            # past the stock title's slide behind the popup (timing-free)
 snap ptn-closes
 tap NO
 wait 1000

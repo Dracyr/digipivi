@@ -1,4 +1,4 @@
-# MODE (EUCLID D) SPLT1-4: the loop in 1-4 splits one after another, their
+# MODE (EUCLID D) SPLT1-4 (SPLT1 the default): the loop in 1-4 splits one after another, their
 # bounds as ticks in the pattern. SYN1 opens SPLIT 1 and steps through the
 # splits in play (SPLIT n/m); a split's DENS (the pulses its offset adds), LEN
 # (steps over an even share and its length; the next length every 3
@@ -8,12 +8,6 @@
 # it. Then a loop of SPLT2 playing.
 include tests/golden/_open.keys
 turn A +1
-wait 300
-turn D -1
-wait 300
-turn D -1
-wait 300
-turn D -1
 wait 300
 snap splt1
 turn D +1
