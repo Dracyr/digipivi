@@ -50,8 +50,7 @@ static void apply_key(int t)
     unsigned short m = 0;
     if (q->scale == PITCH_MASK) {     /* KBD: the keyboard's ROOT, also when chromatic */
         root = tr->kroot % 12;
-        if (tr->kscale >= 0 && tr->kscale < TUR_KBD_SCALES)
-            m = tur_kbd_mask[(int)tr->kscale];
+        m = tur_kbd_mask[tr->kscale >= 0 && tr->kscale < TUR_KBD_SCALES ? tr->kscale : TUR_KBD_FALLBACK];
     }
     if (q->root == root && q->base == note - note % 12 && q->kmask == m)
         return;
@@ -95,7 +94,7 @@ void tur_init(const struct live_clock *clocks)
          * (KBD); root and base from the track's NOTE (tur_set_note), 60 until
          * the glue says */
         q->scale = PITCH_MASK;
-        q->kmask = 0;
+        q->kmask = tur_kbd_mask[TUR_KBD_FALLBACK];     /* the keyboard chromatic until the glue says */
         q->modal = q->fifths = 0;
         q->root = TUR_DEFAULT_NOTE % 12;
         q->base = TUR_DEFAULT_NOTE - TUR_DEFAULT_NOTE % 12;
@@ -103,7 +102,8 @@ void tur_init(const struct live_clock *clocks)
         q->mode = PITCH_INTERVALS;
         q->delta = q->rho = PITCH_CENTRE;
         q->window = PITCH_WRAP;
-        q->anchor = q->invert = q->stretch = 0;
+        q->anchor = TUR_ANCHOR_DEFAULT;         /* WALK comes back every 64 steps */
+        q->invert = q->stretch = 0;
     }
 }
 
@@ -168,7 +168,7 @@ int tur_set(int t, int param, int v)
     case TP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); q->delta = (signed char)v; break;
     case TP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); q->rho = (signed char)v; break;
     case TP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); q->window = (signed char)v; break;
-    case TP_P_ANCHOR: v = clampi(v, 0, 12); q->anchor = (signed char)v; break;
+    case TP_P_ANCHOR: v = clampi(v, 0, TUR_ANCHOR_MAX); q->anchor = (signed char)v; break;
     default:          return 0;
     }
     tur_gen++;

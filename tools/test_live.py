@@ -445,6 +445,26 @@ def check_seed_note(g, fails):
     g.live_init()
     if g.live_get(1, L.SR_SEED) != 0 or g.live_get(1, L.MODE) != 0:
         fails.append('0.8 defaults: SEED %d MODE %d' % (g.live_get(1, L.SR_SEED), g.live_get(1, L.MODE)))
+    if g.live_get(1, L.P_ANCHOR) != 64:
+        fails.append('0.12 defaults: ANCH %d (want 64)' % g.live_get(1, L.P_ANCHOR))
+    # 0.12: WALK with a locked register comes back every ANCH steps: the melody repeats
+    # every 64 steps on a 16-step track (and drifts with ANCH 0); a chromatic keyboard
+    # under SCAL KBD plays its minor pentatonic on its ROOT (the model, which the
+    # scenarios hold the C to)
+    for anchor, want_period in ((64, True), (0, False)):
+        tr = L.Track(1)
+        tr.p[L.ON] = tr.p[L.PITCH] = 1
+        tr.p[L.SR_SEED] = 77
+        tr.p[L.P_ANCHOR] = anchor
+        tr.set_kbd(-1, 67)
+        sr, c, notes = L.new_sr(tr.p, 1), (0, 0), []
+        for _ in range(8):
+            _, n, sr, c = tr.loop(sr, c, 16)
+            notes += n
+        if (notes[:64] == notes[64:]) != want_period:
+            fails.append('locked WALK, ANCH %d: 64-step period %s' % (anchor, notes[:64] == notes[64:]))
+        if any((x - 67) % 12 not in (0, 3, 5, 7, 10) for x in notes):
+            fails.append('KBD on a chromatic keyboard: notes off G minor pentatonic: %s' % notes[:16])
     g.live_set(1, L.ON, 1)
     want = L.entropy_seed(val[0])
     if g.live_get(1, L.SR_SEED) != want:
@@ -520,8 +540,9 @@ void seqpage_open(int k) { (void)k; seqpage_open_calls++; }
 
 def check_pd_split(fails):
     """The split mods' project blocks (pveuclid 'PVEU', pvturing 'PVTU'; src/pdblock.h) on the
-    host: version 1, sparse, never EP_LEN, TP_P_ROOT or TP_P_BASE; a seed rolled at ON is in
-    pvturing's block; a round trip restores both; another version is not read."""
+    host: sparse, never EP_LEN, TP_P_ROOT or TP_P_BASE; a seed rolled at ON is in pvturing's
+    block; a round trip restores both; a version 1 'PVTU' block (0.11) loads onto 0.11's
+    defaults (ANCH 0, its ANCH in loops of 16 steps); another version is not read."""
     import re
     P = {}
     for hdr, enum, pre in (('euc.h', 'euc_param', 'EP'), ('euc.h', 'euc_part_param', 'EPP'), ('tur.h', 'tur_param', 'TP')):
@@ -565,7 +586,7 @@ def check_pd_split(fails):
 
     loaded(0)
     ticks()
-    if entries(eu) != (1, set()) or entries(tu) != (1, set()):
+    if entries(eu) != (1, set()) or entries(tu) != (2, set()):
         fails.append('pd split: fresh engines pack %r %r' % (entries(eu), entries(tu)))
     h.euc_set(0, EP['DENS'], 96)
     h.euc_set(1, EP['ON'], 1)                   # takes a seed (through pv_register's use)
@@ -580,7 +601,7 @@ def check_pd_split(fails):
     pf = EP['ROT'] + 1 + 1 * len(EPP) + EPP['DENS']
     want_e = {(0 << 6 | EP['DENS'], 96), (1 << 6 | EP['ON'], 1), (3 << 6 | EP['MODE'], 1), (2 << 6 | pf, 0xffd8)}
     want_t = {(1 << 6 | TP['SR_SEED'], seed), (0 << 6 | TP['P_FIFTHS'], 2), (2 << 6 | TP['PITCH'], 2)}
-    if entries(eu) != (1, want_e) or entries(tu) != (1, want_t):
+    if entries(eu) != (1, want_e) or entries(tu) != (2, want_t):
         fails.append('pd split: blocks %r %r, want %r %r' % (entries(eu), entries(tu), want_e, want_t))
     saved_e, saved_t = bytes(eu), bytes(tu)
     val[0] = 5                                  # a load must not keep a new roll
@@ -595,6 +616,16 @@ def check_pd_split(fails):
             or h.tur_get(1, TP['SR_SEED']) != seed or h.tur_get(0, TP['P_FIFTHS']) != 2
             or h.tur_get(2, TP['PITCH']) != 2 or h.tur_get(2, TP['SR_SEED']) != 0):
         fails.append('pd split: a round trip did not restore (seed %d)' % h.tur_get(1, TP['SR_SEED']))
+    # 0.11's 'PVTU' block: version 1, on 0.11's defaults
+    loaded(0)
+    tu[0], tu[1], tu[2], tu[3], tu[4] = 1, 1, 2 << 6 | TP['P_ANCHOR'], 0, 3
+    loaded(1)
+    if h.tur_get(2, TP['P_ANCHOR']) != 48 or h.tur_get(1, TP['P_ANCHOR']) != 0:
+        fails.append('pd split: a v1 block: ANCH %d/%d (want 48/0)'
+                     % (h.tur_get(2, TP['P_ANCHOR']), h.tur_get(1, TP['P_ANCHOR'])))
+    h.tur_set(1, TP['P_ANCHOR'], 3)             # after the load: steps again
+    if h.tur_get(1, TP['P_ANCHOR']) != 3:
+        fails.append('pd split: ANCH still read as loops after a v1 load')
     for v in (0, 2, 3):                         # not ours: the defaults
         eu[0], eu[1], eu[2], eu[3], eu[4] = v, 1, EP['DENS'], 0, 99
         loaded(1)

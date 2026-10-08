@@ -17,7 +17,14 @@
 #define TUR_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH) */
 #define TUR_DEFAULT_NOTE 60
 #define TUR_KBD_SCALES 35
-
+/* SCAL KBD with the keyboard chromatic (the factory project's): the keyboard's
+ * minor pentatonic (PNMI) on its ROOT, so the default melody is in a key.
+ * No semitones, so a random walk never lands a half step off the root or
+ * another melody note, and its b3 and b7 sit under minor and dominant
+ * harmony alike (docs/findings/pitch.md, "Defaults"). */
+#define TUR_KBD_FALLBACK 7
+#define TUR_ANCHOR_MAX 64               /* ANCH: steps, up to a 64-step pattern */
+#define TUR_ANCHOR_DEFAULT 64
 /* track parameters */
 enum tur_param {
     TP_SR_LEN,   /* shift register length 1..32 */
@@ -26,9 +33,9 @@ enum tur_param {
                   * taken yet: the register runs on seed 1 + track until tur_use takes
                   * one from the entropy source (tur_set_entropy) */
     TP_PITCH,    /* enum tur_pitch: which trigs play the register's note */
-    TP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour) */
+    TP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour; the page: ABS / WALK) */
     TP_P_SCALE,  /* enum pitch_scale; PITCH_MASK (8, the default) = KBD: the track's
-                  * keyboard scale (tur_set_kbd) */
+                  * keyboard scale (tur_set_kbd), TUR_KBD_FALLBACK's when chromatic */
     TP_P_ROOT,   /* 0..11: from the track's NOTE or keyboard ROOT, not saved */
     TP_P_BASE,   /* MIDI base note: from the NOTE (an octave), not saved */
     TP_P_MODAL,  /* modal shift */
@@ -38,7 +45,7 @@ enum tur_param {
     TP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
     TP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
     TP_P_WINDOW, /* intervals: enum pitch_window */
-    TP_P_ANCHOR, /* intervals: back to the centre every N loops, 0 never */
+    TP_P_ANCHOR, /* intervals: back to the centre every N steps, 0 never, 0..TUR_ANCHOR_MAX */
     TP_COUNT
 };
 

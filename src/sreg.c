@@ -36,15 +36,15 @@ void sreg_reset(struct sreg_track *r, int srlen, unsigned seed)
     }
 }
 
-/* One step: the loop's anchor at step 0, a tick at the probability, the
+/* One step: the anchor (every ANCH steps), a tick at the probability, the
  * write switch, the contour (pitch on). -> the step's note (note set and
  * pitch on), or -1. Catching up needs the state only, not the note. */
-static int run_step(const struct sreg_track *r, struct gen_sr *s, struct pitch_contour *c, int i, int note)
+static int run_step(const struct sreg_track *r, struct gen_sr *s, struct pitch_contour *c, int note)
 {
     int x;
     s->prob = r->prob;
-    if (r->pitch && i == 0)
-        pitch_contour_cycle(&r->pq, c);
+    if (r->pitch)
+        pitch_contour_anchor(&r->pq, c);
     gen_sr_tick(s);                     /* as pitch_step, with the write switch between */
     if (r->write0)
         s->bits &= ~1u;                 /* the new bit, at the head, written 0 */
@@ -66,7 +66,7 @@ void sreg_catch_up(struct sreg_track *r, const struct live_clock *ck)
         return;
     if (par != r->seen) {               /* a wrap: finish our loop */
         for (i = r->now + 1; i < r->len; i++)
-            run_step(r, &r->sr_now, &r->pc_now, i, 0);
+            run_step(r, &r->sr_now, &r->pc_now, 0);
         r->now = -1;
         r->seen = par;
         r->dirty = 1;                   /* the next loop's buffer is to build */
@@ -74,7 +74,7 @@ void sreg_catch_up(struct sreg_track *r, const struct live_clock *ck)
     if (last >= (unsigned)r->len)
         last = (unsigned)r->len - 1;
     for (i = r->now + 1; i <= (int)last; i++)
-        run_step(r, &r->sr_now, &r->pc_now, i, 0);
+        run_step(r, &r->sr_now, &r->pc_now, 0);
     if ((int)last > r->now)
         r->now = (int)last;
 }
@@ -103,13 +103,13 @@ static void rebuild(struct sreg_track *r, unsigned par)
     sr_copy(&s, &r->sr_now);
     pc_copy(&c, &r->pc_now);
     for (i = from; i < len; i++) {
-        x = run_step(r, &s, &c, i, 1);
+        x = run_step(r, &s, &c, 1);
         bc[i] = s.bits;
         if (x >= 0)
             nc[i] = (unsigned char)x;
     }
     for (i = 0; i < len; i++) {
-        x = run_step(r, &s, &c, i, 1);
+        x = run_step(r, &s, &c, 1);
         bn[i] = s.bits;
         if (x >= 0)
             nn[i] = (unsigned char)x;

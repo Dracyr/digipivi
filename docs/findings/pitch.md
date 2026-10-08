@@ -131,8 +131,63 @@ ColdFire (`-mcpu=54455 -O2 -ffreestanding`): text 3426 bytes, of which 1328 roda
 (interval table 1224, scales 104), so about 2.1 KB of code; no data or bss; the only
 undefined symbol is `gen_sr_tick` (gen.c).
 
+## Defaults and the page (0.12, after the UX review)
+
+PV's decisions on `../digipivi-ux/docs/findings/ux-review.md` (TURING 2/5), 2026-10-08:
+
+- **SCAL KBD over a chromatic keyboard** plays the keyboard's **minor pentatonic** (PNMI,
+  `TUR_KBD_FALLBACK`) on its ROOT. The factory project's keyboard is chromatic, so the default
+  melody was chromatic (fires 85, 82, 85, 77 ...). Why PNMI: no semitones, so a random walk
+  never lands a half step from the root or from another melody note; its b3 and b7 sit under
+  minor and dominant chords, the commonest harmony here, where a major pentatonic's 3rd
+  clashes with a minor chord; and it is the keyboard's own scale, so the root stays the
+  keyboard's ROOT and turning the keyboard to a real scale replaces it. QUANTIZER's KBD slot
+  reads `CHRO>` over `PNMI` while the fallback plays. [V] host: `test_live.py` (every note of
+  8 loops on G minor pentatonic; 1500 scenarios C vs model with the fallback).
+- **SCAL lists KBD first**, so the first turn right leaves it (it was last: a dead knob).
+  Only the page's order: the engine's numbers (and the saves) keep `PITCH_MASK` = 8.
+- **P.MODE INT is WALK**: the intervals mode walks the note, so a locked register (PROB 256)
+  transposes every cycle by design. **ANCH counts steps, 64 by default** (0.11: loops, 0
+  never): `pitch_contour_anchor` puts the contour back to the centre before every 64th step's
+  tick, so a locked register of LEN L repeats its melody every 64 steps when L divides 64,
+  whatever the track's length (a loop count would give 64 steps only on a 16-step track).
+  `pitch_loop`/`pitch_contour_cycle` (the pv.wtf port) keep loops. ANCH 0..64, 0 never.
+  [V] host: the 64-step period with ANCH 64 and the drift with ANCH 0 (`test_live.py`).
+- **Saves**: 'PVTU' blocks are version 2; a version 1 block (0.11) loads onto 0.11's
+  defaults (ANCH 0) and its ANCH, in loops, as 16 steps each (`pd_prior`,
+  `src/pdblock.h`). [V] host (`check_pd_split`).
+
+### Regrouping SHIFT REG and QUANTIZER [O] (proposal, not built)
+
+PV: some of QUANTIZER belongs on SHIFT REG and the other way round. By what each parameter
+shapes:
+
+| parameter | now on | shapes |
+|---|---|---|
+| LEN, PROB, SEED, KILL (PROB's push) | SHIFT REG | the bits: the register itself, also what pveuclid's SR parts play |
+| PTCH (OFF/TRIG/REPL) | QUANTIZER | where the register goes: which trigs take its note |
+| P.MODE, DLTA, RHO, WIN, ANCH | SHIFT REG | bits -> scale degree (ABS: the value; WALK: intervals, edges, anchor) |
+| SCAL, MODE (modal), RNGE, FIFT, KEY, KBD | QUANTIZER | degree -> note (scale, rotation, range, transpose, key) |
+
+So SHIFT REG mixes the register (3 knobs) with the walk (5), and QUANTIZER holds the
+register's routing (PTCH). Proposal, in signal order bits -> degrees -> notes:
+
+- **SHIFT REG** (SYN2): PTCH LEN PROB SEED, the bits strip below (row 2's place, taller).
+  Everything that makes or routes bits; KILL stays on PROB's push.
+- **WALK** (AMP, a new section key; free today): P.MODE DLTA RHO WIN / ANCH, room for a
+  contour preview (the next loop's degrees). Bits -> degrees.
+- **QUANTIZER** (FLTR): SCAL MODE RNGE FIFT / KEY KBD. Degrees -> notes.
+
+The variant without a new key: QUANTIZER takes P.MODE DLTA RHO WIN ANCH on two sub-pages
+(FLTR again steps them, as SYN1 steps the splits). The AMP key reads better (one job per
+key) and keeps every knob one press away. Either way the engine, its parameter numbers and
+the saves stay; only the page's slot tables move (`mods/pvturing/sec_turing.c`). Also open
+from the review: PROB's value as LOCK/RND/INV words at 256/128/0, and MODE (modal) renamed
+so it does not share EUCLID's MODE name.
+
 ## Open
 
+- [O] The regrouping above.
 - [O] Where the note goes: the second hook where the sequencer reads the firing trig's note
   (ideas.md, "Generators produce rhythm and pitch"), or note locks in freeze mode.
 - [O] Displace (octave mutation) if mutation is ported.

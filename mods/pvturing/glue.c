@@ -42,13 +42,26 @@ static int pd_skip(int f)
     return f == TP_P_ROOT || f == TP_P_BASE;
 }
 
+static int pd_v1;                       /* a version 1 block is being read */
+
 static void pd_set(int t, int f, int v)
 {
+    if (pd_v1 && f == TP_P_ANCHOR)
+        v *= 16;                        /* 0.11 counted loops: as steps of a 16-step loop */
     tur_set(t, f, v);
 }
 
-static const struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 1,
-                         tur_get, pd_set, pd_skip, &pd_full };
+/* Version 1 (0.11): ANCH 0 (never) by default, in loops. */
+static void pd_prior(int on)
+{
+    int t;
+    pd_v1 = on;
+    for (t = 0; on && t < PDB_TRACKS; t++)
+        tur_set(t, TP_P_ANCHOR, 0);
+}
+
+static const struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 2,
+                         tur_get, pd_set, pd_skip, &pd_full, pd_prior };
 
 static void init(void)
 {

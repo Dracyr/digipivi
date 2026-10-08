@@ -4,12 +4,16 @@
  *   SHIFT REG (SYN2): P.MODE LEN PROB DLTA / RHO WIN ANCH SEED; the
  *                     register's bits (newest left) at the step playing.
  *                     PROB's push (C) held writes 0 at the register's head
- *                     (KILL).
+ *                     (KILL). P.MODE ABS: the register's bits are the note;
+ *                     WALK (PITCH_INTERVALS): they move the note by an
+ *                     interval, back to the centre every ANCH steps (64).
  *   QUANTIZER (FLTR): PTCH SCAL MODE RNGE / FIFT KEY KBD - (PTCH: OFF, TRIG
  *                     generated trigs, REPL every trig: enum tur_pitch)
- *                     (SCAL: our 8 scales or KBD, the default: the track's
- *                     keyboard scale; KEY, KBD: read only, the key the
- *                     melody is in and the keyboard's scale). RNGE is in
+ *                     (SCAL: KBD, the default and first: the track's
+ *                     keyboard scale, its minor pentatonic when chromatic
+ *                     (KBD then reads CHRO> PNMI), or our 8 scales; KEY,
+ *                     KBD: read only, the key the melody is in and the
+ *                     keyboard's scale). RNGE is in
  *                     octaves (1-5 = 12-60 semitones). The octave is the
  *                     track's NOTE (TRIG page), the root the keyboard's
  *                     ROOT (SCAL KBD with a keyboard scale) or the NOTE's;
@@ -19,13 +23,14 @@
 #include "pv.h"
 #include "tur.h"
 
-enum { K_MAIN, K_RANGE, K_NONE, K_INFO };
+enum { K_MAIN, K_RANGE, K_NONE, K_INFO, K_SCALE };
 #define SLOT_PROB 2                     /* SHIFT REG C */
 
 static const char *const t_ptch[] = { "OFF", "TRIG", "REPL" };          /* enum tur_pitch */
-static const char *const t_pmode[] = { "ABS", "INT" };                  /* PITCH_ABSOLUTE.. */
+static const char *const t_pmode[] = { "ABS", "WALK" };                 /* PITCH_ABSOLUTE.. */
 static const char *const t_win[] = { "WRAP", "FOLD", "CLMP" };          /* PITCH_WRAP.. */
-static const char *const t_scale[] = { "CHRO", "MAJ", "HMIN", "MMIN", "PENT", "BLUE", "WHOL", "DIM", "KBD" };
+/* K_SCALE: KBD (PITCH_MASK) first, so the first turn right leaves it; then enum pitch_scale */
+static const char *const t_scale[] = { "KBD", "CHRO", "MAJ", "HMIN", "MMIN", "PENT", "BLUE", "WHOL", "DIM" };
 /* the keyboard's scales, the firmware's own short names (DN_KB_SCALE_SHORT), [SCALE + 1] */
 static const char *const t_kbd[TUR_KBD_SCALES + 1] = {
     "CHRO", "ION", "DOR", "PHRY", "LYD", "MIXO", "AEOL", "LOCR", "PNMI", "PNMA", "MLMI", "HRMI",
@@ -46,7 +51,7 @@ static const struct pv_slot shift_slot[8] = {
 };
 static const struct pv_slot quant_slot[8] = {
     {"PTCH", K_MAIN, TP_PITCH, 1, TXT(t_ptch)},
-    {"SCAL", K_MAIN, TP_P_SCALE, 1, TXT(t_scale)},
+    {"SCAL", K_SCALE, TP_P_SCALE, 1, TXT(t_scale)},
     {"MODE", K_MAIN, TP_P_MODAL, 1, PV_F_NUM, 0, 0, 0},
     {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_NUM, 0, 0, 0},
     {"FIFT", K_MAIN, TP_P_FIFTHS, 1, PV_F_SIGNED, 0, 0, 0},
@@ -54,15 +59,24 @@ static const struct pv_slot quant_slot[8] = {
     {"KBD", K_INFO, 1, 0, TXT(t_kbd)},              /* the keyboard's scale */
     {"-", K_NONE, 0, 0, PV_F_NUM, 0, 0, 0},
 };
+/* SCAL KBD over a chromatic keyboard: plays TUR_KBD_FALLBACK's scale */
+static int kbd_fallback(int t)
+{
+    return tur_get(t, TP_P_SCALE) == PITCH_MASK && tur_tracks[t].kscale < 0;
+}
 
 static int kill_track1;                 /* the track PROB's push writes 0s on, + 1; 0 none */
 
 static int get(const struct pv_slot *b)
 {
     int t = pv_track(), v;
-    if (b->kind == K_INFO && b->param) {    /* KBD */
-        v = tur_tracks[t].kscale + 1;
+    if (b->kind == K_INFO && b->param) {    /* KBD: the scale it plays */
+        v = kbd_fallback(t) ? TUR_KBD_FALLBACK + 1 : tur_tracks[t].kscale + 1;
         return v < 0 || v > TUR_KBD_SCALES ? 0 : v;
+    }
+    if (b->kind == K_SCALE) {           /* KBD first */
+        v = tur_get(t, b->param);
+        return v == PITCH_MASK ? 0 : v + 1;
     }
     if (b->kind == K_INFO) {            /* KEY: base + root + FIFT's shift, as pitch.c's to_note */
         int f = tur_get(t, TP_P_FIFTHS) * 7 % 12;
@@ -91,6 +105,12 @@ static void add(const struct pv_slot *b, int steps)
         tur_set(pv_track(), b->param, 12 * (v < 1 ? 1 : v > 5 ? 5 : v));
         return;
     }
+    if (b->kind == K_SCALE) {
+        v = get(b) + steps;
+        v = v < 0 ? 0 : v > PITCH_MASK ? PITCH_MASK : v;
+        tur_set(pv_track(), b->param, v == 0 ? PITCH_MASK : v - 1);
+        return;
+    }
     tur_set(pv_track(), b->param, tur_get(pv_track(), b->param) + steps * b->mult);
 }
 
@@ -104,6 +124,12 @@ static void kill_off(void)
 static const char *shift_label(const struct pv_slot *b)
 {
     return b == &shift_slot[SLOT_PROB] && kill_track1 ? "KILL" : 0;
+}
+
+/* KBD's name says when a chromatic keyboard was swapped for its fallback */
+static const char *quant_label(const struct pv_slot *b)
+{
+    return b->kind == K_INFO && b->param && kbd_fallback(pv_track()) ? "CHRO>" : 0;
 }
 
 static void shift_push(int i, int down, int func, int tap)
@@ -150,7 +176,7 @@ const struct pv_section sec_shift = {
 
 const struct pv_section sec_quant = {
     .name = "QUANTIZER", .slot = quant_slot, .rows = 2,
-    .get = get, .add = add, .applies = applies, .page = 3,
+    .get = get, .add = add, .applies = applies, .label = quant_label, .page = 3,
 };
 
 /* the Mod Menu entry (core_menu): the page on SHIFT REG */

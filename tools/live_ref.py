@@ -7,8 +7,8 @@ else the track length, repeated over the track. The register is live (0.9,
 the mod's own rule, not pv.wtf's loop snapshot): it ticks once per track
 step as the step plays (Track.run_step), a part whose source is the register
 plays its bit at a tap (the part's rotation) at that step, and with pitch on
-the step's note comes from the same tick (tools/pitch_ref.py: the anchor at
-the loop's start, tick, contour, note). A parameter change takes effect from
+the step's note comes from the same tick (tools/pitch_ref.py: the anchor
+every ANCH steps, tick, contour, note). A parameter change takes effect from
 the next step on: the steps played keep what they played, and the rest is
 run on from the register and contour as of the last step played.
 
@@ -16,7 +16,9 @@ run on from the register and contour as of the last step played.
 no seed until the first ON (the register runs on 1 + t until then; the glue
 takes one from a free-running counter), root and base from the track's
 NOTE (note % 12, note - root; 60 by default), FIFT on top. 0.9: with SCAL
-KBD the root is the keyboard's ROOT, chromatic too. Step s fires iff the
+KBD the root is the keyboard's ROOT, chromatic too. 0.12: ANCH 64 steps, a
+chromatic keyboard under SCAL KBD plays its minor pentatonic (PNMI,
+KBD_FALLBACK). Step s fires iff the
 loop's generated pattern has a hit at s (a stored trig does not count; a
 part with source TRK plays the stored trigs).
 """
@@ -51,6 +53,8 @@ KBD_MASKS = [0xab5, 0x6ad, 0x5ab, 0xad5, 0x6b5, 0x5ad, 0x56b, 0x4a9, 0x295, 0xaa
 KBD_NAMES = ['CHRO', 'ION', 'DOR', 'PHRY', 'LYD', 'MIXO', 'AEOL', 'LOCR', 'PNMI', 'PNMA', 'MLMI', 'HRMI', 'WHTN',
              'BLUE', 'COMB', 'PERS', 'IWAT', 'INSN', 'HIRJ', 'PELG', 'PHYD', 'WHDI', 'HWDI', 'SPAN', 'MAJL', 'SPRL',
              'DOR2', 'LYAU', 'LYDO', 'DBLH', 'LY26', 'ULTR', 'HUNG', 'ORIE', 'IO25', 'LO37']   # [scale + 1]
+KBD_FALLBACK = 7                        # PNMI: SCAL KBD's scale when the keyboard is chromatic (tur.h)
+ANCHOR_DEFAULT = 64                     # steps (tur.h TUR_ANCHOR_DEFAULT)
 
 
 class Track:
@@ -70,6 +74,7 @@ class Track:
         self.p[P_RANGE] = 24
         self.p[P_IBITS] = 6
         self.p[P_DELTA] = self.p[P_RHO] = 8
+        self.p[P_ANCHOR] = ANCHOR_DEFAULT
         self.parts = [P.Part() for _ in range(4)]
         self.stored = [0] * 64          # the track's stored note trigs: parts with source TRK
         self.write0 = False             # live_set_write: each tick writes 0 at the head
@@ -91,7 +96,9 @@ class Track:
         self.p[P_ROOT], self.p[P_BASE] = root, self.note - self.note % 12
 
     def kmask(self):
-        return KBD_MASKS[self.kscale] if self.p[P_SCALE] == Q.MASK and self.kscale >= 0 else 0
+        if self.p[P_SCALE] != Q.MASK:
+            return 0
+        return KBD_MASKS[self.kscale if self.kscale >= 0 else KBD_FALLBACK]
 
     def qcfg(self):
         p = self.p
@@ -100,8 +107,8 @@ class Track:
                      window=p[P_WINDOW], anchor=p[P_ANCHOR], kmask=self.kmask())
 
     def run_step(self, s, contour, i):
-        """One step of the live register (0.9): the loop's anchor at step 0, a tick at SR_PROB,
-        the contour (pitch on). Mutates s. -> (note or None, contour)."""
+        """One step of the live register (0.9): the anchor every ANCH steps (0.12), a tick at
+        SR_PROB, the contour (pitch on). Mutates s. -> (note or None, contour)."""
         s.prob = self.p[SR_PROB]
         if not self.p[PITCH]:
             s.tick()
@@ -110,10 +117,12 @@ class Track:
             return None, contour
         q = self.qcfg()
         pitch, cycle = contour
-        if i == 0:
-            if q.anchor and cycle % q.anchor == 0:
+        if q.anchor > 0:                # pitch.c pitch_contour_anchor
+            if cycle >= q.anchor or cycle < 0:
+                cycle = 0
+            if cycle == 0:
                 pitch = 0
-            cycle = 0 if cycle + 1 >= 27720 else cycle + 1
+            cycle += 1
         s.tick()
         if self.write0:                 # the write switch (PROB's encoder held): the new bit is 0
             s.bits[0] = 0

@@ -154,6 +154,17 @@ void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c)
     c->cycle = c->cycle + 1 >= ANCHOR_WRAP ? 0 : c->cycle + 1;
 }
 
+void pitch_contour_anchor(const struct pitch_cfg *q, struct pitch_contour *c)
+{
+    if (q->anchor <= 0)
+        return;
+    if (c->cycle >= q->anchor || c->cycle < 0)
+        c->cycle = 0;                   /* ANCH shortened under the count: anchor now */
+    if (c->cycle == 0)
+        c->pitch = 0;
+    c->cycle++;
+}
+
 void pitch_contour_tick(const struct pitch_cfg *q, struct pitch_contour *c, unsigned bits)
 {
     int r = pitch_degrees(q), p = c->pitch + pitch_interval(q->delta, q->rho, bits);

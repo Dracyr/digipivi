@@ -38,16 +38,19 @@ struct pitch_cfg {
     signed char delta;      /* intervals: 0..16, walk (small steps) <-> hop (big jumps) */
     signed char rho;        /* intervals: 0..16, fall <-> rise */
     signed char window;     /* intervals: enum pitch_window, at the range's edges */
-    signed char anchor;     /* intervals: reset to degree 0 every N loops, 0..12 (0 never) */
+    signed char anchor;     /* intervals: reset to degree 0 every N (0 never): loops in
+                             * pitch_contour_cycle (pv.wtf, 0..12), steps in
+                             * pitch_contour_anchor (pvturing's live register, 0..64) */
     signed char invert;     /* mutation delta: mirror the melody in the range */
     signed char stretch;    /* mutation delta, -7..7: degrees away from (+) / toward the centre */
     unsigned short kmask;   /* scale PITCH_MASK: bit i = semitone i above the root; 0 = chromatic */
 };
 
-/* The contour's state (intervals mode): pv.wtf sr.currentPitch, plus a loop counter for anchor. */
+/* The contour's state (intervals mode): pv.wtf sr.currentPitch, plus a counter for anchor. */
 struct pitch_contour {
     short pitch;            /* scale degree within 0..pitch_degrees-1 */
-    short cycle;            /* loops started since reset */
+    short cycle;            /* loops started since reset (pitch_contour_cycle), or steps since
+                             * the last anchor (pitch_contour_anchor) */
 };
 
 /* Scale degrees in the range: floor(range * scale size / 12), at least 1. */
@@ -60,6 +63,10 @@ int pitch_interval(int delta, int rho, unsigned bits);
 void pitch_contour_reset(struct pitch_contour *c);
 /* Call at the start of each loop, before that step's tick: the anchor. */
 void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c);
+/* Or, in its place, before every step's tick: the anchor every q->anchor steps (pvturing:
+ * a locked register of LEN L then repeats its melody every anchor steps when L divides it,
+ * whatever the track's length; docs/findings/pitch.md). */
+void pitch_contour_anchor(const struct pitch_cfg *q, struct pitch_contour *c);
 /* Call after each register tick (intervals mode): move by the interval, then wrap/fold/clamp. */
 void pitch_contour_tick(const struct pitch_cfg *q, struct pitch_contour *c, unsigned bits);
 

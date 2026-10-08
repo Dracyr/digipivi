@@ -98,7 +98,7 @@ keys (placing trigs in grid recording) work with the page open.
 |---|---|---|---|---|---|---|---|---|---|
 | TRIG | EUCLID | EUCL (on/off) | DENS | CLUS | MODE | split 1 CLUS | split 2 CLUS | split 3 CLUS | split 4 CLUS |
 | SYN1 | SPLIT n (LAYER n in BOOL) | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
-| SYN2 | SHIFT REG | P.MODE (ABS/INT) | LEN | PROB | DLTA | RHO | WIN | ANCH | SEED |
+| SYN2 | SHIFT REG | P.MODE (ABS/WALK) | LEN | PROB | DLTA | RHO | WIN | ANCH | SEED |
 | FLTR | QUANTIZER | PTCH (OFF/TRIG/REPL) | SCAL | MODE (modal) | RNGE (octaves) | FIFT | KEY (shown) | KBD (shown) | - |
 
 EUCLID and SPLIT come with pveuclid, SHIFT REG and QUANTIZER with pvturing;
@@ -127,10 +127,16 @@ stock pages' keys).
 - **SHIFT REG**: the register's bits (newest left) move a step per step
   played. LEN, PROB (256 locked, 128 random, 0 inverting), SEED (taken at
   the first use, saved). Hold **PROB's push** (C): KILL, 0s enter.
+  **P.MODE** ABS: the register's bits are the note; **WALK** (the default):
+  they move it by intervals (DLTA their size, RHO up or down, WIN at the
+  range's edges), back to the centre every **ANCH** steps (64): a locked
+  register (PROB 256) repeats its melody every 64 steps.
 - **QUANTIZER**: **PTCH TRIG**: generated trigs (pveuclid's) play the
   melody; **REPL**: every trig that fires does, the track's own too, with or
-  without pveuclid. **SCAL KBD** (the default) follows the track's keyboard
-  setup (KEYBOARD: SCALE and ROOT), else one of our scales with the NOTE as
+  without pveuclid. **SCAL KBD** (the default, first: turn right for ours)
+  follows the track's keyboard setup (KEYBOARD: SCALE and ROOT); a
+  chromatic keyboard (the factory project's) plays its minor pentatonic,
+  and KBD reads `CHRO>` `PNMI`. Else one of our scales with the NOTE as
   the key; **FIFT** transposes by fifths; the octave is the track's NOTE
   (TRIG page, knob A); **KEY** shows the result.
 - **Trig keys** (RECORD, grid): a generated trig is blue, a stored one red,
@@ -150,8 +156,9 @@ stock pages' keys).
    play the register's melody.
 7. **Freeze** a loop you like (FUNC + EUCL off, YES).
 8. **Saving**: SETTINGS > PROJECT > SAVE, reload: the settings and seeds
-   come back (blocks PVEU and PVTU in the project; saves from leuclid 0.6-0.9
-   are not read).
+   come back (blocks PVEU and PVTU in the project; a 0.11 save loads with
+   0.11's ANCH off, its ANCH in loops as 16 steps each; saves from leuclid
+   0.6-0.9 are not read).
 
 A stored trig keeps its own note and locks whenever it plays (but with PTCH
 REPL); a step that plays only because the rhythm hits takes the register's

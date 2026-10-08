@@ -67,7 +67,7 @@ static void pd_set(int t, int f, int v)
 }
 
 static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 1,
-                         pd_get, pd_set, pd_skip, &pd_full };
+                         pd_get, pd_set, pd_skip, &pd_full, 0 };
 
 static void init(void)
 {

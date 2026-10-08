@@ -6,7 +6,10 @@
  *   +0 version, +1 count n, then n entries of 3 bytes: key = synth track
  *   (0-3) << 6 | field (0..63, the engine's numbering), value s16
  *   big-endian. Only fields that differ from the engine's defaults; entries
- *   past the block's room are left out (full counts them). */
+ *   past the block's room are left out (full counts them). A block of the
+ *   version before is read too: the mod's prior() first puts back what that
+ *   version's defaults were (its entries only say how a project differed
+ *   from them). */
 #ifndef PDBLOCK_H
 #define PDBLOCK_H
 
@@ -23,6 +26,9 @@ struct pdb {
     unsigned *full;                     /* entries left out at the last packing (evidence): the
                                          * mod's, so the struct can be const (no writable data
                                          * among the code: docs/tiger-style.md) */
+    void (*prior)(int on);              /* 1: a block of version - 1 follows (its defaults onto
+                                         * the engine, its values read as it saved them); 0:
+                                         * done. 0: no older version read */
 };
 
 /* right after the engine's init: its defaults */
@@ -69,9 +75,11 @@ static void pdb_store(const struct pdb *b)
 static int pdb_apply(const struct pdb *b)
 {
     const unsigned char *d = b->data;
-    int i, n, max = (b->size - 2) / 3;
-    if (d[0] != b->version)
+    int i, n, max = (b->size - 2) / 3, old = b->prior && d[0] + 1 == b->version;
+    if (d[0] != b->version && !old)
         return 0;
+    if (old)
+        b->prior(1);
     n = d[1] > max ? max : d[1];
     for (i = 0; i < n; i++) {
         int k = d[2 + 3 * i], t = k >> 6, f = k & 63;
@@ -79,6 +87,8 @@ static int pdb_apply(const struct pdb *b)
         if (t < PDB_TRACKS && f < b->fields && !b->skip(f))
             b->set(t, f, v);
     }
+    if (old)
+        b->prior(0);
     return 1;
 }
 
