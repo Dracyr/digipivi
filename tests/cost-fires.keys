@@ -6,8 +6,9 @@
 # mask (FUNC + T1; MIDI, FUNC + T1, MIDI); FUNC + trig keys latch
 # beat repeat, thicken, force conditions, octave up, velocity ramp and dub
 # throw (every filter's handler past its early exits); PLAY. Then every
-# effect at once (the rest latched too), then none. Segments: idle, some,
-# all, none.
+# effect at once (the rest latched too), then none; then FUNC + trig 1-10
+# back to back (20 ms each, nothing between: a performer mashing keys).
+# Segments: idle, some, all, none, mash.
 poke 4 1 01
 poke 4 9 01
 poke 4 1c0 3c
@@ -89,5 +90,22 @@ snap all
 tap NO
 wait 2000
 snap none
+press FUNC
+wait 100
+tap 1 20 0
+tap 2 20 0
+tap 3 20 0
+tap 4 20 0
+tap 5 20 0
+tap 6 20 0
+tap 7 20 0
+tap 8 20 0
+tap 9 20 0
+tap 10 20 0
+release FUNC
+wait 2000
+snap mash
+tap NO
+wait 1000
 tap STOP
 wait 500

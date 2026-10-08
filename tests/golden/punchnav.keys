@@ -1,0 +1,81 @@
+# pvpunch beside the stock pages and the Mod Menu. FX mode, track 1 in the
+# mask, octave up latched; PLAY. AMP peeks: the stock AMP page shows (an FX
+# tag in its header), the trig keys stay FX mode's; knob A moves AMP's
+# attack on the page shown; trig 1 held repeats under it. NO closes the peek
+# (the FX screen, the latch on). T2 held alone opens the Mod Menu as on
+# stock: FX mode is left, the octave plays on, the tag says so; NO closes
+# the menu (the stock screen, tagged). Mod Menu > PUNCH FX: back to the same
+# latch. T2 held with trig 1 pressed during the hold stays a one-off pick
+# (no menu). NO releases the latch, NO leaves: no tag.
+include tests/fixed-seed.keys
+wait 1000
+press T1
+wait 900
+release T1
+wait 300
+tap DOWN
+wait 300
+tap DOWN
+wait 300
+tap YES
+wait 400
+press FUNC
+wait 100
+tap T1
+wait 100
+tap 9
+wait 100
+release FUNC
+wait 300
+tap PLAY
+steps 6
+tap AMP
+steps 4
+snap peek
+turn A +3
+steps 4
+snap peek-knob
+press 1
+steps 6
+snap peek-repeat
+release 1
+steps 2
+tap NO
+steps 4
+snap peek-closed
+press T2
+steps 8
+snap menu
+release T2
+steps 2
+tap NO
+steps 4
+snap background
+press T1
+steps 8
+release T1
+steps 2
+tap DOWN
+steps 2
+tap DOWN
+steps 2
+tap YES
+steps 4
+snap fx-again
+press T2
+steps 1
+press 1
+steps 8
+snap oneoff
+release 1
+steps 1
+release T2
+steps 2
+tap NO
+steps 2
+tap NO
+steps 4
+snap left
+tap STOP
+wait 500
+snap stopped

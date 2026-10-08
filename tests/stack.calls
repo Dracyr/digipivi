@@ -50,5 +50,6 @@ pvpunch:invert          fw
 pvpunch:legend          fw
 pvpunch:big_glyph       fw
 pvpunch:quant_flash     fw
+pvpunch:tag             fw
 pvpunch:led             fw                      # the LED manager
 pvpunch:track_leds      fw

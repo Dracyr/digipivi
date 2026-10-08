@@ -15,14 +15,20 @@
  *     T1-T4 held            those tracks in play while held, the mask's
  *                           inverted: in play = mask ^ held (a one-off pick)
  *     MIDI                  T1-T4 address the MIDI tracks / the synth tracks
- *     NO                    panic: every effect released; NO with nothing
- *                           on leaves FX mode
+ *     TRIG ... LFO          peek: the stock page shows, its knobs work; the
+ *                           trig keys, T1-T4 and MIDI stay FX mode's
+ *     NO                    back a step: a peek closes; else panic, every
+ *                           effect released; NO with nothing on leaves FX
+ *                           mode
  *     YES                   quantize: step -> beat -> bar (big on screen
  *                           for ~1 s, then under the tracks)
  *     MIDI, T1-T4 (and their releases) are FX mode's: the firmware's MIDI
  *     mode and active track stay as they were. PTN or BANK held: the trig
  *     keys are stock's, so patterns can be picked.
- *   punch_hold (ev_hold): FX mode takes track-key holds (no Mod Menu over it).
+ *   punch_hold (ev_hold): a track key held alone (core-dn1
+ *     counts a hold only when no other key went down since it did: a hold
+ *     that pressed an effect stays a one-off pick) leaves FX mode, latches
+ *     playing on, and lets core open the Mod Menu.
  *   punch_tick (ev_tick): a pattern change releases the latches and loads
  *     the pattern's mask (project data 'PVPU'); a change of what the screen
  *     shows asks for a redraw.
@@ -30,7 +36,8 @@
  *     tracks in two 2x2 groups (in play: filled; the group T1-T4 address:
  *     outlined twice) over the quantize; PUNCH FX over a legend of the trig
  *     keys' effects (running: inverted); with no track in play or held, a
- *     hint (inverted while an effect is wanted).
+ *     hint (inverted while an effect is wanted). Peeking, or out of FX mode
+ *     with latches playing: a small FX tag in the stock header.
  *   punch_leds (ev_key_leds, before the stock views: the first setter wins),
  *     in FX mode: the trig keys: held effects blink with the active track's
  *     steps (solid while stopped), latched ones are solid red, the others
@@ -63,6 +70,7 @@ typedef int (*ledid_fn)(int);
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 
 unsigned char punch_mode;               /* FX mode on */
+unsigned char punch_peek;               /* in FX mode, a stock page shows (a page key) */
 unsigned char punch_midi;               /* T1-T4 address the MIDI tracks */
 unsigned char punch_selecting;          /* PTN / BANK held (bits 0 / 1) */
 unsigned char punch_mask;               /* the pattern's tracks, bit t */
@@ -173,20 +181,32 @@ static void mask_toggle(int t)
     pd_pack();
 }
 
-/* NO: release every effect held or latched; with nothing on, leave FX mode */
-static void panic(void)
+/* leave FX mode: the latches and the mask stay (they play on), what the
+ * keys held is let go, since their releases will go to the firmware */
+static void leave(void)
 {
     int k;
-    if (punch_latched || punch_held) {
+    punch_mode = 0;
+    punch_peek = 0;
+    punch_held = 0;
+    punch_held_tracks = 0;
+    for (k = 0; k < GROUP; k++)
+        key_track1[k] = 0;
+    apply();
+}
+
+/* NO: a peek closes; else release every effect held or latched; with
+ * nothing on, leave FX mode */
+static void back(void)
+{
+    if (punch_peek)
+        punch_peek = 0;
+    else if (punch_latched || punch_held) {
         punch_latched = punch_held = 0;
         punch_panics++;
-    } else {
-        punch_mode = 0;
-        punch_held_tracks = 0;
-        for (k = 0; k < GROUP; k++)
-            key_track1[k] = 0;
-    }
-    apply();
+        apply();
+    } else
+        leave();
 }
 
 /* T1-T4 (k): FUNC + press toggles the track in the mask; a press without
@@ -240,6 +260,11 @@ int punch_key(void *brain, void *ev)
         apply();
         return 1;
     }
+    if (id >= DN_KEY_TRIG && id <= DN_KEY_LFO) {    /* the firmware opens its page */
+        if (press)
+            punch_peek = 1;
+        return 0;
+    }
     if (id >= DN_KEY_T1 && id <= KEY_T4) {
         track_key(id - DN_KEY_T1, press, func);
         return 1;
@@ -251,7 +276,7 @@ int punch_key(void *brain, void *ev)
     }
     if (id == DN_KEY_NO) {
         if (press)
-            panic();
+            back();
         return 1;
     }
     if (id == DN_KEY_YES) {
@@ -264,10 +289,17 @@ int punch_key(void *brain, void *ev)
     return 0;
 }
 
+/* core-dn1 asks only for a track key held alone: in FX mode no effect was
+ * pressed during the hold, so it was not a one-off pick. Leave FX mode and
+ * let core open the Mod Menu; PUNCH FX there comes back to the same
+ * latches. (The SEQUENCER page, whose pv_hold takes holds, is never under
+ * FX mode: both open from the Mod Menu, which neither lets open.) */
 int punch_hold(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;
-    return punch_mode;
+    if (punch_mode)
+        leave();
+    return 0;
 }
 
 static int s32_at(const unsigned char *p)   /* unaligned, big-endian */
@@ -307,7 +339,9 @@ void punch_tick(void *ctrl)
         quant_shown--;
     now = punch_mode ? 1u | (unsigned)punch_midi << 1 | (unsigned)(quant_shown != 0) << 2
                        | (unsigned)punch_conf.quant << 3 | (unsigned)(!punch_mask && !punch_held_tracks) << 5
-                       | (unsigned)punch_conf.tracks << 8 | (unsigned)punch_want << 16 : 0;
+                       | (unsigned)punch_peek << 6
+                       | (unsigned)punch_conf.tracks << 8 | (unsigned)punch_want << 16
+                     : (unsigned)(punch_conf.tracks && punch_want) << 1;     /* the tag */
     if (now != shown) {                 /* FX mode's screen changed, or it closed */
         shown = now;
         *((unsigned char *)ctrl + 0x20) = 1;
@@ -344,6 +378,8 @@ void punch_tick(void *ctrl)
 #define FLASH_X0 RIGHT_X
 #define FLASH_Y0 14
 #define FLASH_Y1 55
+#define TAG_X 92                        /* the FX tag, 11 x 8 */
+#define TAG_Y 55
 
 static const char *const effect_keys[PUNCH_COUNT] = {
     "REPT", "FRAG", "REV", "HALF", "GATE", "THIN", "THCK", "COND",
@@ -454,12 +490,24 @@ static void quant_flash(void *bmp)
     }
 }
 
+/* FX mode under a stock page, or latches playing out of it: a black FX tag
+ * in the stock header's blank stretch between its pitch and its tempo (the
+ * Mod Menu's and the SEQUENCER page's title rows there are blank too) */
+static void tag(void *bmp)
+{
+    FILLRECT(bmp, TAG_X, TAG_Y, TAG_X + 10, TAG_Y + 7, 0);
+    TEXTF(bmp, FONT5, TAG_X + 2, TAG_Y + 1, -1, "FX");
+}
+
 void punch_draw(void *bmp, void *ctrl)
 {
     unsigned run;
     (void)ctrl;
-    if (!punch_mode)
+    if (!punch_mode || punch_peek) {
+        if (punch_peek || (punch_conf.tracks && punch_want))
+            tag(bmp);
         return;
+    }
     FILLRECT(bmp, 0, 0, 127, 63, 0);    /* the whole frame is ours */
     group(bmp, SYNTH_Y, 0, 'T', !punch_midi);
     group(bmp, MIDI_Y, GROUP, 'M', punch_midi);
@@ -533,6 +581,7 @@ static void menu_open(void *brain, void *ev, int track)
     if (!ready)
         init();
     punch_mode = 1;
+    punch_peek = 0;
 }
 
 const struct pv_menu_entry punch_menu = { "PUNCH FX", menu_open };

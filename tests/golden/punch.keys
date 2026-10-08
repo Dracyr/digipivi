@@ -10,8 +10,10 @@
 # track 1 repeats the 4 steps from where it was
 # (its trig on 16 twice), track 4 plays straight, the key blinks with the
 # steps; let go: track 1 plays on from the real playhead. FUNC + trig 9
-# latches octave up (solid red, OCT+ inverted). Holding T1 inverts it while
-# held: out of play, the octave stops, OCT+ only outlined. NO releases the latch, NO
+# latches octave up (solid red, OCT+ inverted). Holding T1 with trig 6
+# pressed during the hold (a one-off pick; held alone, it would open the Mod
+# Menu: punchnav) inverts it while held: out of play, the octave stops, OCT+
+# and THIN only outlined. NO releases the latch, NO
 # again leaves FX mode (the stock screen and trig keys).
 include tests/fixed-seed.keys
 wait 1000
@@ -55,8 +57,12 @@ release FUNC
 steps 8
 snap octave
 press T1
-steps 6
+steps 1
+press 6
+steps 5
 snap t1-held-out
+release 6
+steps 1
 release T1
 steps 2
 tap NO

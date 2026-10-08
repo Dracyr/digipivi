@@ -110,8 +110,7 @@ writes it as `mask ^ held`:
 - **MIDI and T1-T4 (presses, releases, repeats) are FX mode's**: they do not reach the
   firmware, so its MIDI mode and active track stay as they were in FX mode (the stock MIDI
   key would turn T1-T4 to the MIDI tracks; a T key selects the active track). To change
-  the active track, leave FX mode (NO with nothing on). Holding a T key opens no Mod Menu
-  (ev_hold is FX mode's, as before).
+  the active track, leave FX mode (NO with nothing on, or hold a T key alone: below).
 - **Kept**: trig key held = its effect while held; FUNC + trig latches (no clash: FUNC + T
   is the mask, FUNC + trig a latch); NO panics (then leaves); YES steps quantize (step,
   beat, bar; shown since the UX review, below).
@@ -197,57 +196,89 @@ Each built and run with the same story (`docs/findings/punch-ux/`, `X-NAME.png`)
 
 A is built: on stage the screen is read in a glance, between hits, and a fixed grid
 answers both "which key" and "what is on". The row-per-4-keys layout follows the trig
-keys' groups of 4 (position, density, pitch, expression). [O] PV: the names, and whether
-the face (or a fermata) should come back somewhere.
+keys' groups of 4 (position, density, pitch, expression). PV (2026-10-08): the names
+stay, the face is dropped for good (no code of it is left).
 
-### 8: the Mod Menu and the other mods from FX mode [O]
+### 8: the Mod Menu from FX mode (PV's rule, built 2026-10-08)
 
-Today, in FX mode a held T key is a one-off pick, not the Mod Menu, so the habitual
-hold-then-YES steps the quantize (now at least seen, big); reaching EUCLID is NO (releases
-every latch), NO (leaves), then the menu.
+Before: a held T key in FX mode was a one-off pick, never the Mod Menu (punch_hold took
+every hold), so the habitual hold-then-YES stepped the quantize; reaching EUCLID was NO
+(released every latch), NO (left), then the menu. Proposals were 8a (FUNC + NO leaves,
+latches kept, an FX tag), 8b (FUNC + hold T), 8c (a new menu combination for every mode).
 
-- **8a: leave, keep playing.** FUNC + NO leaves FX mode with the latches and the mask kept;
-  the effects play on in the background. NO alone stays panic, then leave. Back on the
-  stock keys, hold T opens the Mod Menu as anywhere; Mod Menu > PUNCH FX returns to the
-  same latches. While latches run outside FX mode, pvpunch draws a small inverted `FX` in
-  a corner of whatever screen is up (ev_draw runs after every view). For: no new timing,
-  one rule ("NO goes back"), works for every mod. Against: effects running unseen on the
-  trig keys (the tag is the only sign); the tag may cover a stock pixel or two; one more
-  gesture.
-- 8b: FUNC + hold T1-T4 opens the Mod Menu inside FX mode. For: one gesture away, FX mode
-  stays. Against: FUNC + T toggles the mask on press today; it would have to wait for the
-  release to know it was not a hold (a later mask change, felt on stage); with the
-  SEQUENCER page open over FX mode, T1-T4 stay FX mode's, so the page cannot follow the
-  track.
-- 8c: drop the stock shortcut (PV is unsure of it): one Mod Menu combination that works in
-  every mode, FX mode included, on a key pair stock leaves unused (to be found). For: FX
-  mode keeps its T holds; consistent everywhere. Against: core-dn1's hold is elekloader's
-  (upstream, or pvbase takes ev_hold for every mod); a habit for elekloader users to drop.
+PV's rule: **a track key held for the stock hold time with no effect key pressed during the
+hold opens the Mod Menu; a hold that pressed an effect stays a one-off pick.**
 
-Recommendation: **8a**, with 9c below (they share the corner tag). It costs a key handler
-and a tag, keeps the stock shortcut as it is, and never drops a latch to navigate.
+How core-dn1 2.2 counts a hold (`ref/elekloader-core-2.2/mods/core-dn1/menu.s`,
+`core_dn_key`) **[D: read]**: its key site runs before core_key (the mods' ev_key), so it
+sees every key even when a mod's ev_key takes it. A track key pressed alone (flags exactly
+1: no FUNC, no other key down) is remembered; any other key pressed later forgets it, as
+does a knob turned; the stock held event (flags 9, ~0.4 s) for the remembered key then asks
+ev_hold's handlers, and opens the menu if none takes it. So pvpunch swallowing the T key
+in ev_key never blocked the menu: punch_hold returning FX mode's flag did. And core's own
+rule is PV's: an effect pressed during the hold (or held before it) means no hold event.
 
-### 9: stock page keys in FX mode [O]
+Built: punch_hold, in FX mode, leaves FX mode and returns 0, so core opens the Mod Menu.
+**The latches and the mask stay and play on** (the engine never looked at FX mode); what
+the keys held is let go (their releases now go to the firmware). Mod Menu > PUNCH FX comes
+back to the same latches. While effects play out of FX mode (a track in play and an
+effect latched), pvpunch draws a black `FX` tag, 11 x 8 at x 92, y 55, in the stock
+header's blank stretch between its pitch and its tempo (also blank on the SEQUENCER
+page's title bar). The Mod Menu clears the screen after the mods draw (core_dn_draw), so
+the tag is not on the menu itself. The tag is not unreasonably complex: one test in
+punch_draw, a bit in the screen word for the redraw.
 
-Today TRIG, SRC, FLTR, AMP, LFO in FX mode switch the page behind FX mode's screen: the LED
-says AMP, the screen says FX. pvpunch takes no ev_enc, so the knobs already edit that hidden
-page [D: read; not exercised].
+Verified (`punchnav`, both sets) **[V]**: T2 held alone in FX mode, playing, octave up
+latched on track 1: the Mod Menu opens (`menu`); the octave plays on (fires 91 at step 38,
+79 + 12) and NO closes the menu onto the stock screen with the tag (`background`); hold T1,
+PUNCH FX: the FX screen with OCT+ still inverted (`fx-again`); T2 held with trig 1 pressed
+within a step: a one-off pick, no menu (`oneoff`). `punch`'s one-off (`t1-held-out`) now
+presses trig 6 during the T1 hold, since a hold alone opens the menu.
 
-- 9a: a page key leaves FX mode (latches kept, as 8a) and opens its page. For: LED and
-  screen agree, the simplest rule. Against: back to FX mode only through the Mod Menu,
-  slow mid-song.
-- 9b: page keys do nothing in FX mode (taken, no LED change), and the knobs are taken too.
-  For: nothing hidden changes. Against: no sound tweaks while punching, a common stage
-  move.
-- **9c: peek.** A page key shows its stock page while FX mode keeps the trig keys, T1-T4
-  and MIDI (effects still playable, their LEDs FX mode's); the knobs edit what is shown.
-  NO closes the page back to the FX screen, so NO goes page, then panic, then leave. For:
-  punch with one hand and tweak the filter with the other, screen and LED agree. Against:
-  the stock page's own trig-key LEDs give way to FX mode's; FX mode's state is not on
-  screen while peeking (the corner tag of 8a can say FX).
+The trade-off **[O]**: core decides at ~0.4 s. A one-off pick whose effect comes later than
+that opens the menu, and the late trig key then picks a menu entry (core: trig N picks).
+A pick over latches alone (T held, no effect pressed, to take a track out of them for a
+while) is now the menu. Deciding at the release would need core to open its menu on a
+mod's call; core 2.2 has no such call (its menu_open is local).
 
-Recommendation: **9c**; 9a if peeking proves fragile (a stock page that wants the trig
-keys, e.g. TRIG's).
+### 9: stock page keys in FX mode: peek (9c, built 2026-10-08)
+
+Before: TRIG ... LFO in FX mode switched the page behind FX mode's screen (the LED said
+AMP, the screen FX); pvpunch takes no ev_enc, so the knobs edited that hidden page.
+Proposals were 9a (a page key leaves FX mode), 9b (page keys and knobs ignored), 9c.
+
+Built, 9c: in FX mode a page key (20-25) goes to the firmware and sets `punch_peek`;
+punch_draw then draws only the FX tag, so the stock page shows. FX mode keeps the trig
+keys, T1-T4, MIDI and YES (effects playable, their LEDs FX mode's). NO steps back: a peek
+closes to the FX screen; then panic; then leave. A hold of a T key alone leaves from a
+peek too.
+
+Verified (`punchnav`) **[V]**: AMP peeks (`peek`: the stock AMP page, `FX` in its title
+bar, trig 9 latched red); knob A shows ATK 32 on the page (`peek-knob`); trig 1 held
+under it lights and repeats (`peek-repeat`); NO: the FX screen, OCT+ on (`peek-closed`).
+[O] Stock pages that want the trig keys (TRIG's step edits) cannot have them while
+peeking; leave FX mode for that.
+
+### Gates for the Mod Menu and the peek
+
+- `make test`, `make release` green. pvpunch `.run` 5115 -> 5342 bytes, `.bss` 502; stack
+  punch_hold 8 (leave), the rest as before; the release's RAM 40920 of 131072 (on a newer
+  main).
+- Goldens: new `punchnav` (pv and punch sets); `punch` re-recorded for its one-off (trig 6
+  pressed during the T1 hold): `t1-held-out` shows THIN and OCT+ outlined, and `panic` and
+  `left` take the two steps the story gained (the octave on step 56 again, the steps' LEDs).
+  Every changed PNG looked at. The punch and pv suites green but `nav`'s `ptn-closes`,
+  which differs only with fast_idle: the stock pattern popup's fading header caught at
+  another phase (no FX mode in that story; it replays with `DIGIEMU_EXACT=1`, where every
+  golden of both sets passes) **[V]**. [O] a wait in nav.keys past the fade (the
+  keyscript-waits work).
+- Cost, a worst case for the draw (the await work saw 11,850 bytes in one punch_draw call
+  on the old names screen with keys pressed back to back while playing): cost-fires.keys
+  gains a `mash` segment, FUNC + trig 1-10 tapped 20 ms each with nothing between. The
+  legend draws the same 16 cells whatever changed, so its own cost is bounded: mash max
+  5986, all 16 inverted 6818, under the 8100 ceiling; punch_tick 218 of 250 **[V]**. A draw
+  interrupted by a step fire would count the fire's bytes too (costprobe counts our blocks
+  above the entry's stack until it returns) [D: likely the 11,850; not traced].
 
 ### Gates for the tweaks
 
@@ -350,14 +381,11 @@ Share of the core's cycles on digiemu's cycle model **[D]** (a model, not the de
 
 - [O] Hardware: the feel of the quantize, the blink, the screen on the OLED, the CPU share
   on a unit.
-- [O] The legend's 4-letter names, and the idle face the legend replaced (PV was weighing
-  a fermata or a sleeping face).
-- [O] The Mod Menu from FX mode (8) and the stock page keys in FX mode (9): proposals above.
+- [O] A one-off pick whose effect comes after core's hold time opens the Mod Menu (8).
 - [O] A settings section (repeat length, gate pattern, thin/thicken %, harmonize interval,
   the dub/FM slots and values): none, as the spike; YES only steps quantize. PV's call.
 - [O] FX mode keeps MIDI and T1-T4 from the firmware: the active track cannot change in FX
-  mode (with the SEQUENCER page open too; YES is FX mode's there as well). Taken: FX mode
-  first; leave it to change track.
+  mode (a peek included). Taken: FX mode first; leave it to change track.
 - [O] MIDI tracks: CC locks (dub throw, FM shock) and which CC slot a lock parameter is.
 - [O] A repeat over a loop wrap reads the new loop's steps (above).
 - [O] The fire also runs from the UI task (a re-arm, 0x40094be2): while playing, an edit's

@@ -25,7 +25,7 @@ stories() {
     base)   echo page plain ;;
     rhythm) echo page plain euclid split bool leds freeze arp ;;
     pitch)  echo page plain plainpitch ;;
-    punch)  echo plain punch punchmask ;;
+    punch)  echo plain punch punchmask punchnav ;;
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the register's, cost, ABI
