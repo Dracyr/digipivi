@@ -10,7 +10,8 @@ same in every build). Per snap it records
   - the screen (the OLED),
   - every key LED (palette indices, tools/ledsnap.py; TEMPO, blinking on the
     beat, is left out of the compare),
-  - the steps fired since the snap before, every track: [track, step, note],
+  - the steps fired since the snap before, every track: [track, step, note]; while
+    stopped, each re-arm of step 0 once (how often the firmware re-arms moves with timing),
 Stories wait with awaits (tools/awaits.py) and, while playing, in steps.
 While the sequencer plays, a snap or a key or encoder event first waits for
 the middle of track 1's step (from its last two steps): a screen or LED
@@ -53,8 +54,21 @@ def record(folder, script, out):
     def passed(u, a, n, d):
         if u.reg_read(UC_M68K_REG_D1) & 1:
             t = u.reg_read(UC_M68K_REG_D4) & 0xff
-            last[t] = [t, u.reg_read(UC_M68K_REG_D3) & 0xff, None]
+            last[t] = [t, u.reg_read(UC_M68K_REG_D3) & 0xff, None, not w.playing()]
             fires.append(last[t])
+
+    def snap_fires():
+        """The fires since the last snap. Stopped, the firmware re-arms step 0 as often as its
+        work takes (a project load: 5 or 6 times, with the audio interrupt's cost): a stopped
+        fire is kept once per snap, so the count of re-arms is not compared, what they play is."""
+        out, seen = [], set()
+        for t, st, note, stopped in fires:
+            if stopped:
+                if (t, st, note) in seen:
+                    continue
+                seen.add((t, st, note))
+            out.append([t, st, note])
+        return out
 
     def event(u, a, n, d):
         f = last.pop(u.reg_read(UC_M68K_REG_D4) & 0xff, None)
@@ -101,7 +115,7 @@ def record(folder, script, out):
                 fb = s.frames[-1][1] if s.frames else None
                 snaps.append({'snap': st[1], 'ms': round(s.ms),
                               'screen': hashlib.sha1(bytes(fb)).hexdigest()[:16] if fb is not None else None,
-                              'leds': ix, 'fires': [list(f) for f in fires]})
+                              'leds': ix, 'fires': snap_fires()})
                 del fires[:]
                 render(fb, ix, w.leds.st.palette, os.path.join(out, st[1] + '.png'))
             if s.halted:

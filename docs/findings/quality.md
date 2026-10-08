@@ -209,4 +209,12 @@ got to by then, and every wait was paid in full. Now they wait for what a wait s
   stories of pvpunch's FX navigation, pvperform and the new defaults were converted too
   (a `wait` left only where time is the point: prob09; `tap YES` in a menu that may not
   redraw waits `still`, not `screen`; RECORD's blinking trig key: `await screen`).
+- **[V] How often the firmware re-arms while stopped moves with timing.** A project load
+  re-arms step 0 five or six times within ~600 ms of the load's start (traced per fire:
+  5 in the golden, 6 once the audio interrupt got cheaper, "Skip silent voices"); a snap
+  well after the load counted them all, so performsave's after-002 failed on 12 fires for
+  10, the screens and LEDs the same. No await fixes a count the firmware's own work decides:
+  golden.py keeps a stopped fire once per snap (track, step and note), so what a re-arm
+  plays is compared, not how often. Re-recorded every set: only stopped duplicates left the
+  goldens (49 snaps; the screens and LEDs the same but TEMPO, which is not compared).
 - **[O]** The timings above shared the machine with other agents: re-time on an idle one.
