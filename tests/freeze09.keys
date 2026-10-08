@@ -6,6 +6,7 @@
 # writes the trigs (6 and 16 cleared) and turns EUCL off. tools/freezecheck.py --track 1.
 # PTCH and P.MODE as set lines (tools/keyscript.py; skipped without pvturing:
 # the frozen trigs then keep the steps' own notes)
+include tests/splt4.keys
 set 0 PITCH 1
 set 0 P_MODE 0
 wait 1000

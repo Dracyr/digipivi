@@ -63,13 +63,14 @@ void euc_init(const struct live_clock *clocks)
         tr->on = 0;
         for (i = 0; i < PARTS_N; i++) {
             struct parts_part *p = &c->p[i];
-            p->enabled = 1;
+            p->enabled = i == 0;                /* SPLT1: one split over the loop */
             p->logic = GEN_NONE;
             p->invert = p->sr = 0;
             p->density = p->length = p->clustering = p->rotation = 0;
             p->force_on = p->force_off = 0;
         }
-        c->mode = PARTS_LOCKED;                 /* 0.8 (PV): four parts one after another */
+        c->mode = PARTS_LOCKED;                 /* SPLT1 (0.12; 0.8-0.11: SPLT4, where DENS
+                                                 * moved four pulses per detent) */
         c->listen = 0;
         c->density = 64;                        /* 4 of 16 */
         c->clustering = 128;                    /* Euclid */

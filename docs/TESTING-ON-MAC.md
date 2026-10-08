@@ -106,7 +106,7 @@ the keys stay put when only one is installed (the others are then the
 stock pages' keys).
 
 - **EUCLID**: **DENS** shows the hits in a loop (`16/64`) and moves one
-  pulse per detent (in SPLT1; in SPLT2-4 the splits move together); a push
+  pulse per detent (in SPLT1, the default; in SPLT2-4 the splits move together); a push
   without turning puts it back to 4/16, every split's offset too. Push a
   knob while turning: 4x. **CLUS** is a slider: start cluster, Euclid in
   the middle, end cluster; a push without turning puts it back to Euclid,
@@ -146,7 +146,7 @@ stock pages' keys).
 
 1. **Play** the factory pattern. Hold T1, YES: **EUCL** (A) on: track 1
    plays the generated pattern.
-2. **DENS**, **CLUS**, **MODE** to SPLT1, then DENS a detent at a time.
+2. **DENS** a detent at a time, **CLUS**, **MODE** to SPLT2.
 3. **SYN1**: SPLIT 1, again: SPLIT 2 (in SPLT2+): its DENS, LEN, ROT.
 4. **MODE** BOOL2, LAYER 2 (SYN1 twice) **SRC** SR: layer 2 reads the shift register (SHIFT
    REG: PROB 256 keeps it, 128 changes it, 0 inverts).
@@ -157,8 +157,8 @@ stock pages' keys).
 7. **Freeze** a loop you like (FUNC + EUCL off, YES).
 8. **Saving**: SETTINGS > PROJECT > SAVE, reload: the settings and seeds
    come back (blocks PVEU and PVTU in the project; a 0.11 save loads with
-   0.11's ANCH off, its ANCH in loops as 16 steps each; saves from leuclid
-   0.6-0.9 are not read).
+   0.11's defaults, SPLT4 and ANCH off, its ANCH in loops as 16 steps each;
+   saves from leuclid 0.6-0.9 are not read).
 
 A stored trig keeps its own note and locks whenever it plays (but with PTCH
 REPL); a step that plays only because the rhythm hits takes the register's

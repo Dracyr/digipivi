@@ -1,0 +1,6 @@
+# MODE SPLT4 on track 1 (parts 2-4 enabled): the default before 0.12, which
+# the checks written for 0.9-0.11 (dens09, lock09, partsview09, freeze09,
+# cost-s1) start from. Prefix a script: include tests/splt4.keys
+setpart 0 1 EN 1
+setpart 0 2 EN 1
+setpart 0 3 EN 1

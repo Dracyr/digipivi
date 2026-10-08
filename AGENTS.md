@@ -50,8 +50,8 @@ the others, each with its Mod Menu entry:
   the SEQUENCER page frame (section keys: open one green, installed ones blue).
 - `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
-  EUC/SR/TRK, DENS in pulses, CLUS, freeze, generated trigs blue; EUCLID and
-  SPLIT sections.
+  EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
+  blue; EUCLID and SPLIT sections.
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
   melody, `src/tur.c`: PTCH OFF/TRIG/REPL, scales or the keyboard's (KBD,
   its minor pentatonic when chromatic), FIFT, P.MODE ABS/WALK (back to the

@@ -1,6 +1,7 @@
 # leuclid 0.9 (release): the pattern under the knobs (EUCLID and PART pages,
 # no section tabs), EUCLID's E-H = part 1-4 DENS, FUNC + E-H = their CLUS.
 # tools/livecheck.py (track 1) and tools/runkeys.py.
+include tests/splt4.keys
 wait 1000
 press T1
 wait 900

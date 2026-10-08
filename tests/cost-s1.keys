@@ -2,6 +2,7 @@
 # live chain, evaluated at the gate), PTCH TRIG, playing; then PROB (SHIFT
 # REG C) and DENS (EUCLID B) turned. Segments: setup, playing idle, PROB
 # turns, DENS turns.
+include tests/splt4.keys
 include tests/fixed-seed.keys
 wait 1000
 press T1

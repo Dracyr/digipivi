@@ -4,6 +4,7 @@
 # source TRK (SYN1, G +2): the track plays its own stored trigs. Read with
 # tools/livecheck.py (every step vs the model of the engine's settings and
 # its stored-trig mask).
+include tests/splt4.keys
 wait 1000
 tap PLAY
 wait 2600

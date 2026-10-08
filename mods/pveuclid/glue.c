@@ -66,8 +66,17 @@ static void pd_set(int t, int f, int v)
     }
 }
 
-static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 1,
-                         pd_get, pd_set, pd_skip, &pd_full, 0 };
+/* Version 1 (0.11): the default MODE was SPLT4, every part enabled. */
+static void pd_prior(int on)
+{
+    int t, k;
+    for (t = 0; on && t < PDB_TRACKS; t++)
+        for (k = 1; k < PARTS_N; k++)
+            euc_set_part(t, k, EPP_EN, 1);
+}
+
+static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
+                         pd_get, pd_set, pd_skip, &pd_full, pd_prior };
 
 static void init(void)
 {

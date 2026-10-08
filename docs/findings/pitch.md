@@ -153,8 +153,8 @@ PV's decisions on `../digipivi-ux/docs/findings/ux-review.md` (TURING 2/5), 2026
   whatever the track's length (a loop count would give 64 steps only on a 16-step track).
   `pitch_loop`/`pitch_contour_cycle` (the pv.wtf port) keep loops. ANCH 0..64, 0 never.
   [V] host: the 64-step period with ANCH 64 and the drift with ANCH 0 (`test_live.py`).
-- **Saves**: 'PVTU' blocks are version 2; a version 1 block (0.11) loads onto 0.11's
-  defaults (ANCH 0) and its ANCH, in loops, as 16 steps each (`pd_prior`,
+- **Saves**: blocks are version 2; a version 1 block (0.11) loads onto 0.11's defaults (ANCH
+  0, MODE SPLT4 in pveuclid) and its ANCH, in loops, as 16 steps each (`pd_prior`,
   `src/pdblock.h`). [V] host (`check_pd_split`).
 
 ### Regrouping SHIFT REG and QUANTIZER [O] (proposal, not built)

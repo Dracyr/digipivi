@@ -16,9 +16,9 @@ run on from the register and contour as of the last step played.
 no seed until the first ON (the register runs on 1 + t until then; the glue
 takes one from a free-running counter), root and base from the track's
 NOTE (note % 12, note - root; 60 by default), FIFT on top. 0.9: with SCAL
-KBD the root is the keyboard's ROOT, chromatic too. 0.12: ANCH 64 steps, a
-chromatic keyboard under SCAL KBD plays its minor pentatonic (PNMI,
-KBD_FALLBACK). Step s fires iff the
+KBD the root is the keyboard's ROOT, chromatic too. 0.12: MODE SPLT1 (part 1
+only), ANCH 64 steps, a chromatic keyboard under SCAL KBD plays its minor
+pentatonic (PNMI, KBD_FALLBACK). Step s fires iff the
 loop's generated pattern has a hit at s (a stored trig does not count; a
 part with source TRK plays the stored trigs).
 """
@@ -75,7 +75,7 @@ class Track:
         self.p[P_IBITS] = 6
         self.p[P_DELTA] = self.p[P_RHO] = 8
         self.p[P_ANCHOR] = ANCHOR_DEFAULT
-        self.parts = [P.Part() for _ in range(4)]
+        self.parts = [P.Part(enabled=i == 0) for i in range(4)]    # SPLT1
         self.stored = [0] * 64          # the track's stored note trigs: parts with source TRK
         self.write0 = False             # live_set_write: each tick writes 0 at the head
 
@@ -154,7 +154,8 @@ class Track:
         d, c, _, lst, parts = self.cfg()
         lens, outs = P.compute(self.p[MODE], track_len, d, c, 0, parts, None, self.stored[:track_len],
                                list(bits)[:track_len], self.p[SR_LEN])
-        return P.gates(self.p[MODE], track_len, lens, outs, lst)[:track_len]
+        g = P.gates(self.p[MODE], track_len, lens, outs, lst)
+        return (g + [0] * track_len)[:track_len]    # no part enabled: silence
 
     def plain_rows(self, bits, track_len):
         """Boolean mode: each part's own pattern over the loop (the page's rows), parts
