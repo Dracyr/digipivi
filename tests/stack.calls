@@ -46,7 +46,9 @@ pvpunch:punch_draw      fw                      # FILLRECT, TEXTF: FX mode's scr
 pvpunch:outline         fw
 pvpunch:cell            fw
 pvpunch:group           fw
-pvpunch:draw_idle       fw
-pvpunch:names           fw
+pvpunch:invert          fw
+pvpunch:legend          fw
+pvpunch:big_glyph       fw
+pvpunch:quant_flash     fw
 pvpunch:led             fw                      # the LED manager
 pvpunch:track_leds      fw

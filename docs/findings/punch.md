@@ -114,7 +114,7 @@ writes it as `mask ^ held`:
   (ev_hold is FX mode's, as before).
 - **Kept**: trig key held = its effect while held; FUNC + trig latches (no clash: FUNC + T
   is the mask, FUNC + trig a latch); NO panics (then leaves); YES steps quantize (step,
-  beat, bar; not shown on screen [O]).
+  beat, bar; shown since the UX review, below).
 - The SEQUENCER page's keys still come after FX mode's (ev_key order 35 vs 40), so with the
   page open FX mode has T1-T4 and MIDI.
 
@@ -126,11 +126,20 @@ writes it as `mask ^ held`:
   2 px out.
 - A track in play (mask ^ held) is filled with its name inverted (the rounded shape
   inverted after the text, as the page inverts its title bar); the others are outlines.
-- Right: the names of the effects running (held or latched, while a track is in play), two
-  columns of 7; past 14, the last place says "+N". With none, an idle face, drawn by
-  `draw_idle()` alone so the icon can change.
-- Redraws: punch_tick keeps what the screen shows (mode, group, tracks, effects) as one
-  word and asks for a frame when it changes, as the page does (`ctrl + 0x20`). Leaving FX
+- Under the tracks: the quantize, `Q:STEP`, `Q:BEAT` or `Q:BAR`.
+- Right: `PUNCH FX`, then a legend of the 16 effects as the trig keys group them, a row per
+  4 keys (REPT FRAG REV HALF / GATE THIN THCK COND / OCT+ OCT- CAML SCAL / HARM VRMP DUB
+  FM), each a 20 x 9 cell drawn as the track cells. Running (held or latched, a track in
+  play): inverted. Wanted with no track in play (held or latched, the mask ^ held empty):
+  outlined, so a press shows it was taken.
+- While the mask is empty and no track key is held: `HOLD OR LATCH TRACK` at the bottom
+  (19 characters, 75 of the 87 px right of the tracks), inverted while an effect is wanted.
+- YES: the new quantize big over the legend for PV_SW_TICKS (~1 s, as EUCL's ON/OFF):
+  `QUANTIZE` and the word in 3 x 5 glyphs of our own (`big_glyphs`, S T E P B A R) at 4x,
+  black on a white rounded box. The stock fonts at 0x40230dc4, 0x40232358 and 0x4022ef58
+  (seqpage.md's three untried ones) are 4 x 5, not bigger [V: drawn in digiemu].
+- Redraws: punch_tick keeps what the screen shows (mode, group, the flash, the quantize,
+  the hint, tracks, effects) as one word and asks for a frame when it changes, as the page does (`ctrl + 0x20`). Leaving FX
   mode asks for one too, so the stock screen (or the page) comes back at once.
 - Firmware calls: FILLRECT and TEXTF (FONT5), the page's.
 
@@ -166,6 +175,95 @@ Earlier UI fixes, kept:
 Sizes (-Os, as the other mods since 0.11; tools/resources.py): pvpunch 5148 bytes (`.bss`
 with 128 bytes of masks); pvbase 5888 with 16 sites (was 4). The release's RAM 33696 ->
 40172 of 131072.
+
+## UX review tweaks (2026-10-08)
+
+The UX review (`docs/findings/ux-review.md` in the digipivi-ux workspace) scored PUNCH FX
+3/5. PV's calls, done here: quantize visible (its issue 1), which key is which effect (6),
+the empty mask (7); 8 and 9 are proposals below, not built. The screens are under
+**The screen** above; the goldens `punch` (`idle`, `nomask-held`) and `punchmask`
+(`quant-flash`, `beat`, `all-latched`) show them **[V]**.
+
+### Which key is which effect: options tried in digiemu
+
+Each built and run with the same story (`docs/findings/punch-ux/`, `X-NAME.png`):
+
+| option | screens | for | against |
+|---|---|---|---|
+| **A: the legend always** (built) | `a-legend-idle`, `a-legend-nomask-held`, `a-legend-running`, `a-legend-q-flash` | positions never move: the eye learns the 4x4 as the hand learns the keys; what runs is lit in place; all 16 fit (no "+N"); no gesture to learn | 4-letter names (FRAG, THCK, CAML, VRMP); the idle face goes |
+| B: the legend while FUNC is held, else the face and the running names | `b-func-idle`, `b-func-func`, `b-func-running` | full names while running; FUNC is held anyway to latch | a hold (the commoner gesture) shows no legend; the screen swaps under the hand; FUNC + T also edits the mask |
+| C: the legend while nothing runs, the names once something does | `a-legend-idle` (same), `c-idle-running` | full names while running | the first press swaps the legend for a list: the key you look for next moves |
+| D: a long press (NO, or a free key) shows it | not built (B's screen) | no screen space spent | NO is the panic, a long press delays it; a gesture to remember on stage |
+
+A is built: on stage the screen is read in a glance, between hits, and a fixed grid
+answers both "which key" and "what is on". The row-per-4-keys layout follows the trig
+keys' groups of 4 (position, density, pitch, expression). [O] PV: the names, and whether
+the face (or a fermata) should come back somewhere.
+
+### 8: the Mod Menu and the other mods from FX mode [O]
+
+Today, in FX mode a held T key is a one-off pick, not the Mod Menu, so the habitual
+hold-then-YES steps the quantize (now at least seen, big); reaching EUCLID is NO (releases
+every latch), NO (leaves), then the menu.
+
+- **8a: leave, keep playing.** FUNC + NO leaves FX mode with the latches and the mask kept;
+  the effects play on in the background. NO alone stays panic, then leave. Back on the
+  stock keys, hold T opens the Mod Menu as anywhere; Mod Menu > PUNCH FX returns to the
+  same latches. While latches run outside FX mode, pvpunch draws a small inverted `FX` in
+  a corner of whatever screen is up (ev_draw runs after every view). For: no new timing,
+  one rule ("NO goes back"), works for every mod. Against: effects running unseen on the
+  trig keys (the tag is the only sign); the tag may cover a stock pixel or two; one more
+  gesture.
+- 8b: FUNC + hold T1-T4 opens the Mod Menu inside FX mode. For: one gesture away, FX mode
+  stays. Against: FUNC + T toggles the mask on press today; it would have to wait for the
+  release to know it was not a hold (a later mask change, felt on stage); with the
+  SEQUENCER page open over FX mode, T1-T4 stay FX mode's, so the page cannot follow the
+  track.
+- 8c: drop the stock shortcut (PV is unsure of it): one Mod Menu combination that works in
+  every mode, FX mode included, on a key pair stock leaves unused (to be found). For: FX
+  mode keeps its T holds; consistent everywhere. Against: core-dn1's hold is elekloader's
+  (upstream, or pvbase takes ev_hold for every mod); a habit for elekloader users to drop.
+
+Recommendation: **8a**, with 9c below (they share the corner tag). It costs a key handler
+and a tag, keeps the stock shortcut as it is, and never drops a latch to navigate.
+
+### 9: stock page keys in FX mode [O]
+
+Today TRIG, SRC, FLTR, AMP, LFO in FX mode switch the page behind FX mode's screen: the LED
+says AMP, the screen says FX. pvpunch takes no ev_enc, so the knobs already edit that hidden
+page [D: read; not exercised].
+
+- 9a: a page key leaves FX mode (latches kept, as 8a) and opens its page. For: LED and
+  screen agree, the simplest rule. Against: back to FX mode only through the Mod Menu,
+  slow mid-song.
+- 9b: page keys do nothing in FX mode (taken, no LED change), and the knobs are taken too.
+  For: nothing hidden changes. Against: no sound tweaks while punching, a common stage
+  move.
+- **9c: peek.** A page key shows its stock page while FX mode keeps the trig keys, T1-T4
+  and MIDI (effects still playable, their LEDs FX mode's); the knobs edit what is shown.
+  NO closes the page back to the FX screen, so NO goes page, then panic, then leave. For:
+  punch with one hand and tweak the filter with the other, screen and LED agree. Against:
+  the stock page's own trig-key LEDs give way to FX mode's; FX mode's state is not on
+  screen while peeking (the corner tag of 8a can say FX).
+
+Recommendation: **9c**; 9a if peeking proves fragile (a stock page that wants the trig
+keys, e.g. TRIG's).
+
+### Gates for the tweaks
+
+- `make test` green; `make release` green: pvpunch `.run` 4758 -> 5115 bytes, `.bss` 498 ->
+  502; the release's RAM 40172 -> 40692 of 131072. Stack: punch_draw 260 -> 280 of 1024,
+  punch_tick 16 -> 20 (the new drawing helpers listed in tests/stack.calls as fw).
+- Cost (cost-fires): punch_draw 4614 -> 6760 executed bytes with all 16 inverted (4648
+  with none: the legend is drawn whole every time), punch_tick 132 -> 206; their ceilings
+  raised to 8100 and 250 (tests/cost-fires.ceil, with the reason). The draw runs only when
+  the screen word changes: 3 draws in 72 ticks in the `none` segment **[V]**.
+- Goldens: `punch`, `punchmask`, `punchrhythm` (pv set) and `punch`, `punchmask` (punch
+  set) re-recorded: screens only, every PNG looked at; fires and LEDs unchanged but for the
+  split of `beat`'s fires by the new `quant-flash` snap (their sum is the old `beat`) and
+  TEMPO (ignored). New snaps `punch/nomask-held`, `punchmask/quant-flash`. Both sets'
+  goldens replay with `DIGIEMU_EXACT=1` **[V]**; the punch and pv suites green, punchcheck's
+  23 scenarios and abicheck included **[V]**.
 
 ## What each gate showed
 
@@ -252,9 +350,9 @@ Share of the core's cycles on digiemu's cycle model **[D]** (a model, not the de
 
 - [O] Hardware: the feel of the quantize, the blink, the screen on the OLED, the CPU share
   on a unit.
-- [O] The quantize setting (YES) is not on the screen.
-- [O] The idle icon: a face for now (`draw_idle`); PV is weighing a fermata or a sleeping
-  face.
+- [O] The legend's 4-letter names, and the idle face the legend replaced (PV was weighing
+  a fermata or a sleeping face).
+- [O] The Mod Menu from FX mode (8) and the stock page keys in FX mode (9): proposals above.
 - [O] A settings section (repeat length, gate pattern, thin/thicken %, harmonize interval,
   the dub/FM slots and values): none, as the spike; YES only steps quantize. PV's call.
 - [O] FX mode keeps MIDI and T1-T4 from the firmware: the active track cannot change in FX

@@ -11,5 +11,7 @@ pv_vel       210    # 176: its velocity (the ramp)
 pv_locks     635    # 528: its locks (dub throw, FM shock)
 pv_leds     2150    # 1794: the key-LED frame (UI): the page's keys, FX mode's trig keys, T1-T4, MIDI
 punch_key   5800    # 4824: a key in FX mode; FUNC + T1-T4 packs the 128 patterns' masks
-punch_tick   160    # 132: the UI tick (a pattern change, the screen's state)
-punch_draw  5540    # 4614: FX mode's screen: 8 track cells, up to 14 names (firmware draws not counted)
+punch_tick   250    # 206 (was 132): the UI tick (a pattern change, the screen's state; +the quantize's
+                    # flash countdown, the quantize and the hint in the screen word: UX review)
+punch_draw  8100    # 6760 (was 4614): FX mode's screen: 8 track cells, the title, the quantize, the
+                    # 16-cell legend, all inverted here (was up to 14 names; firmware draws not counted)

@@ -61,8 +61,8 @@ the others, each with its Mod Menu entry:
   octaves, Camelot, scale swap; harmonize, velocity ramp, dub throw, FM
   shock), held or latched, on the tracks of one mask (FUNC + T1-T4, MIDI for
   the MIDI tracks; saved per pattern) or of T1-T4 held; FX mode, its own
-  screen (the 8 tracks, the effects running) and T1-T4/MIDI LEDs, no page
-  section.
+  screen (the 8 tracks, the quantize, a legend of the 16 effects, the
+  running ones inverted) and T1-T4/MIDI LEDs, no page section.
   Wraps the rhythm and the register: docs/findings/punch.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a

@@ -1,14 +1,17 @@
 # Punch-in effects (pvpunch) on the factory pattern, as a performer plays
 # them. Hold T1: the Mod Menu; its last entry, PUNCH FX (YES), turns FX mode
 # on: its screen shows the 8 tracks (synth above, MIDI below; T1-T4 address
-# the synth group, outlined twice), none in play, and the idle face. FUNC +
-# T1 puts track 1 in the mask (filled; its key half blue, full while an
-# effect is on). PLAY; hold trig 1 (beat repeat) for 8 steps: REPEAT on
-# screen, track 1 repeats the 4 steps from where it was
+# the synth group, outlined twice), none in play, Q:STEP, and PUNCH FX over
+# the legend of the trig keys' effects, a row per 4 keys; with no track in
+# play, the hint HOLD OR LATCH TRACK. Trig 1 held with no track: REPT
+# outlined, the hint inverted, nothing plays. FUNC + T1 puts track 1 in the
+# mask (filled; its key half blue, full while an effect is on; the hint
+# gone). PLAY; hold trig 1 (beat repeat) for 8 steps: REPT inverted,
+# track 1 repeats the 4 steps from where it was
 # (its trig on 16 twice), track 4 plays straight, the key blinks with the
 # steps; let go: track 1 plays on from the real playhead. FUNC + trig 9
-# latches octave up (solid red, OCT UP). Holding T1 inverts it while held:
-# out of play, the octave stops, the face is back. NO releases the latch, NO
+# latches octave up (solid red, OCT+ inverted). Holding T1 inverts it while
+# held: out of play, the octave stops, OCT+ only outlined. NO releases the latch, NO
 # again leaves FX mode (the stock screen and trig keys).
 include tests/fixed-seed.keys
 wait 1000
@@ -24,6 +27,11 @@ snap menu
 tap YES
 wait 400
 snap idle
+press 1
+wait 300
+snap nomask-held
+release 1
+wait 300
 press FUNC
 wait 100
 tap T1

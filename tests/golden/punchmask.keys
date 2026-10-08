@@ -3,13 +3,14 @@
 # outlined twice, the MIDI key white); FUNC + T1 puts MIDI track 1 in the
 # mask (T1 half purple); trig 1 held hits it (full purple); MIDI again:
 # back to the synth tracks (blue). Playing, hold T4 (track 4 in play while
-# held, a one-off) and trig 1: REPEAT, track 4 repeats, track 1 plays straight. YES:
-# quantize to the beat, and the same hold engages on the next beat.
+# held, a one-off) and trig 1: REPT, track 4 repeats, track 1 plays straight. YES:
+# quantize to the beat (BEAT big for ~1 s, then Q:BEAT under the tracks), and
+# the same hold engages on the next beat.
 # Stopped (PTN + a trig key switches at once; the trig keys are stock's
 # while PTN is held): FUNC + T2 into A01's mask, FUNC + trig 9 latches
 # octave up; PTN + trig 2 = A02: its mask empty, the latch released; PTN +
 # trig 1 = A01: its mask back. FUNC + every trig key latches all 16: the
-# screen lists 13 and "+3". NO releases them, NO again leaves FX mode.
+# legend inverts all 16. NO releases them, NO again leaves FX mode.
 include tests/fixed-seed.keys
 wait 1000
 press T1
@@ -53,7 +54,9 @@ release T4
 steps 4
 snap oneoff-released
 tap YES
-steps 3
+steps 1
+snap quant-flash
+steps 2
 press T4
 steps 1
 press 1
