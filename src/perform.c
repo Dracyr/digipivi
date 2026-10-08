@@ -435,13 +435,13 @@ static void apply_record(short *w, const struct record_ops *p, int x)
     }
 }
 
-void perform_apply(short *words, const int *voice_track)
+unsigned perform_plan(void)
 {
     int now = live;
     const struct list *l = &lists[now];
-    int v, r, moved, fresh = planned != generation || planned_live != now;
+    int moved, fresh = planned != generation || planned_live != now;
     if (!l->scene_first[PERFORM_RECORDS] && !l->dest_first[PERFORM_RECORDS])
-        return;                         /* nothing to play: the glides wait (idle costs a test) */
+        return 0;                       /* nothing to play: the glides wait (idle costs a test) */
     moved = glides(fresh);
     if (fresh)
         moved = MOVED_FADER | MOVED_KNOB;
@@ -449,10 +449,25 @@ void perform_apply(short *words, const int *voice_track)
         plan(l, moved);
     planned = generation;
     planned_live = now;
+    return record_busy;
+}
+
+void perform_write(short *words, const int *voice_track, unsigned sounding)
+{
+    int v, r;
+    sounding |= 1u << PERFORM_VOICES;   /* the FX record always plays */
     for (v = 0; record_busy && v <= PERFORM_VOICES; v++) {   /* the voices, then the FX (record 8) */
+        if (!(sounding >> v & 1))
+            continue;                   /* silent: the next mix cannot hear its words */
         r = v < PERFORM_VOICES ? voice_track[v] : PERFORM_FX;
         if ((v < PERFORM_VOICES && (unsigned)r >= PERFORM_TRACKS) || !(record_busy >> r & 1))
             continue;
         apply_record(words + PERFORM_SLOTS * v, &record_ops[r], perform_glide);
     }
+}
+
+void perform_apply(short *words, const int *voice_track, unsigned sounding)
+{
+    if (perform_plan())
+        perform_write(words, voice_track, sounding);
 }

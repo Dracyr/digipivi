@@ -16,9 +16,10 @@ LOAD_CONDITIONS = ('digiemu 0.3 cycle model (MCF5441x manual timings, 250 MHz, z
                    'tests/cost-s1.keys: the factory pattern playing on Digitone mk1 OS 1.44, track 1 '
                    'with a BOOL part on SRC SR and PTCH TRIG, then PROB and DENS turned')
 # a mod whose cost-s1 run does not exercise it: its own script (make load), its own conditions
-LOAD_OWN = {'pvperform': ('load-perform.json', 'tests/cost-perform.keys: the factory pattern playing, '
-                          'pvperform at the worst case its project block allows (32 macro destinations, '
-                          '23 scene locks, every knob up), its page open, knobs and the fader turned')}
+LOAD_OWN = {'pvperform': ('load-perform.json', 'tests/cost-perform-voices.keys: the factory pattern playing '
+                          'on Sounds that hold every note (all 8 voices sounding), pvperform at the worst '
+                          'case its project block allows (32 macro destinations, 23 scene locks, every '
+                          'knob up), its page open, knobs and the fader turned')}
 
 
 def elemod(m):

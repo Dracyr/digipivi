@@ -185,6 +185,19 @@
 #define DN_AUDIO_BLOCK_SITE    0x4009dba0u /* [V] its `jsr` in the ISR; blk80 at 4(sp) (pvbase's site) */
 #define DN_BLOCK_VOICE0        9           /* [V] blk80 + 2 * (9 + 79 v + s): voice v, slot s (8.8); v = 8: the global FX */
 #define DN_VOICE_TRACK         0x80003f8cu /* [V] s32[8]: the track each voice plays, set at note-on */
+/* The block is double-buffered and a stage behind: the ISR fills block k (header, smoothed words,
+ * pvbase's site), then packs block k-1's words for the second CPU, filters each voice with them and
+ * runs its amp envelope with k-1's header. So a note started in block k reaches the envelope in the
+ * next ISR, and the words of k are heard (filtered, rendered, enveloped) in the next two. */
+#define DN_BLOCK_STARTED       (-72)       /* [V] blk80 + this: u32, bit v: voice v starts a note in this block (blk + 8) */
+#define DN_VOICE_STARTED_LAST  0x80001f70u /* [V] u32: the previous block's DN_BLOCK_STARTED (copied after the site) */
+#define DN_AMP_ENV             0x4138f2f0u /* [V] each voice's amp envelope, 12 bytes: s32 phase at +0, s32 level at +8
+                                              (0: silent, 0x80000000 full; it scales the voice last, 0x40096926) */
+#define DN_AMP_ENV_SIZE        12
+#define DN_AMP_IDLE            0           /* [V] phase: never started since boot (level 0) */
+#define DN_AMP_RELEASE         4           /* [V] phase: released, the level decays toward 0 (2 attack, 1 decay
+                                              and sustain, 5 a ramp down before a retrigger) */
+#define DN_AMP_SILENT          0x10000     /* a level above -this (-90 dB) is not heard; a release settles at -354 */
 #define DN_ENGINE_SET          0x4009c992u /* [V] void (s16 value, track, slot): the engine's target for every
                                               voice of a track (8: the FX record), as the UI after a knob turn */
 #define DN_ENGINE_KIT          0x80003f54u /* [D] the engine's kit data; its FX record (79 s16) at +0x530 */

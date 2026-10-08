@@ -32,7 +32,7 @@ stories() {
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI
   case $1 in pv|rhythm) echo lock09 clus09 partsview09 dens09 prob09 freeze09 ;; esac
   case $1 in pv|punch) echo punch-pos punch-dens punch-pitch punch-expr ;; esac
-  case $1 in pv|perform) echo perform-macro perform-scene perform-stress costperform ;; esac
+  case $1 in pv|perform) echo perform-macro perform-scene perform-stress costperform costvoices ;; esac
   case $1 in pv) echo perform-punch sr pitch08 repl09 cost costfires abi ;; esac
 }
 
@@ -68,6 +68,7 @@ case $n in
   perform-stress) "$py" tools/performcheck.py "$folder" tests/cost-perform.keys --expect-writes ;;
   perform-punch)  "$py" tools/performcheck.py "$folder" tests/perform-punch.keys --expect-writes --watch 0:74 ;;
   costperform) "$py" tools/costprobe.py "$folder" tests/cost-perform.keys --ceil tests/cost-perform.ceil ;;
+  costvoices)  "$py" tools/costprobe.py "$folder" tests/cost-perform-voices.keys --ceil tests/cost-perform.ceil ;;
   cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
   costfires)   "$py" tools/costprobe.py "$folder" tests/cost-fires.keys --ceil tests/cost-fires.ceil ;;
   abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys tests/cost-fires.keys \

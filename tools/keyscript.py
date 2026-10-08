@@ -10,6 +10,8 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
                             UI task, at the next tick), e.g. call perform_dest_set 0 0 0 55 40
     mem SYM OFF N V         V into the N bytes (1, 2, 4; big-endian) at the build's symbol SYM
                             + OFF, at once, e.g. mem perform_knob 0 1 100
+    sound T SLOT V          the active kit's Sound T, its parameter SLOT (s16, 8.8), at once, as
+                            stored (the next note loads it; the page shows it), e.g. sound 0 69 0x7f00
     include PATH            another script's lines here (PATH from the repo root)
     steps N                 while the sequencer plays: wait for N more steps of track 1, to the
                             middle of the next
@@ -133,6 +135,9 @@ def split(text):
         elif tok and tok[0] == 'mem':
             flush()
             out.append(('mem', tok[1], int(tok[2], 0), int(tok[3]), int(tok[4], 0)))
+        elif tok and tok[0] == 'sound':
+            flush()
+            out.append(('sound', int(tok[1]), int(tok[2]), int(tok[3], 0)))
         else:
             cur.append(awaits.key_after_zero(line.split(' # ')[0].strip()) if tok else line)
     flush()
@@ -397,6 +402,15 @@ class Watch:
 
 
 # 1.44 RAM an await can name (await mem fw:NAME ...), found by diffing RAM over a transition
+PROJECT_PP, KIT_ACTIVE, SOUND0, SOUND_SIZE, OBJ_DATA, SOUND_PARAMS = 0x419f0de0, 0x250, 0x60, 0x328, 0x10, 0x14
+
+
+def sound_params(s, t):
+    """-> the address of the active kit's Sound t's 79 parameter words (1.44)"""
+    u32 = lambda a: struct.unpack('>I', bytes(s.m.uc.mem_read(a, 4)))[0]
+    return u32(u32(PROJECT_PP) + KIT_ACTIVE + SOUND0 + SOUND_SIZE * t + OBJ_DATA) + SOUND_PARAMS
+
+
 FW_SYMS = {
     'fw:title': 0x41a5b6ee,     # u16: UI ticks (30/s) the stock header shows a track or page title
                                 # (120 at a track key or a page's key), then animates back to the
@@ -434,6 +448,9 @@ def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
             _, name, off, n, val = part
             if name in sym:
                 s.m.uc.mem_write(sym[name] + off, (val & ((1 << 8 * n) - 1)).to_bytes(n, 'big'))
+        elif part[0] == 'sound':
+            _, t, slot, val = part
+            s.m.uc.mem_write(sound_params(s, t) + 2 * slot, struct.pack('>h', val))
         else:
             _, t, off, val = part
             base = pat if pat is not None else struct.unpack('>I', bytes(s.m.uc.mem_read(0x4138f214, 4)))[0]

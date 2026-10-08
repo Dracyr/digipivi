@@ -26,12 +26,16 @@ emu:
 emu-full:
 	scripts/emu-suite.sh --full && $(MAKE) load
 
-# each mod's share of the CPU on digiemu's cycle model (~25 min) -> out/load.json, and pvperform's
-# worst case -> out/load-perform.json, for tools/resources.py; needs make emu's booted work folder
+# each mod's share of the CPU on digiemu's cycle model (~30 min) -> out/load.json, and pvperform's
+# worst case (every voice sounding) -> out/load-perform.json, for tools/resources.py, and the same
+# list on the factory pattern's voices -> out/load-perform-pattern.json; needs make emu's booted
+# work folder
 load:
 	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
 	  tests/cost-s1.keys --json out/load.json
 	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
-	  tests/cost-perform.keys --json out/load-perform.json
+	  tests/cost-perform-voices.keys --json out/load-perform.json
+	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
+	  tests/cost-perform.keys --json out/load-perform-pattern.json
 
 .PHONY: smoke test release emu emu-full load

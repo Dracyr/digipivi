@@ -223,7 +223,8 @@ perform_key 27620 -> 25450, perform_tick 285 -> 245.
 The idle-with-a-list block is the glides (9 a block, settled or not) and a walk of the voices:
 now a test. A full replan costs more (each op looks its range up), but runs once a list
 change; a knob turn replans the adds only, the fader the scenes only. A busy block still walks
-the voices of the tracks with ops whether they sound or not: the rest of the active cost.
+the voices of the tracks with ops whether they sound or not: the rest of the active cost (now
+skipped when silent: "Silent voices").
 
 Loops, per audio block / tick / draw / key:
 - audio block: the glides (above); the plan split by what moved.
@@ -231,6 +232,181 @@ Loops, per audio block / tick / draw / key:
   is armed.
 - key: `fire` packed the project block twice (assign packs; now the header only).
 - draw, LEDs: unchanged (a draw only when dirty; 16 LED calls a frame, the mask read).
+
+## Silent voices (2026-10-08)
+
+A busy block walked every voice of a track with ops, sounding or not: most of the worst case's
+cost. Now a voice nothing can hear keeps the firmware's words.
+
+### The amp envelope (OS 1.44)
+
+The audio ISR (0x4009d120) fills block k (header, smoothed words, pvbase's site), then works a
+stage behind on block k-1 (0x4009e056 flips back to the other buffer): packs its words for the
+second CPU, filters each voice with them (0x400984d6), runs each voice's amp envelope with its
+header (0x40096a8c, per voice 0x40096926), then mixes. So:
+
+- **[V] Each voice's amp envelope**, 12 bytes at 0x4138f2f0 + 12 v (`DN_AMP_ENV`): s32 phase
+  at +0, s32 level at +8 (0 silent, 0x80000000 full: the stage multiplies the voice's 32
+  samples, 0x80004110 + 128 v, by it with `msac`). Phases: 0 never started since boot (the
+  table is cleared at 0x400968fa), 5 a ramp down before a retrigger (ENV RESET, slot 76), 2
+  attack (to 0x80000000, then 1), 1 decay and sustain, 4 release (toward 0). Its rates come
+  from the block's slots 66-69 and 76 (the AMP page: ATK, DEC, SUS, REL, RESET). Checks: the
+  code (0x40096926: the level scales the samples, the phase machine above), and a trace of
+  every block of the factory pattern, 32 steps and a 4 s tail (15065 blocks, all 8 voices,
+  Sounds as stored and with SUS and REL at max): every note-on went 0 or 4 -> 5 -> 2 -> 1,
+  every release 1 -> 4, and a released voice's output after the stage fell with its level.
+- **[V] A release never reaches 0**: the exponential settles at -354 (0xfffffe9e) and stays
+  in phase 4; the voice's output there peaks at 1-6 (of 2^31). So "silent" is a level, not a
+  phase: above -0x10000 (-90 dB, `DN_AMP_SILENT`), with the phase 0 or 4.
+- **[V] The started mask**: blk + 8 (`DN_BLOCK_STARTED`, blk80 - 72), bit v when a note
+  starts voice v in this block, and blk + 12 the released ones (upstream's `fw_gate_off`,
+  0x80001f74, is its copy). The ISR copies blk + 8 to 0x80001f70 (`DN_VOICE_STARTED_LAST`)
+  after the site, so at the site it holds the previous block's: equal in all 15065 blocks.
+- **[V] A note reaches the envelope two blocks late at the site**: started in block k, the
+  phase is still 0 or 4 at the sites of k and k+1 (the envelope runs after the site, a block
+  behind) and moves at the end of ISR k+1. So the rule needs both masks: dropping the
+  previous one fails performcheck's audibility check (below) on 4 blocks of cost-perform.
+
+Upstream elekloader (core-dn1 3.0's exports) has none of these; `fw_voice_len` (0x80003f14,
+the note's length left) is 0 through the release, so it cannot tell a sounding voice.
+
+### The rule
+
+A voice of a track with ops sounds (glue.c `sounding`, once `perform_plan` says a record has
+ops this block) when a note starts it in this block or the last, or its envelope is neither
+idle nor released, or its level is at or below -0x10000.
+Otherwise its words of block k are filtered and enveloped in ISR k+1 and rendered by the
+second CPU for ISR k+2, both under an envelope at the floor (a note started in k+1 is mixed
+from k+3 on, from words this rule writes). So skipping keeps every word a listener hears; the
+FX record is always written; the glides and the plan go on in every busy block.
+
+The firmware rebuilds the words from its smoothing every block (0x4009bf86 writes them from
+its own state at 0x800046b0, never reading them back), so a skipped block leaves nothing stale:
+a voice that sounds again gets the plan from its first block (test_perform `silent`). Not
+bit-exact while silent [D]: a skipped voice's filter state and free-running LFO phase move
+under the pattern's words instead of the scene's, as they would under any change made while
+it is silent; the envelope scales what they make to below -90 dB.
+
+### Checks
+
+- test_perform (60 checks): a silent voice keeps its words while the sounding one and the FX
+  move; all voices silent, the fader still glides; a voice that sounds again gets the plan in
+  its first block; `perform_plan` names the records with ops.
+- performcheck models the skip: per checked block it works the mask out from RAM itself and
+  hands it to the host engine, so a skipped voice must keep the firmware's words. And each
+  skipped voice must not be heard: its peak after the envelope, in the ISR's mix and the two
+  that use the block's words, stays below 2^16 (-90 dB). Every block (`--every 1`) of
+  cost-perform (15238 blocks, 60951 voices skipped), cost-perform-voices (15238, 37731) and
+  performscene (25337, 153319; `--kit-back`) matches. Mutations: a rule that skips released
+  voices whatever their level fails (heard at peaks to 7.8M); one without the previous
+  block's mask fails (4 blocks).
+- Gates on core 3.0: make test; make release (RAM 59580); `EMU_SET=perform make emu` 11 of
+  11; `make emu` 42 of 43: `performsave` after-002 caught 2 more stopped re-arm fires
+  (12, golden 10): how long the project load takes moves with the audio interrupt's cost, and
+  the story counts the fires between its snaps. With `DIGIEMU_EXACT=1` every golden of both
+  sets replays the same, performsave too. No other golden changed.
+
+### Cost
+
+Executed bytes of pv_block per audio block (tools/costprobe.py; before on mrstvykx, after on
+core 3.0) [D], with the mean voices sounding per block (the rule, from the trace):
+
+| tests/cost-perform.keys (the factory pattern) | sounding | mean | max |
+|---|---|---|---|
+| setup (stopped) | 1.6 | 6885 -> 2475 | 14544 -> 8810 |
+| playing | 3.5 | 6616 -> 3690 | 6712 -> 4790 |
+| page | 4.8 | 6535 -> 4684 | |
+| knobs (a replan of the adds) | 5.4 | 7184 -> 5792 | 11100 -> 9988 |
+| fader | 5.1 | 6923 -> 5348 | |
+| jump (a compile) | 5.0 | 5840 -> 4385 | 13608 -> 12072 |
+| end (steady) | 4.3 | 6504 -> 4361 | |
+
+| tests/cost-perform-voices.keys (every note held: SUS, REL at max) | sounding | mean | max |
+|---|---|---|---|
+| playing | 4.4 | 6616 -> 4321 | |
+| knobs | 7.8 | 7184 -> 7500 | |
+| fader | 8.0 | 6923 -> 7407 | |
+| jump | 8.0 | 5840 -> 6298 | 13608 -> 14190 |
+| end (steady, 8 sounding) | 8.0 | 6504 -> 6994 | |
+
+With all 8 voices sounding the test costs what it adds: ~490 bytes a block (+7.5%), the
+envelope reads of the voices whose track has ops. The worst over both runs: 14544 -> 14190
+(ceilings pv_block 15920 -> 15400, perform_block 15880 -> 15360). The glue works the mask out
+only after the plan says some record has ops, and only for voices of those tracks: a list with
+nothing to write (a macro at 0) costs what it did.
+
+pvperform's share of the core's cycles (make load, tools/loadprobe.py) [D]:
+
+| run, segment | before | after |
+|---|---|---|
+| cost-perform playing | 1.91% | 1.01% |
+| cost-perform knobs (peak) | 2.18% | 1.72% |
+| cost-perform end (steady) | 1.88% | 1.22% |
+| cost-perform-voices playing | 1.91% | 1.20% |
+| cost-perform-voices knobs (peak, 8 sounding) | 2.18% | 2.23% |
+| cost-perform-voices end (steady, 8 sounding) | 1.88% | 1.99% |
+| performscene scene-b (a lock on B) | 0.51% | 0.29% |
+| performscene dropped | 0.24% | 0.27% |
+| performmacro macro-up (2 destinations, knob 64) | 0.50% | 0.36% |
+| idle segments (a list, nothing to write; cost-s1) | 0.03-0.05% | 0.04-0.06% |
+
+Typical setups halve; every voice sounding costs ~0.1% more than before (the worst case, 2.23%
+at its peak). The idle rows moved by 0.01% with the base (core 3.0 relinks every mod).
+
+`make load` now measures the worst case on tests/cost-perform-voices.keys (out/load-perform.json,
+the resource report's) and the pattern's on tests/cost-perform.keys
+(out/load-perform-pattern.json); `costvoices` (make emu) holds it to tests/cost-perform.ceil.
+
+## Where else a scene could write (survey, 2026-10-08)
+
+PV asked whether pvperform could set its values upstream of the block's words, once a change
+instead of every block. What the firmware has, from the code ([D] unless tagged), with the
+cost and how each would play against the rest:
+
+- **(a) The voices' targets**, 0x800034c4 (upstream's `fw_voice_params`; slot s of voice v at
+  +18 + 158 v + 2 s; the FX at +1282): what the smoother (0x4009bf86) glides the words to,
+  per voice. A note start fills them from the track's Sound only when the voice last played
+  another Sound (0x4009c286; 0x80003f5c[v] is the Sound it holds), else puts back the slots
+  the last note p-locked (0x4009be06, target and smoother at once), then writes the note's p-locks into the targets *and*
+  the smoother's state (0x4009bee8: a p-lock lands at once, no glide). A knob turn or CC
+  (`DN_ENGINE_SET`, 0x4009c992) writes the target of every voice of the track. So the
+  targets are a working copy: not the kit, not saved, not on the stock pages, not undone by a
+  kit reload (but overwritten by one, by a knob, and slot by slot by p-locks). Rate: on a
+  change (fader, knob, list) for the voices of the track, plus once per note start for the
+  started voice; idle: the started-mask test. Cost: a voice's ops once per note start or
+  change, instead of every sounding voice's every block (~1500 a second). Semantics: the smoother glides every change (no zipper, but a
+  scene jump or DROP becomes a glide of the smoother's time), the LFOs and controllers still
+  ride on top (they act on the words), a p-lock still lands first at each note start and a
+  knob turn wins until the next change unless pvbase hooks `DN_ENGINE_SET` (and the FX path,
+  0x800034c4 + 1282) to re-apply. A macro adds to "the pattern's value": with the target
+  overwritten, the engine must keep each voice's base itself (the Sound's value or the note's
+  p-lock), captured at note start and at the knob hook. Two writers of one word (the UI's
+  knob path, the interrupt) need that hook to stay correct. [O] the best next step if the
+  remaining cost matters; not small: a new pvbase site, a per-voice base, the FX path.
+- **(b) A per-track stage**: none between the kit and the voices. The kit's Sound
+  (0x80003f54 -> + 24 + 326 t; the project's own Sound object, which performcheck's
+  `--kit-back` reads) is loaded into a voice at its note start as above; per block nothing is
+  computed per track but the controllers' live values (`DN_LIVE_MW` etc., per track). Writing
+  the Sound is RECORD's job: saved with the project, shown on the stock pages, undone by a
+  kit reload, and heard only at a voice's next load or through `DN_ENGINE_SET`. Rejected for
+  scenes and macros.
+- **(c) The p-lock path** (pvbase's `ev_fire_locks` filter): per fire, ~free. A value lands
+  at the note's start (target and smoother at once) and holds for the note: a fader or knob
+  moved mid-note is not heard until the next trig, a pad or a long release never follows,
+  and a voice already sounding keeps its old value. Wins over the trig's own p-lock only by
+  replacing it in the list (the firmware's lock pool, `fw_lock_alloc`, bounds it); a knob turn
+  overrides it mid-note; LFOs and controllers on top. Fits DROP and JUMP on a busy pattern,
+  not the fader or the macros. Not saved.
+- **(d) MIDI CC and the knob path** (UI task): writes the Sound (as (b): saved, on the page,
+  the kit marked edited) and then `DN_ENGINE_SET` (as (a)). Per change, ≤ a tick's rate; the
+  smoother glides it; the next note's p-locks win on their slots. This is a performer turning
+  the knob: right for RECORD, wrong for a scene that must leave the kit alone.
+
+Recommendation: keep the block words (the only place that composes a scene with every note's
+own p-locks, the knob, and the controllers, each block, with no new site), now skipping silent
+voices. (a) would make steady blocks nearly free, at the price of a pvbase hook on the knob
+path, a per-voice base for the macros, and the smoother's glide on every scene move; worth it
+only if the device's ISR headroom (Open) proves tight.
 
 ## What each gate showed
 
@@ -321,8 +497,10 @@ not, ~1500 times a second. The other mods run per step or per tick (pveuclid 0.0
 - [O] Hardware: the feel of the knobs and the fader (a count a step), the encoders' counts per
   detent, the screen on the OLED, the CPU share on a unit.
 - [O] The audio ISR's headroom: the share above is digiemu's cycle model; how close the ISR
-  runs to its 667 µs block on the device is unmeasured. The worst case walks 8 voices whether
-  they sound or not (no "voice active" flag known).
+  runs to its 667 µs block on the device is unmeasured. The worst case is now every voice
+  sounding (tests/cost-perform-voices.keys); silent voices are skipped ("Silent voices").
+- [O] Writing the voices' targets once a change instead of the words every block (survey (a)):
+  steady blocks near free, at the price of a hook on the knob path and a per-voice base.
 - [O] RECORD of a global FX parameter (the kit's FX record at 0x80003f54 + 0x530, the engine's
   track 8): written as the spike's, not exercised (an FX macro is: golden `fx-list`, and
   record 8's words in performcheck).

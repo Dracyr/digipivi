@@ -247,10 +247,31 @@ static void init(void)
 }
 
 /* ---- the audio interrupt -------------------------------------------------- */
+/* the voices the next mixes can hear, of those that play a track with ops (busy, bit r): a
+ * note starts in this block or the last (the envelope has not seen it yet), or the amp
+ * envelope is not settled near 0 (released or never started). A silent voice keeps the
+ * firmware's words: its envelope scales whatever they make to nothing, and a note that starts
+ * it again is in DN_BLOCK_STARTED a block before the mix hears it. */
+static unsigned sounding(const short *words, const int *voice_track, unsigned busy)
+{
+    const int *env = (const int *)DN_AMP_ENV;
+    unsigned mask = *(const unsigned *)((const char *)words - 2 * DN_BLOCK_VOICE0 + DN_BLOCK_STARTED) |
+                    *(const unsigned *)DN_VOICE_STARTED_LAST;
+    unsigned bit, t;
+    for (bit = 1; bit < 1u << PV_VOICES; bit <<= 1, env += DN_AMP_ENV_SIZE / 4) {
+        t = (unsigned)*voice_track++;
+        if (t < PERFORM_TRACKS && busy >> t & 1 &&
+            ((env[0] | DN_AMP_RELEASE) != DN_AMP_RELEASE || env[2] <= -DN_AMP_SILENT))   /* not idle, not released */
+            mask |= bit;
+    }
+    return mask;
+}
+
 void perform_block(short *words, const int *voice_track)
 {
-    if (ready)
-        perform_apply(words, voice_track);
+    unsigned busy;
+    if (ready && (busy = perform_plan()) != 0)
+        perform_write(words, voice_track, sounding(words, voice_track, busy));
 }
 
 /* ---- the kit's words (RECORD) --------------------------------------------- */

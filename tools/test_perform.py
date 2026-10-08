@@ -51,7 +51,8 @@ def load():
                     ('perform_lock_index', [I] * 2, I), ('perform_lock_mode', [I] * 2, None),
                     ('perform_assign', [I] * 2, None), ('perform_dest_set', [I] * 5, I),
                     ('perform_room', [], I), ('perform_compile', [], None),
-                    ('perform_apply', [ctypes.POINTER(ctypes.c_short), ctypes.POINTER(I)], None),
+                    ('perform_apply', [ctypes.POINTER(ctypes.c_short), ctypes.POINTER(I), ctypes.c_uint], None),
+                    ('perform_plan', [], ctypes.c_uint),
                     ('perform_interp', [I] * 4, I), ('perform_default_mode', [I] * 2, I)):
         getattr(g, f).argtypes = a
         getattr(g, f).restype = r
@@ -74,6 +75,7 @@ class Block:
         self.base = base
         self.w = (ctypes.c_short * (SLOTS * (VOICES + 1)))()
         self.vt = (ctypes.c_int * VOICES)(*([-1] * VOICES))
+        self.sounding = (1 << VOICES) - 1   # bit v: voice v sounds (the glue's mask)
         self.refill()
 
     def refill(self):
@@ -92,7 +94,7 @@ def run(g, blk, fader=None, n=400):
         g.fader.value = fader
     for _ in range(n):
         blk.refill()
-        g.perform_apply(blk.w, blk.vt)
+        g.perform_apply(blk.w, blk.vt, blk.sounding)
 
 
 def interpolation(g):
@@ -198,7 +200,7 @@ def fader_glide(g):
     b = Block(0); b.vt[0] = 0
     g.glide.value = 0
     g.fader.value = FULL
-    g.perform_apply(b.w, b.vt)
+    g.perform_apply(b.w, b.vt, b.sounding)
     first = g.glide.value
     run(g, b, None, 300)
     check('glide: the first block moves part of the way, then lands', (0 < first < FULL, g.glide.value),
@@ -207,13 +209,13 @@ def fader_glide(g):
     run(g, b, None, 10)
     check('a fader past the end: the end', g.glide.value, FULL)
     g.fader.value = FULL // 2
-    b.refill(); g.perform_apply(b.w, b.vt)
+    b.refill(); g.perform_apply(b.w, b.vt, b.sounding)
     check('settled, then the fader moves (no compile): it glides, the words follow',
           (FULL // 2 < g.glide.value < FULL, b.word(0, 55) == g.perform_interp(0, 0x7f00, g.glide.value, LINEAR)),
           (True, True))
     run(g, b, None, 300)
     g.knob[3] = 90
-    b.refill(); g.perform_apply(b.w, b.vt)
+    b.refill(); g.perform_apply(b.w, b.vt, b.sounding)
     check('settled, then a knob moves (no compile): it glides, the fader stays',
           (0 < g.knob_glide[3] < 90 << 8, g.glide.value), (True, FULL // 2))
     g.knob[3] = 0
@@ -299,7 +301,7 @@ def macros(g):
         g.knob_glide[i] = 0
     g.knob[0] = 127
     b11 = Block(0); b11.vt[0] = 0
-    b11.refill(); g.perform_apply(b11.w, b11.vt)
+    b11.refill(); g.perform_apply(b11.w, b11.vt, b11.sounding)
     first = b11.word(0, 55)
     run(g, b11)
     check('a knob glides (no zipper) and lands', (0 < first < 100 * 256, b11.word(0, 55)), (True, 100 * 256))
@@ -326,6 +328,37 @@ def fx(g):
     b2 = Block(0x1000)                             # no voice playing: the FX still move
     run(g, b2)
     check('a macro on the FX record, voices or none', (b2.fx(32), b2.word(0, 32)), (0x1000 + 40 * 256, 0x1000))
+
+
+def silent(g):
+    """the glue's sounding mask: a silent voice keeps the firmware's words, the glides and the
+    FX go on, a voice that sounds again gets the plan from its first block"""
+    g.perform_init()
+    g.perform_lock_set(3, 0, 55, 0x1000)           # scene 4 on B: track 1 slot 55
+    g.perform_dest_set(0, 0, FX, 32, 40)           # macro 1: the reverb's pre-delay
+    g.perform_assign(-1, 3); g.perform_compile()
+    g.knob[0] = 127
+    check('a compiled list: records with ops', g.perform_plan(), 1 << 0 | 1 << FX)
+    b = Block(); b.vt[0], b.vt[1] = 0, 0
+    b.sounding = 1 << 0                            # voice 1 silent
+    run(g, b, FULL)
+    check('a silent voice keeps its words; the sounding one and the FX move',
+          (b.word(0, 55), b.word(1, 55), b.fx(32)), (0x1000, 0x4000, 0x4000 + 40 * 256))
+    b.sounding = 0                                 # every voice silent: the glides go on
+    g.fader.value = 0
+    run(g, b, None, 1)
+    moving = g.glide.value
+    run(g, b, None, 300)
+    check('all silent: the fader still glides, the FX still play', (0 < moving < FULL, g.glide.value, b.fx(32)),
+          (True, 0, 0x4000 + 40 * 256))
+    g.fader.value = FULL
+    run(g, b, None, 300)
+    b.sounding = 1 << 1                            # voice 1 starts: its first block is the plan's
+    b.refill(); g.perform_apply(b.w, b.vt, b.sounding)
+    check('a voice that sounds again: the plan from its first block', (b.word(1, 55), b.word(0, 55)),
+          (0x1000, 0x4000))
+    g.perform_init(); g.perform_compile()
+    check('nothing compiled: no record to write', g.perform_plan(), 0)
 
 
 def cross_size():
@@ -358,6 +391,7 @@ def main():
     room(g)
     macros(g)
     fx(g)
+    silent(g)
     print(cross_size())
     print('%d failure(s)' % len(fails))
     sys.exit(1 if fails else 0)

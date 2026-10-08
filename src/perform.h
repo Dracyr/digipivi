@@ -99,8 +99,15 @@ extern unsigned short perform_locked;   /* bit n: scene n holds a lock (as compi
 int perform_interp(int a, int b, int x, int mode);
 int perform_default_mode(int track, int slot);
 
-/* the audio interrupt, once per block: words and voice_track as src/pv.h's
- * pv_block_fn */
-void perform_apply(short *words, const int *voice_track);
+/* the audio interrupt, once per block: glide and plan -> bit r, record r
+ * (0-3 the tracks, PERFORM_FX) has ops this block (0: nothing to write) */
+unsigned perform_plan(void);
+/* then the ops on the words (words and voice_track as src/pv.h's
+ * pv_block_fn); sounding: bit v, voice v can be heard from these words (a
+ * voice not in it keeps the firmware's words; the FX record is always
+ * written) */
+void perform_write(short *words, const int *voice_track, unsigned sounding);
+/* both (the host tests) */
+void perform_apply(short *words, const int *voice_track, unsigned sounding);
 
 #endif /* PERFORM_H */

@@ -10,7 +10,9 @@ pvperform). SCRIPT: a key script (tools/keyscript.py). Every Nth audio block (de
 ~100 a second) the tool takes, at the entry of perform_block (pvbase's ev_audio_block), the
 block's words as the firmware smoothed them (8 voices and the FX record, 79 each), the voice
 -> track table, and the fader, the knobs and the glide state in RAM; and at the controller
-stage the site's tail jump enters (0x4009c078), the words as pvperform left them. The
+stage the site's tail jump enters (0x4009c078), the words as pvperform left them; and which
+voices sound (the glue's rule, worked out here from the amp envelopes and the started masks:
+a voice that does not keeps the firmware's words, so the model skips it too). The
 settings the list is compiled from (the locks, the macros' destinations, A, B, the ranges)
 are taken when perform_compile flips the list the interrupt reads. The model is the host
 build of perform.c (tools/test_perform.py) set to the same settings, compiled, and applied
@@ -18,6 +20,9 @@ to the same words: every word of the block, and the glide state after it, must m
 every snap (the UI task between actions) the settings must be the ones last compiled: a
 change the glue did not compile would play stale values.
 
+A skipped voice must not be heard: its peak after the amp envelope, in this interrupt's mix
+and the two that use the block's words (the filter and the envelope run a block behind, the
+second CPU's render two), stays below -90 dB of full scale.
 So the check holds the mod's integration to the engine: the words pvbase passes, the voice
 -> track table, the FX record's place, a compiled list in step with the settings (a stale
 one plays other values), and no other code touching the words between. Per snap it prints
@@ -42,6 +47,11 @@ from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from unicorn.m68k_const import UC_M68K_REG_A7
 
 CONTROLLERS = 0x4009c078                # the controller stage (src/dn1_144.h DN_AUDIO_CONTROLLERS)
+AFTER_AMP = 0x4009e11c                  # the ISR past the voices' amp envelopes (0x40096a8c)
+AMP_ENV, AMP_SILENT = 0x4138f2f0, 0x10000   # src/dn1_144.h DN_AMP_ENV, DN_AMP_SILENT
+STARTED_LAST = 0x80001f70               # DN_VOICE_STARTED_LAST
+VOICE_OUT = 0x80004110                  # each voice's 32 samples (s32), 128 bytes a voice
+HEARD = 1 << 16                         # a skipped voice's peak after its envelope must stay below (-90 dB)
 BLOCK_VOICE0 = 9                        # blk80 + 2 * (9 + 79 v + s)
 NWORDS = T.SLOTS * (T.VOICES + 1)
 PROJECT_PP, KITACTIVE, SOUND0, SOUND_SIZE, OBJ_DATA, SOUND_PARAMS = 0x419f0de0, 0x250, 0x60, 0x328, 0x10, 0x14
@@ -69,7 +79,7 @@ def main():
     rd = lambda a, n: bytes(uc.mem_read(a, n))
     u32 = lambda a: struct.unpack('>I', rd(a, 4))[0]
     leds = Leds(s) if png else None
-    st = {'blocks': 0, 'checked': 0, 'writes': 0, 'bad': [], 'pending': None}
+    st = {'blocks': 0, 'checked': 0, 'writes': 0, 'bad': [], 'pending': None, 'skipped': 0, 'quiet': []}
 
     COMPILED = (('perform_locks', T.LOCKS * 6), ('perform_dests', T.MACROS * T.DESTS * 4),
                 ('perform_a1', 1), ('perform_b1', 1), ('perform_low', 2 * 2 * T.SLOTS),
@@ -92,18 +102,44 @@ def main():
         sp = u.reg_read(UC_M68K_REG_A7)
         words, vt = u32(sp + 4), u32(sp + 8)
         st['pending'] = (rd(words, 2 * NWORDS), list(struct.unpack('>8i', rd(vt, 32))),
-                         dict(compiled['now'], **settings(LIVE)))
+                         dict(compiled['now'], **settings(LIVE)), sounding(words))
+
+    def sounding(words):
+        """bit v: voice v can be heard (src/dn1_144.h DN_AMP_*; glue.c sounding)"""
+        mask = u32(words - 2 * BLOCK_VOICE0 - 72) | u32(STARTED_LAST)
+        env = struct.unpack('>24i', rd(AMP_ENV, 96))
+        for v in range(T.VOICES):
+            if env[3 * v] not in (0, 4) or env[3 * v + 2] <= -AMP_SILENT:
+                mask |= 1 << v
+        return mask & 0xff
+
+    def amp(u, a, n, d):                # the mixes after a checked block: its skipped voices quiet
+        if not st['quiet']:
+            return
+        out = rd(VOICE_OUT, 128 * T.VOICES)
+        for q in st['quiet']:
+            for v in range(T.VOICES):
+                if q[0] >> v & 1:
+                    peak = max(abs(x) for x in struct.unpack('>32i', out[128 * v:128 * v + 128]))
+                    if peak >= HEARD and len(st['bad']) < 8:
+                        st['bad'].append('%d ms: voice %d skipped and heard (peak %d)' % (s.ms, v, peak))
+            q[1] -= 1
+        st['quiet'] = [q for q in st['quiet'] if q[1]]
 
     def controllers(u, a, n, d):
         if not st['pending']:
             return
-        inp, vt, raw = st['pending']
+        inp, vt, raw, mask = st['pending']
         st['pending'] = None
         blk80 = u32(u.reg_read(UC_M68K_REG_A7) + 4)
         got = rd(blk80 + 2 * BLOCK_VOICE0, 2 * NWORDS)
         st['last'] = (inp, got, vt)
         after = settings()
-        want, glide = model(raw, inp, vt)
+        want, glide = model(raw, inp, vt, mask)
+        skipped = ~mask & sum(1 << v for v in range(T.VOICES) if 0 <= vt[v] < T.FX) & 0xff
+        st['skipped'] += bin(skipped).count('1')
+        if skipped:
+            st['quiet'].append([skipped, 3])
         st['checked'] += 1
         st['writes'] += got != inp
         if got != want or glide != (after['perform_glide'], after['perform_knob_glide']):
@@ -114,7 +150,7 @@ def main():
                             struct.unpack('>h', want[2 * i:2 * i + 2])[0]) for i in diff],
                     'vt %s' % vt, glide != (after['perform_glide'], after['perform_knob_glide'])))
 
-    def model(raw, inp, vt):
+    def model(raw, inp, vt, mask):
         """the host engine on the same settings and words -> (words, (glide, knob glide)) as RAM"""
         g.perform_init()
         for name, arr in (('perform_low', g.low), ('perform_high', g.high)):
@@ -136,12 +172,13 @@ def main():
             g.knob[m], g.knob_glide[m] = k, kg
         g.perform_compile()
         w = (ctypes.c_short * NWORDS)(*struct.unpack('>%dh' % NWORDS, inp))
-        g.perform_apply(w, (ctypes.c_int * 8)(*vt))
+        g.perform_apply(w, (ctypes.c_int * 8)(*vt), mask)
         return (struct.pack('>%dh' % NWORDS, *w),
                 (struct.pack('>i', g.glide.value), struct.pack('>8i', *g.knob_glide)))
 
     uc.hook_add(UC_HOOK_CODE, entry, begin=sym['perform_block'], end=sym['perform_block'])
     uc.hook_add(UC_HOOK_CODE, controllers, begin=CONTROLLERS, end=CONTROLLERS)
+    uc.hook_add(UC_HOOK_CODE, amp, begin=AFTER_AMP, end=AFTER_AMP)
     uc.hook_add(UC_HOOK_MEM_WRITE, flip, begin=sym['pvperform:live'], end=sym['pvperform:live'] + 3)
 
     def kit():
@@ -209,8 +246,8 @@ def main():
                 fail.append('the kit changed: record %d slots %s' % (r, diff))
     for f in fail:
         print('  FAIL ' + f)
-    print('%s: %d blocks of %d checked against the model, %d changed words, %s' % (
-        os.path.basename(script).rsplit('.', 1)[0], st['checked'], st['blocks'], st['writes'],
+    print('%s: %d blocks of %d checked against the model, %d changed words, %d silent voices skipped, %s' % (
+        os.path.basename(script).rsplit('.', 1)[0], st['checked'], st['blocks'], st['writes'], st['skipped'],
         'FAIL' if fail else 'ok'))
     sys.exit(1 if fail else 0)
 

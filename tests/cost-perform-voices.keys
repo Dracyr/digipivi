@@ -1,0 +1,13 @@
+# pvperform's worst case with every voice sounding (tools/costprobe.py, tools/loadprobe.py):
+# tests/cost-perform.keys on Sounds that hold every note (the amp's sustain and release at max,
+# slots 68 and 69), so once the pattern has started a note on each, all 8 voices sound and no
+# voice is skipped as silent (docs/findings/perform.md, "Silent voices").
+sound 0 68 0x7f00
+sound 0 69 0x7f00
+sound 1 68 0x7f00
+sound 1 69 0x7f00
+sound 2 68 0x7f00
+sound 2 69 0x7f00
+sound 3 68 0x7f00
+sound 3 69 0x7f00
+include tests/cost-perform.keys
