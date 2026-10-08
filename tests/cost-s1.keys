@@ -4,48 +4,46 @@
 # turns, DENS turns.
 include tests/splt4.keys
 include tests/fixed-seed.keys
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await mem pvbase:open_ != 0
 turn A +1
-wait 300
+await screen
 turn D +4
-wait 300
+await screen
 tap SYN1
-wait 300
+await screen
 turn G +1
-wait 300
+await screen
 snap part1-sr
 tap FLTR
-wait 300
+await screen
 turn A +1
-wait 300
+await screen
 tap PLAY
-wait 1000
+steps 6
 snap setup
-wait 3000
+steps 18                    # the stretch measured: playing, no input
 snap playing
 tap SYN2
-wait 300
+await mem pvbase:section == 2
 turn C -8 20
-wait 300
+steps 2
 turn C -8 20
-wait 300
+steps 2
 turn C +8 20
-wait 300
+steps 2
 snap prob
 tap TRIG
-wait 300
+await mem pvbase:section == 0
 turn B +1
-wait 300
+steps 2
 turn B +1
-wait 300
+steps 2
 turn B -1
-wait 300
+steps 2
 snap dens
 tap STOP
-wait 300
+await still

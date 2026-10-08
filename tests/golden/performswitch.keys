@@ -5,10 +5,9 @@
 # A02. Before the switch both wait (B empty); after it A02 plays from its
 # step 0 and B is 7, the fader full: DROP fired on the same step.
 include tests/fixed-seed.keys
-wait 1000
 include tests/golden/_perform.keys
 tap YES
-wait 300
+await still
 tap PLAY
 steps 1
 tap 7
@@ -20,5 +19,5 @@ snap queued
 steps 8
 snap switched
 tap STOP
-wait 500
+await still
 snap stopped

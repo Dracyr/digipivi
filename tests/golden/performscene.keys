@@ -9,49 +9,45 @@
 # steps), which fires on track 1's next bar: A takes 3, B 7, the fader
 # full. Trig 3 + NO clears scene 3. NO: the fader to 0; NO: the page closes.
 include tests/fixed-seed.keys
-wait 1000
 include tests/golden/_perform.keys
 press 3
-wait 100
 tap YES
-wait 100
+await still
 release 3
-wait 300
+await still
 snap rec-armed
 tap FLTR
-wait 400
+await screen                # RECORD's trig key blinks: the screen only
 turn E -4
-wait 600
+await screen
 snap rec-tweak
 include tests/golden/_perform.keys
 tap 3
-wait 300
+await still
 snap stored
 tap 3
-wait 300
+await still
 turn 9 +8
-wait 300
+await still
 turn 9 +8
-wait 300
+await still
 snap scene-b
 press FUNC
-wait 100
 tap 5
-wait 100
+await still
 release FUNC
-wait 300
+await still
 snap scene-a
 press 3
-wait 100
 tap LEVEL/DATA
-wait 100
+await still
 release 3
-wait 300
+await still
 turn A +1
-wait 300
+await still
 snap scene-view
 tap NO
-wait 300
+await still
 tap PLAY
 steps 2
 tap YES
@@ -76,5 +72,5 @@ tap NO
 steps 2
 snap left
 tap STOP
-wait 500
+await still
 snap stopped

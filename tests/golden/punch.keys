@@ -16,30 +16,26 @@
 # and THIN only outlined. NO releases the latch, NO
 # again leaves FX mode (the stock screen and trig keys).
 include tests/fixed-seed.keys
-wait 1000
 press T1
-wait 900
+await hold
 release T1
-wait 300
+tap DOWN                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
+await still
 tap DOWN
-wait 300
-tap DOWN
-wait 300
+await still
 snap menu
 tap YES
-wait 400
+await screen
 snap idle
 press 1
-wait 300
+await still
 snap nomask-held
 release 1
-wait 300
+await still
 press FUNC
-wait 100
 tap T1
-wait 100
 release FUNC
-wait 300
+await still
 snap mask-t1
 tap PLAY
 steps 10
@@ -72,5 +68,5 @@ tap NO
 steps 2
 snap left
 tap STOP
-wait 500
+await still
 snap stopped

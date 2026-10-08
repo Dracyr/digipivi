@@ -2,10 +2,8 @@
 # then the SEQUENCER page opened from the Mod Menu (hold T1 > YES) on track 1
 # of the factory pattern (64 steps; its own trigs on 6 and 16).
 include tests/fixed-seed.keys
-wait 1000
 press T1
-wait 900
+await hold                  # the firmware's hold repeat opens the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await screen

@@ -6,8 +6,10 @@
 FOLDER: a settled fwcheck work folder of a build with pvpunch (the release, or pvbase +
 pvpunch). Per scenario a fresh session: MIDI track 5 (t 4) gets note trigs on steps 0 4 8 12
 (notes 60 62 64 65, 16 steps) and MIDI channel 1 (the factory's MIDI tracks are off: no
-note-ons); PLAY at 1 s; at 3 s the scenario's effects go on (punch_want, the track mask
-tracks 1 and 5, its settings: written as the UI task would), off at 6.5 s; STOP at 8 s.
+note-ons); PLAY once pvbase has read that (two UI ticks); 12 steps later the scenario's
+effects go on (punch_want, the track mask tracks 1 and 5, its settings: written as the UI
+task would), off 21 steps after; STOP 9 steps after that (~2, 3.5, 1.5 s at the factory's
+90 BPM; counted in steps, so every run's window holds the same steps).
 Recorded per fire: the real step and the step read (both fires), whether the transport
 plays, the synth event (notes, velocity, locks), the MIDI payload (notes, velocity) and the
 MIDI engine's messages (0x400f3e70).
@@ -36,7 +38,7 @@ S_ENTRY, S_READ, S_EVENT = 0x4009451e, 0x4009453a, 0x4009482c     # synth fire: 
 M_ENTRY, M_READ, M_PAYLOAD = 0x400948c0, 0x400948dc, 0x40094bd8   # MIDI fire
 MIDI_SEND, PATDATA_PP, TRANSPORT = 0x400f3e70, 0x4138f214, 0x4138f208
 MIDI_EN, MIDI_CHAN = 0x419c5b10, 0x419c5b30 + 26   # MIDI track i: enable bit 0x419c5b10[186 + i], s8 channel
-PLAY_MS, ON, OFF, STOP_AFTER = 1000, 3000, 6500, 1500
+ON_STEPS, OFF_STEPS, STOP_STEPS = 12, 21, 9   # PLAY -> effects on -> off -> STOP
 MASK = 0x11                             # the track mask in the runs: tracks 1 and 5
 MIDI_T, MIDI_STEPS, MIDI_NOTES = 4, (0, 4, 8, 12), (60, 62, 64, 65)
 DUB, DEV = 74, 23                       # the glue's slots (mods/pvpunch/glue.c)
@@ -95,7 +97,7 @@ def run(folder, sym, name, want):
     def read(kind, reg):
         def f():
             t, st = pend.get(kind, (None, None))
-            fires.append((round(s.ms, 1), t, st, R(reg), u32(TRANSPORT) == 1))
+            fires.append((s.ms, t, st, R(reg), u32(TRANSPORT) == 1))
         return f
     hook(S_ENTRY, entry('s')); hook(S_READ, read('s', UC_M68K_REG_D3))
     hook(M_ENTRY, entry('m')); hook(M_READ, read('m', UC_M68K_REG_D2))
@@ -107,24 +109,23 @@ def run(folder, sym, name, want):
 
     def synth_event():
         a2 = R(UC_M68K_REG_A2)
-        sev.append((round(s.ms, 1), R(UC_M68K_REG_D4), R(UC_M68K_REG_D3), list(rd(a2 + 0x18, min(u32(a2 + 0x14), 8))),
+        sev.append((s.ms, R(UC_M68K_REG_D4), R(UC_M68K_REG_D3), list(rd(a2 + 0x18, min(u32(a2 + 0x14), 8))),
                     struct.unpack('>H', rd(a2 + 0x10, 2))[0] >> 8, locks(R(UC_M68K_REG_D5))))
     hook(S_EVENT, synth_event)
 
     def midi_payload():
         if R(UC_M68K_REG_D0):
             a5 = R(UC_M68K_REG_A5)
-            mpay.append((round(s.ms, 1), u32(a5 + 4) + 4, list(rd(a5 + 20, min(u32(a5 + 16), 8))), u32(a5 + 32)))
+            mpay.append((s.ms, u32(a5 + 4) + 4, list(rd(a5 + 20, min(u32(a5 + 16), 8))), u32(a5 + 32)))
     hook(M_PAYLOAD, midi_payload)
 
     def midi_send():
         sp = R(UC_M68K_REG_A7)
         n, p = u32(sp + 4), u32(sp + 8)
         if 0 < n <= 8:
-            msgs.append((round(s.ms, 1), rd(p, n).hex()))
+            msgs.append((s.ms, rd(p, n).hex()))
     hook(MIDI_SEND, midi_send)
 
-    s.run_ms(800)
     pt = u32(PATDATA_PP)
     setup(uc, pt, name)
     tracks = {}
@@ -134,9 +135,10 @@ def run(folder, sym, name, want):
                      'vel': list(rd(tr + 0x80, 64)), 'def': list(rd(tr + 0x3c0, 3)), 'root': rd(tr + 0x3cb, 1)[0],
                      'len': struct.unpack('>h', rd(tr + 0x3c5, 2))[0], 'cond': list(rd(tr + 0x140, 64)),
                      'prob': rd(tr + 0x3c8, 1)[0]}
-    s.run_ms(PLAY_MS - s.ms)
-    keyscript.run(s, sym, 'tap PLAY')
-    s.run_ms(ON - s.ms)
+    keyscript.run(s, sym, 'await ticks 2\ntap PLAY')     # pvbase has read the track's new data
+    play = s.ms
+    keyscript.run(s, sym, 'steps %d' % ON_STEPS)
+    on = s.ms
     if want is not None:
         uc.mem_write(sym['punch_conf'] + CONF_AT['tracks'][0], bytes([MASK]))
         for k, v in CONF.get(name, {}).items():
@@ -144,17 +146,19 @@ def run(folder, sym, name, want):
             uc.mem_write(sym['punch_conf'] + off, struct.pack(fmt, v))
         uc.mem_write(sym['punch_want'], struct.pack('>H', want))
         wants.append((s.ms, want))
-    s.run_ms(OFF - s.ms)
+    keyscript.run(s, sym, 'steps %d' % OFF_STEPS)
+    off = s.ms
     if want is not None:
         uc.mem_write(sym['punch_want'], struct.pack('>H', 0))
         wants.append((s.ms, 0))
-    s.run_ms(STOP_AFTER)
-    stop = s.ms
-    keyscript.run(s, sym, 'tap STOP\nwait 300')
+    keyscript.run(s, sym, 'steps %d' % STOP_STEPS)
+    stop = s.ms         # STOP goes in now (keys need no after-time): its re-arm can come at this
+                        # very ms, so the hooks keep times unrounded and the window ends before it
+    keyscript.run(s, sym, 'tap STOP\nawait still')
     s.close()
     return {'fires': fires, 'synth': sev, 'midi': mpay, 'msgs': msgs, 'halted': s.halted, 'tracks': tracks,
             'per_track': rd(pt + 0x16111, 1)[0] == 1, 'master': struct.unpack('>h', rd(pt + 0x1610c, 2))[0],
-            'wants': wants, 'stop': stop}
+            'wants': wants, 'play': play, 'on': on, 'off': off, 'stop': stop}
 
 
 def model(g, rec, name):
@@ -217,23 +221,22 @@ def check(g, name, mod, base):
     res.append(('reads = model (%d fires)' % len(m), not wrong and len(m) == len(mod['fires']), wrong[:6]))
     exp = [[x[3], x[5], x[6], x[7]] for x in m if x[1] == 0 and x[4]]
     got = [[st, n, v, [p for p in lk if p[0] in (DUB, DEV)]] for ms, t, st, n, v, lk in mod['synth']
-           if t == 0 and PLAY_MS <= ms < mod['stop']]
+           if t == 0 and mod['play'] <= ms < mod['stop']]
     res.append(('synth T1 events = model (%d)' % len(exp), got == exp, first_diff(got, exp)))
     exp_m = [[x[5], x[6]] for x in m if x[1] == MIDI_T and x[4]]
-    got_m = [[n, v] for ms, t, n, v in mod['midi'] if t == MIDI_T and PLAY_MS <= ms < mod['stop']]
+    got_m = [[n, v] for ms, t, n, v in mod['midi'] if t == MIDI_T and mod['play'] <= ms < mod['stop']]
     res.append(('MIDI T5 payloads = model (%d)' % len(exp_m), got_m == exp_m, first_diff(got_m, exp_m)))
-    on = [bytes.fromhex(h) for ms, h in mod['msgs'] if PLAY_MS <= ms < mod['stop'] + 300]
+    on = [bytes.fromhex(h) for ms, h in mod['msgs'] if mod['play'] <= ms < mod['stop'] + 300]
     non = [b[1] for b in on if len(b) == 3 and b[0] & 0xf0 == 0x90 and b[2]]
     res.append(('MIDI note-ons sent = payload notes (%d)' % len(non), non == [n for a, _v in got_m for n in a],
                 non[:12]))
     key = lambda f: (f[1], f[2], f[3])
-    outside = lambda fires: [key(f) for f in fires if not (ON <= f[0] < OFF + 600) or f[1] not in (0, MIDI_T)]
+    outside = lambda r: [key(f) for f in r['fires'] if not (r['on'] <= f[0] < r['off'] + 600) or f[1] not in (0, MIDI_T)]
     res.append(('outside the window, other tracks: reads as with no effect',
-                outside(mod['fires']) == outside(base['fires']),
-                (len(outside(mod['fires'])), len(outside(base['fires'])))))
+                outside(mod) == outside(base), (len(outside(mod)), len(outside(base)))))
     ev = lambda r: [e[1:5] for e in r['synth'] if e[1] != 0]
     res.append(('other synth tracks: events as with no effect (%d)' % len(ev(mod)), ev(mod) == ev(base), None))
-    t1 = [x for x in m if x[1] == 0 and ON <= x[0] < OFF]
+    t1 = [x for x in m if x[1] == 0 and mod['on'] <= x[0] < mod['off']]
     summary = ' '.join(('%d' % x[2] if x[2] == x[3] else '%d>%d' % (x[2], x[3])) +
                        ('[%s]' % ','.join(map(str, x[5])) if x[5] else '') for x in t1[:16])
     return res, summary

@@ -8,9 +8,8 @@ set 0 SR_LEN 16
 set 0 SR_SEED 12345
 set 0 SR_PROB 128
 set 0 ON 1
-wait 1000
 tap PLAY
-wait 36000
+steps 216
 snap playing
 tap STOP
-wait 500
+await still

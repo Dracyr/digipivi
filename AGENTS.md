@@ -131,13 +131,25 @@ key LEDs and the steps fired with their notes, against
 `tests/golden/NAME/golden.json` (its PNGs are for review). Start a story
 with `include tests/golden/_open.keys` (a fixed seed: the first ON
 otherwise takes one from a hardware counter, which moves with the code's
-timing). While the sequencer plays, wait in steps (`steps N`), not
-milliseconds: golden.py keeps events and snaps mid-step and warns when one
-could land on either side of a step. Input is deterministic:
+timing). **Scripts wait on state, not time** (`tools/awaits.py`): after an
+input, `await screen` (it changed, then held still 250 ms), `await leds`,
+`await still` (nothing changed for 250 ms: a key that shows nothing),
+`await hold` (the firmware's hold repeat: the Mod Menu), `await mem SYM OP V`
+(RAM at a map symbol, e.g. `pvbase:open_`, `sw_shown`, or `fw:title`, the
+stock header's title timer), `await fire T [S]`, `await ticks N`; each fails
+the run after 5 s, saying what it saw. Key lines have no after-time (each
+key is waited for at the UI's dispatch). While the sequencer plays, wait in
+steps (`steps N`), not milliseconds (our page redraws every step: no
+screen await holds still): golden.py keeps events and snaps mid-step and
+warns when one could land on either side of a step. A turn takes its
+own time (the knob guard), not steps: turn knobs stopped where the fires
+between snaps matter (melody). A `wait` stays only
+where time is the point (a measured stretch), with a comment saying so.
+Input is deterministic:
 `tools/keyscript.py` feeds only when the CPU would take the UART's
 interrupt, delivers a turn a detent at a time outside the firmware's knob
-guard, and fails the run if a detent is not delivered
-(docs/findings/quality.md, "Why emulator input was flaky"); a value can
+guard, and fails the run if a detent or key is not delivered
+(docs/findings/quality.md, "Why emulator input was flaky"; "Awaits"); a value can
 also go in place with a `set` line (skipped when its engine is not
 installed). Goldens must replay the same with
 `DIGIEMU_EXACT=1` (docs/findings/split.md).

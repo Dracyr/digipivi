@@ -3,34 +3,42 @@
 # scale played as its minor pentatonic; two detents right: MAJ), KEY its
 # key; FIFT moves it round the circle of fifths, RNGE its range in octaves; PTCH REPL: every trig that fires plays
 # the register's note, the track's own trigs too. Notes in the golden fires.
+# The turns are made stopped: a turn's detents take their own time, not
+# steps, so playing they would move the fires between snaps.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await screen
 tap FLTR
-wait 300
+await screen
 snap quantizer
 turn A +1
-wait 300
+await screen
 snap ptch-trig
 tap PLAY
 steps 23
 snap playing-trig
+tap STOP
+await still
 turn B +2
-steps 2
+await screen
 snap scale
 turn E +2
-steps 2
+await screen
 snap fift
 turn D +1
-steps 2
+await screen
 snap range
+tap PLAY
 steps 23
 snap playing-moved
+tap STOP
+await still
 turn A +1
-steps 2
+await screen
 snap ptch-repl
+tap PLAY
 steps 23
 snap playing-repl
 tap STOP
-wait 500
+await still
 snap stopped

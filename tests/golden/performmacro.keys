@@ -8,55 +8,53 @@
 # with 2 destinations. A turns macro 1 up; PLAY (turns are done stopped:
 # their detents take their own time, not steps).
 include tests/fixed-seed.keys
-wait 1000
 include tests/golden/_perform.keys
 tap A
-wait 300
+await still
 snap setup
 tap A
-wait 300
+await still
 snap list
 turn 9 +2
-wait 300
+await still
 snap list-scroll
 tap T2
-wait 300
+await still
 snap list-t2
 tap NO
-wait 300
+await still
 snap list-no
 tap A
-wait 300
+await still
 turn 9 +8
-wait 300
+await still
 tap YES
-wait 300
+await still
 snap kept
 turn E +4
-wait 300
+await still
 snap depth
 tap B
-wait 300
+await still
 press FUNC
-wait 100
 turn 9 +14
-wait 300
+await still
 release FUNC
-wait 300
+await still
 snap fx-list
 tap YES
-wait 300
+await still
 snap fx-kept
 tap NO
-wait 300
+await still
 snap macros
 turn A +8
-wait 300
+await still
 turn A +8
-wait 300
+await still
 tap PLAY
 steps 4
 snap macro-up
 tap STOP
-wait 500
+await still
 snap stopped

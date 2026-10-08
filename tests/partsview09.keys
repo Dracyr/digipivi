@@ -2,83 +2,61 @@
 # no section tabs), EUCLID's E-H = part 1-4 DENS, FUNC + E-H = their CLUS.
 # tools/livecheck.py (track 1) and tools/runkeys.py.
 include tests/splt4.keys
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await mem pvbase:open_ != 0
 turn A +1
-wait 500
+await screen
 snap euclid
-turn E +1 60
-turn E +1 60
-turn E +1 60
-turn E +1 60
-wait 500
+turn E +4
+await screen
 snap e-dens
 press FUNC
-wait 200
-turn F -1 60
-turn F -1 60
-turn F -1 60
-turn F -1 60
-wait 200
+turn F -4
 release FUNC
-wait 500
+await still
 snap f-clus
 tap E
-wait 500
+await screen
 snap e-reset
 press FUNC
-wait 200
 tap F
-wait 200
 release FUNC
-wait 500
+await still
 snap f-reset
-turn C -1 60
-turn C -1 60
-turn C -1 60
-wait 300
+turn C -3
+await screen
 snap clus-moved
 tap C
-wait 500
+await screen
 snap clus-reset
-turn E +1 60
-turn E +1 60
-turn E +1 60
-turn E +1 60
-wait 300
+turn E +4
+await screen
 press FUNC
-wait 200
-turn F -1 60
-turn F -1 60
-turn F -1 60
-turn F -1 60
-wait 200
+turn F -4
 release FUNC
-wait 500
+await still
 tap SYN1
-wait 300
+await screen
 snap part1
 tap SYN1
-wait 300
+await screen
 snap part2
 tap PLAY
-wait 2500
+steps 15
 snap part2-play
 tap TRIG
-wait 300
+await mem pvbase:section == 0
 turn D +3
-wait 500
+steps 3
 snap bool4
 tap SYN1
-wait 300
+await mem pvbase:section == 1
 tap SYN1
-wait 300
+steps 2
 snap bool-part2
-wait 2000
+steps 12
 tap STOP
-wait 300
+await still

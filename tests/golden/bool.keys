@@ -6,45 +6,46 @@
 # NONE: heard alone). Each played.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await screen
 turn D +5
-wait 1500
+await mem sw_shown == 0     # EUCL's ON label times out
+await still
 snap bool2
 tap SYN1
-wait 300
+await screen
 tap SYN1
-wait 300
+await screen
 snap layer2
 turn F +1
-wait 300
+await screen
 turn F +1
-wait 300
+await screen
 snap layer2-or
 turn G +1
-wait 300
+await screen
 snap layer2-sr
 tap TRIG
-wait 300
+await screen
 snap bool2-sr
 tap PLAY
 steps 26
 snap playing-sr
 tap STOP
-wait 500
+await still
 tap SYN1
-wait 300
+await screen
 snap layer1
-turn G +2
-wait 300
+turn G +2                   # without pvturing SRC skips SR: TRK at once, then no change
+await still
 snap layer1-trk
 tap TRIG
-wait 300
+await screen
 turn D +1
-wait 300
+await screen
 snap bool3
 tap PLAY
 steps 26
 snap playing-trk
 tap STOP
-wait 500
+await still
 snap stopped

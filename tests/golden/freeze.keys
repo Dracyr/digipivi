@@ -6,9 +6,9 @@
 set 0 PITCH 1
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await screen
 turn B +3
-wait 300
+await screen
 tap PLAY
 steps 18
 snap playing
@@ -34,5 +34,5 @@ snap frozen
 steps 23
 snap playing-frozen
 tap STOP
-wait 500
+await still
 snap stopped

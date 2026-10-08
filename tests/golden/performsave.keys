@@ -5,89 +5,87 @@
 # destination, scene 3 on B and its lock (trig 3 red) are back. Navigation
 # as the scenes spike's perform-save.keys.
 include tests/fixed-seed.keys
-wait 1000
 include tests/golden/_perform.keys
 tap A
-wait 300
+await still
 tap A
-wait 300
+await still
 turn 9 +8
-wait 300
+await still
 tap YES
-wait 300
+await still
 tap NO
-wait 300
+await still
 press 3
-wait 100
 tap YES
-wait 100
+await still
 release 3
-wait 300
+await still
 tap FLTR
-wait 300
+await still
 turn E -4
-wait 400
+await still
 include tests/golden/_perform.keys
 tap 3
-wait 300
+await still
 tap 3
-wait 300
+await still
 snap before-save
 tap NO
-wait 300
+await still
 tap GLOBAL
-wait 500
+await still
 tap YES
-wait 500
+await screen
 tap DOWN 80 120
-wait 200
+await still
 tap YES
-wait 800
+await screen
 tap DOWN 80 120
-wait 200
+await still
 tap YES
-wait 800
+await screen
 tap YES
-wait 1500
+await screen 1000 within 20000   # the save's progress bar stalls over 250 ms in exact mode
 snap saved
 tap UP 80 120
-wait 200
+await still
 tap YES
-wait 800
+await screen
 tap UP 80 120
 tap UP 80 120
 tap UP 80 120
-wait 200
+await still
 tap YES
-wait 1500
+await screen 1000 within 20000   # LOAD 001: its progress bar stalls, as the save's
 tap NO
-wait 300
+await still
 tap NO
-wait 300
+await still
 tap NO
-wait 300
+await still
 include tests/golden/_perform.keys
 snap after-001
 tap NO
-wait 300
+await still
 tap GLOBAL
-wait 500
+await still
 tap YES
-wait 500
+await screen
 tap YES
-wait 800
+await still                 # the menu may not redraw
 tap UP 80 120
 tap UP 80 120
 tap UP 80 120
 tap DOWN 80 120
-wait 200
+await still
 tap YES
-wait 1500
+await screen 1000 within 20000   # LOAD 002
 tap NO
-wait 300
+await still
 tap NO
-wait 300
+await still
 tap NO
-wait 300
+await still
 include tests/golden/_perform.keys
 snap after-002

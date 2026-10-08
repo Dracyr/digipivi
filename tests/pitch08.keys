@@ -18,85 +18,77 @@ set 0 SR_PROB 128
 set 0 PITCH 1
 set 0 P_SCALE 4
 set 0 ON 1
-wait 1000
 tap PLAY
-wait 9000
+steps 54
 snap preset
 tap TRIG
-wait 400
-wait 1200
-turn A +3 500
-wait 800
-turn A +8 2000
-wait 500
+steps 10
+turn A +3
+steps 8
+turn A +8
+steps 15
 snap trig-note
-wait 8000
+steps 48
 snap note-63
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap FLTR
-wait 300
-wait 1200
+await mem pvbase:section == 3
 turn E +2
-wait 500
+steps 3
 snap page-fift
 tap NO
-wait 9000
+steps 54
 snap fift
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap FLTR
-wait 300
-wait 1200
+await mem pvbase:section == 3
 turn B +4
-wait 500
+steps 3
 snap page-kbd-chro
 tap NO
-wait 9000
+steps 54
 snap kbd-chro
 poke 0 3ce 02
-wait 600
+await ticks 2
 tap KEYBOARD
-wait 600
+steps 4
 snap kbd-setup-phry
 tap NO
-wait 400
+steps 2
 snap kbd-setup-closed
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap FLTR
-wait 400
+await mem pvbase:section == 3
+steps 2
 snap page-kbd-phry
 tap NO
-wait 9000
+steps 54
 snap kbd-phry
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap FLTR
-wait 300
-wait 1200
+await mem pvbase:section == 3
 turn B -4
-wait 500
+steps 3
 snap page-pent
 tap NO
-wait 9000
+steps 54
 snap pent
 tap STOP
-wait 500
+await still
 snap stopped

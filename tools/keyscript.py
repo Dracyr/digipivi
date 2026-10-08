@@ -12,8 +12,21 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
                             + OFF, at once, e.g. mem perform_knob 0 1 100
     include PATH            another script's lines here (PATH from the repo root)
     steps N                 while the sequencer plays: wait for N more steps of track 1, to the
-                            middle of the next (tools that count steps: golden.py; others wait
-                            N x 167 ms, the factory pattern's 90 BPM)
+                            middle of the next
+    await KIND ...          wait for what the firmware shows or holds: the screen or LEDs
+                            changed and still, RAM at a symbol, a fire, UI ticks; a timeout
+                            fails the run (tools/awaits.py has the language)
+
+A key script waits on state, not time: an await after each input that
+changes something, `steps N` while playing. A `wait` is left only where time
+itself is the point (a hold the firmware times, a stretch of playing a check
+measures) and says so in a comment.
+Every key press and release is waited for at the UI's key dispatch (1.44
+0x40019d9c, core-dn1's ev_key site), as a detent is (below): a key the
+firmware never took fails the run, and an await after it starts from a key
+the firmware has. So a key line's after-time defaults to 0 (digiemu's: 100
+ms after a press or release, 300 after a tap, 150 after a turn); a tap still
+holds its key 100 ms.
 
 Input waits until the CPU would take it (masked_feeds): digiemu's panel
 feed raises the UART's receive vector (154, level 3 in the INTC) at whatever
@@ -44,11 +57,13 @@ Calls queued at one point run before the script goes on (~1 UI tick).
 import os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snapcompare  # noqa: F401 (digiemu's path)
+import awaits
 from emu import fwcompare as fc
 from emu.session import run_script
 from emu import panelin
 from unicorn import UC_HOOK_CODE
-from unicorn.m68k_const import UC_M68K_REG_A7, UC_M68K_REG_PC, UC_M68K_REG_SR
+from unicorn.m68k_const import (UC_M68K_REG_A7, UC_M68K_REG_D1, UC_M68K_REG_D3, UC_M68K_REG_D4, UC_M68K_REG_PC,
+                                UC_M68K_REG_SR)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LIVE_H = os.path.join(ROOT, 'src', 'live.h')
@@ -81,7 +96,8 @@ def expand(text, depth=0):
 
 
 def split(text):
-    """-> [('keys', steps) | ('calls', [(fn, args)]) | ('poke', t, off, val) | ('mem', sym, off, n, val)]"""
+    """-> [('keys', steps) | ('calls', [(fn, args)]) | ('poke', t, off, val) | ('mem', sym, off, n, val)
+    | ('steps', n) | ('await', spec)]"""
     p, out, cur = params(), [], []
 
     def flush():
@@ -103,6 +119,12 @@ def split(text):
         elif tok and tok[0] == 'steps':
             flush()
             out.append(('steps', int(tok[1])))
+        elif tok and tok[0] == 'await':
+            flush()
+            spec = awaits.parse(tok)
+            n_await = sum(1 for x in out if x[0] == 'await') + 1
+            spec['text'] = '%s (the script\'s await %d)' % (spec['text'], n_await)
+            out.append(('await', spec))
         elif tok and tok[0] == 'poke':
             flush()
             out.append(('poke', int(tok[1]), int(tok[2], 16), int(tok[3], 16)))
@@ -112,7 +134,7 @@ def split(text):
             flush()
             out.append(('mem', tok[1], int(tok[2], 0), int(tok[3]), int(tok[4], 0)))
         else:
-            cur.append(line)
+            cur.append(awaits.key_after_zero(line.split(' # ')[0].strip()) if tok else line)
     flush()
     return out
 
@@ -259,18 +281,152 @@ def keys(s, steps, steps_fn):
     return marks
 
 
+KEY_SITE = 0x40019d9c       # 1.44: the UI's key event (core-dn1's ev_key site): (sp+4) the event,
+                            # +12 the key, +16 its flags (1 down, 0x10 up, 8 a hold's repeat)
+KEY_WAIT_MS = 500           # a key's dispatch: within a few ms of its feed in the suite
+GATE, PASSED = 0x40094580, 0x40094594   # 1.44: a track's step evaluated; fired (tools/livecheck.py)
+STEP_MS = 167               # the factory pattern's step at 90 BPM, before two steps were seen
+
+
+class Watch:
+    """What a script's awaits and steps observe on session s, from hooks that run from the
+    script's start: the screen (s.frames), the key LEDs polled every chunk (ledsnap.Leds,
+    also golden.py's), track 1's steps, the fires, the key dispatches, the mods' UI ticks, and
+    the input before the next await (its mark). The view tools/awaits.py decides on."""
+
+    def __init__(self, s, sym):
+        from ledsnap import Leds
+        self.s, self.sym = s, sym
+        self.leds = Leds(s)
+        self.led_now, self.led_changes = self._led_state(), []
+        self.steps_at, self.fires, self.keys, self.ticks = [], [], [], 0
+        self.mark = None
+        uc = s.m.uc
+
+        def gate(u, a, n, d):
+            if u.reg_read(UC_M68K_REG_D4) & 0xff == 0:
+                self.steps_at.append(s.ms)
+
+        def passed(u, a, n, d):
+            if u.reg_read(UC_M68K_REG_D1) & 1:
+                self.fires.append((s.ms, u.reg_read(UC_M68K_REG_D4) & 0xff, u.reg_read(UC_M68K_REG_D3) & 0xff))
+
+        def key(u, a, n, d):
+            ev = struct.unpack('>I', bytes(u.mem_read(u.reg_read(UC_M68K_REG_A7) + 4, 4)))[0]
+            self.keys.append((s.ms,) + struct.unpack('>II', bytes(u.mem_read(ev + 12, 8))))
+
+        def tick(u, a, n, d):
+            self.ticks += 1
+        uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
+        uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
+        uc.hook_add(UC_HOOK_CODE, key, begin=KEY_SITE, end=KEY_SITE)
+        if 'pv_tick' in sym:
+            uc.hook_add(UC_HOOK_CODE, tick, begin=sym['pv_tick'], end=sym['pv_tick'])
+        collect, feed = s._collect, s._feed
+
+        def collect_leds():
+            collect()
+            now = self._led_state()
+            if now != self.led_now:
+                self.led_now = now
+                self.led_changes.append(s.ms)
+
+        def feed_taken(data, what):
+            if self.mark is None:
+                self.mark = (s.ms, len(s.frames), len(self.led_changes), len(self.keys))
+            n0 = len(self.keys)
+            feed(data, what)
+            if not what.startswith(('press', 'release')):
+                return
+            t0 = s.ms
+            while not any(f & 8 == 0 for _, _, f in self.keys[n0:]):
+                if s.ms - t0 >= KEY_WAIT_MS or s.halted:
+                    raise RuntimeError('%s at %.0f ms: the UI never took it (no key event in %d ms)'
+                                       % (what, t0, KEY_WAIT_MS))
+                s.run_ms(1)
+        s._collect, s._feed = collect_leds, feed_taken
+
+    def _led_state(self):
+        return tuple(v for i, v in enumerate(self.leds.read()) if i != LED_TEMPO)
+
+    # the view tools/awaits.py reads
+    @property
+    def now(self):
+        return self.s.ms
+
+    @property
+    def frames(self):
+        return self.s.frames
+
+    def take_mark(self):
+        m, self.mark = self.mark, None
+        return m
+
+    def read(self, sym, off, size):
+        if sym in FW_SYMS:
+            return bytes(self.s.m.uc.mem_read(FW_SYMS[sym] + off, size))
+        if sym not in self.sym:
+            raise awaits.AwaitError('await mem: no symbol %r in the build\'s map' % sym)
+        return bytes(self.s.m.uc.mem_read(self.sym[sym] + off, size))
+
+    def playing(self):
+        return self.read('fw:playing', 0, 4) == b'\0\0\0\1'
+
+    def period(self):
+        """playing: track 1's step length, else None (stopped, a re-arm evaluates step 0 too)"""
+        at = self.steps_at
+        if len(at) < 2 or self.s.ms - at[-1] > 400 or not self.playing():
+            return None
+        p = at[-1] - at[-2]
+        return p if 20 < p < 400 else None
+
+    def wait_steps(self, n):
+        """steps N: N more steps of track 1, then to the middle of the next"""
+        s, want = self.s, len(self.steps_at) + n
+        t0 = s.ms
+        while len(self.steps_at) < want:
+            if s.ms - t0 > (n + 4) * 400 or s.halted:
+                raise RuntimeError('steps %d at %.0f ms: the sequencer is not playing (%d steps in %.0f ms)'
+                                   % (n, t0, len(self.steps_at) - want + n, s.ms - t0))
+            s.run_ms(5)
+        p = self.period() or STEP_MS
+        s.run_ms(max(0.0, 0.5 * p - (s.ms - self.steps_at[-1])))
+
+    def wait(self, spec):
+        return awaits.run(spec, self, self.s.run_ms)
+
+
+# 1.44 RAM an await can name (await mem fw:NAME ...), found by diffing RAM over a transition
+FW_SYMS = {
+    'fw:title': 0x41a5b6ee,     # u16: UI ticks (30/s) the stock header shows a track or page title
+                                # (120 at a track key or a page's key), then animates back to the
+                                # pattern name (~300 ms of frames) at 0 (docs/findings/quality.md)
+    'fw:playing': 0x4138f208,   # u32: the transport, 1 while the sequencer plays
+}
+LED_TEMPO = 27              # blinks on the beat: not a change an await waits for (golden.py ignores it)
+
+
+def watch(s, sym=None):
+    """-> session s's Watch, made at the first call (pass the build's map then)"""
+    if getattr(s, 'watch', None) is None:
+        masked_feeds(s)
+        s.watch = Watch(s, sym or {})
+    return s.watch
+
+
 def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
-    """Run the script on session s (sym: the build's map). wait_steps(n): a steps line (default:
-    n x 167 ms). steps_fn(s, steps) runs
-    key steps (-> marks). pat: track_t base for poke (default: read 1.44's pointer).
-    -> marks [(label, ms)]"""
+    """Run the script on session s (sym: the build's map). steps_fn(s, steps) runs key steps
+    (-> marks). wait_steps(n): a steps line (default: the Watch's, steps of track 1). pat:
+    track_t base for poke (default: read 1.44's pointer). -> marks [(label, ms)]"""
     calls, marks = None, []
-    masked_feeds(s)
+    w = watch(s, sym)
     for part in split(text):
         if part[0] == 'keys':
             marks += keys(s, part[1], steps_fn)
         elif part[0] == 'steps':
-            (wait_steps or (lambda n: s.run_ms(167 * n)))(part[1])
+            (wait_steps or w.wait_steps)(part[1])
+        elif part[0] == 'await':
+            w.wait(part[1])
         elif part[0] == 'calls':
             calls = calls or Calls(s, sym)
             calls.run(part[1])

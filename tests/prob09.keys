@@ -3,34 +3,32 @@
 # turned down mid-step: the strip right after the turn equals the strip
 # just before it (same step), and only later steps move. Read the PNGs
 # (tools/runkeys.py), and tools/livecheck.py for the fires.
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await mem pvbase:open_ != 0
 turn A +1
-wait 300
+await screen
 tap FLTR
-wait 300
+await screen
 turn A +1
-wait 300
+await screen
 tap SYN2
-wait 300
+await screen
 tap PLAY
-wait 3000
+steps 18
 snap before
 turn C -8 20
-wait 30
+wait 30                     # time is the point: snap in the step the turn landed in
 snap after
-wait 1500
+steps 9
 snap later
 turn C -8 20
-wait 30
+wait 30                     # (as above)
 snap after2
-wait 1500
+steps 9
 snap later2
 tap STOP
-wait 500
+await still
 snap stopped

@@ -4,15 +4,15 @@
 # With pveuclid installed EUCL stays off.
 include tests/golden/_open.keys
 tap FLTR
-wait 300
+await screen
 snap quantizer
 turn A +1
-wait 300
+await screen
 turn A +1
-wait 300
+await screen
 snap ptch-repl
 tap SYN2
-wait 300
+await screen
 snap shift-reg
 tap PLAY
 steps 26
@@ -20,5 +20,5 @@ snap playing
 steps 2
 snap playing-later
 tap STOP
-wait 500
+await still
 snap stopped

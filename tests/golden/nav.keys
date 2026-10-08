@@ -3,92 +3,87 @@
 # (placing trigs; the trig LEDs show them), PAGE (the trig page), T1-T4 (the page
 # follows the track). Close the page, then stock as on its own page: a page key no
 # section fills (LFO), the arrows, the stock pages and popups (TEMPO, PTN), any key
-# with FUNC held (FUNC+PAGE: the pattern's length), NO. Snaps wait out the stock
-# screen's transitions (tests/golden/leds.keys).
+# with FUNC held (FUNC+PAGE: the pattern's length), NO. EUCL's ON label times out
+# first (sw_shown); a stock screen can pause ~1 s inside a transition (PTN's
+# popup, then its title): those snaps wait with `await screen`.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await mem sw_shown == 0
+await still
 tap RECORD
-wait 1000
+await leds
 snap rec
 tap 3
-wait 1000
+await leds
 snap rec-trig3
 tap 3
-wait 1000
+await leds
 snap rec-trig3-off
 tap RECORD
-wait 1000
+await leds
 snap norec
 tap PAGE
-wait 2000
+await leds
 snap page2
 tap PAGE
-wait 400
+await leds
 tap PAGE
-wait 400
+await leds
 tap PAGE
-wait 2000
+await leds
 snap page1
 tap T3
-wait 1000
+await screen
 snap t3
 tap T1
-wait 1000
+await screen
 tap LFO
-wait 2000
+await screen
 snap lfo-closes
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 1000
+await screen
 snap reopened
 tap UP
-wait 2000
+await screen
 snap up-closes
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 1000
+await screen
 tap TEMPO
-wait 2000
+await screen
 snap tempo-closes
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 1000
+await screen
 tap PTN
-wait 3000            # past the stock title's slide behind the popup (timing-free)
+await screen
 snap ptn-closes
 tap NO
-wait 1000
+await screen
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 1000
+await screen
 press FUNC
-wait 100
 tap PAGE
-wait 300
 release FUNC
-wait 2000
+await screen
 snap func-page-closes
 tap NO
-wait 1000
+await screen
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 1000
+await screen
 tap NO
-wait 3000
+await screen
 snap no-closes

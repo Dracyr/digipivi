@@ -13,24 +13,21 @@ set 0 SR_PROB 128
 set 0 PITCH 1
 set 0 P_SCALE 4
 set 0 ON 1
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap FLTR
-wait 300
-wait 1000
+await mem pvbase:section == 3
 turn A +1
-wait 500
+await screen
 snap page-repl
 tap NO
-wait 300
+await mem pvbase:open_ == 0
 tap PLAY
-wait 20000
+steps 120
 snap playing
 tap STOP
-wait 500
+await still
 snap stopped

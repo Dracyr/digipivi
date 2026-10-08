@@ -3,22 +3,20 @@
 # without pvturing) and the register's melody too.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await screen
 tap NO
-wait 300
+await screen
 press FUNC
-wait 100
 tap SYN1
-wait 300
 release FUNC
-wait 300
-turn A +16 100
-wait 100
-turn A +16 100
-wait 300
+await screen
+turn A +16
+await screen
+turn A +16
+await screen
 snap arp-page
 tap NO
-wait 300
+await still
 tap PLAY
 steps 23
 snap arp
@@ -26,5 +24,5 @@ set 0 PITCH 1
 steps 23
 snap arp-ptch
 tap STOP
-wait 500
+await still
 snap stopped

@@ -8,94 +8,93 @@
 # it. Then a loop of SPLT2 playing.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await mem sw_shown == 0
+await still
 snap splt1
 turn D +1
-wait 300
+await screen
 snap splt2
 turn D +1
-wait 300
+await screen
 snap splt3
 turn D -1
-wait 300
+await screen
 tap SYN1
-wait 300
+await screen
 snap split1
 tap SYN1
-wait 300
+await screen
 snap split2
 turn A +1
-wait 300
+await screen
 turn A +1
-wait 300
+await screen
 snap split2-dens
+turn B +1                   # LEN: the next length every 3 detents
+await still
 turn B +1
-wait 300
+await still
 turn B +1
-wait 300
-turn B +1
-wait 300
+await screen
 snap split2-len
 turn C +1
-wait 300
+await screen
 turn C +1
-wait 300
+await screen
 turn C +1
-wait 300
+await screen
 snap split2-clus
 turn D +1
-wait 300
+await screen
 turn D +1
-wait 300
+await screen
 snap split2-rot
 tap SYN1
-wait 300
+await screen
 snap split1-again
 tap TRIG
-wait 300
+await screen
 snap euclid-splt2
 turn E +1
-wait 300
+await screen
 turn E +1
-wait 300
+await screen
 snap e-split1-clus
 press FUNC
-wait 100
 turn E -1
-wait 300
+await screen
 turn E -1
-wait 300
+await screen
 release FUNC
-wait 300
+await still
 snap e-split1-dens
 tap E
-wait 300
+await screen
 snap e-split1-reset
 turn E +1
-wait 300
+await screen
 turn E +1
-wait 300
+await screen
 turn C +1
-wait 300
+await screen
 tap C
-wait 300
+await screen
 snap clus-reset
 press FUNC
-wait 100
 turn E +1
-wait 300
+await screen
 turn E +1
-wait 300
+await screen
 release FUNC
-wait 300
+await still
 turn B +1
-wait 300
+await screen
 tap B
-wait 300
+await screen
 snap dens-reset
 tap PLAY
 steps 50
 snap playing
 tap STOP
-wait 500
+await still
 snap stopped

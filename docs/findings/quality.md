@@ -159,3 +159,54 @@ outside our code:
   for these knobs: not the cause here.
 - Goldens re-recorded with every detent delivered changed only in the re-arm fires while
   stopped (one per detent); screens, LEDs and played notes unchanged.
+
+### Awaits: key scripts wait on state, not time (2026-10-08)
+
+Key scripts waited in guessed milliseconds: a story's snap landed wherever the firmware had
+got to by then, and every wait was paid in full. Now they wait for what a wait stood for
+(`tools/awaits.py`, the session side in `tools/keyscript.py`'s Watch; host tests
+`tools/test_awaits.py`). What the waits were for, and what replaced them:
+
+| wait | for | now |
+|---|---|---|
+| `wait 1000` at a script's start | nothing found: the snapshot takes input at once | dropped |
+| T1 held 900 ms | the firmware's hold repeat (~400 ms; flags 9 at the UI's key dispatch) opens the Mod Menu | `await hold` |
+| 300-400 ms after YES, a section key, a detent | our page redraws in one frame at the next UI tick | `await screen` (stopped), `await mem pvbase:open_ != 0` / `pvbase:section` (playing) |
+| 1000-2000 ms after LFO, UP, TEMPO, PTN, FUNC + PAGE, NO | the stock screen: transitions drawn as frames 30-170 ms apart | `await screen` (changed, then still 250 ms) |
+| 3000 ms after the last NO (`page`) | **[V]** the stock header shows a track or page title while a u16 at 1.44 `0x41a5b6ee` counts UI ticks (30/s) down from 120 (armed by a track key, a page key; seen in two RAM traces); at 0 it animates back to the pattern name (~300 ms) | `await mem fw:title.w == 0`, `await still` |
+| 1200-1500 ms after EUCL on | its ON label: `sw_shown`, 30 UI ticks | `await mem sw_shown == 0` |
+| digiemu's after-times (tap 300, press/release 100, turn 150), `wait 100` between FUNC-held keys | the key reaching the firmware | each key waited for at the UI's key dispatch (`0x40019d9c`); a key line's after-time is 0 |
+| 500 ms after STOP | the playhead gone | `await still` |
+| 2500-36000 ms while playing (model checks), punchcheck's 1 / 3 / 6.5 s | a stretch of steps a check reads | `steps N` (every tool now counts track 1's steps; was N x 167 ms outside golden.py) |
+| prob09's `wait 30` after a turn | the snap inside the step the turn lands in | kept: time is the point |
+
+- **[V] The same states.** With digiemu's old after-times put back only on keys followed by
+  `steps` (the goldens counted steps from 300 ms after PLAY), every golden of every set
+  replays the same but nav's `ptn-closes` and `no-closes`: the goldens caught the stock
+  header mid-animation; the awaits snap the title still shown. As committed, the playing
+  snaps move ~2 steps earlier (steps count from the key): goldens to re-record. Every
+  converted story replays the same with `DIGIEMU_EXACT=1`.
+- **[D] Faster.** The pv set's 15 stories: 325 -> 177 s emulated, 444 -> 272 s wall (4 at a
+  time, same machine and load); nav 48 -> 11 s emulated. The 16 model checks pass
+  (livecheck x5, freezecheck, srcheck x3, punchcheck x4, cost, costfires, abi): 1270 -> 778 s
+  wall summed (lock09 123 -> 61, partsview09 45 -> 18). tools/loadprobe.py on the converted
+  cost-s1 runs, shares as before (playing: pvbase 0.04%, pveuclid 0.01%, pvturing 0.02%).
+- **[D] golden.py took re-arms for steps.** While stopped, each re-arm evaluates step 0;
+  two within 400 ms (turns now ~330 ms apart) read as playing and moved snaps "to mid-step".
+  The step length now counts only while the transport plays (`0x4138f208` == 1).
+- **[D] `punch_draw` reached 11850 executed bytes (ceiling 5540)** on the old FX screen when
+  FUNC + ten trig keys came back to back while playing. The legend screen (pvpunch) draws
+  the same 16 cells whatever changed: cost-fires' `mash` segment (the same keys, 20 ms
+  apart) peaks at 5986 of its 8100 ceiling (docs/findings/punch.md).
+- Stock screens draw no "done" flag we found; a screen await is "changed, then still for
+  250 ms", past the firmware's longest gap inside a transition (AMP 137, LFO 167 ms). The
+  PTN popup blinks once a second: it never holds still for long. **[V]** A project save's or
+  load's progress bar stalls past 250 ms in exact mode: performsave's `await screen` took a
+  stalled bar for done, the keys after it were lost, and the golden recorded LOAD 002 never
+  happening (its page empty, not B3 with the macro back). Those three awaits are
+  `await screen 1000 within 20000`; seen in both modes, the restored page checked.
+- **Goldens re-recorded** for every set (pv, base, rhythm, pitch, punch, perform) once the
+  stories of pvpunch's FX navigation, pvperform and the new defaults were converted too
+  (a `wait` left only where time is the point: prob09; `tap YES` in a menu that may not
+  redraw waits `still`, not `screen`; RECORD's blinking trig key: `await screen`).
+- **[O]** The timings above shared the machine with other agents: re-time on an idle one.

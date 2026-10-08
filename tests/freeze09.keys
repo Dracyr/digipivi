@@ -9,32 +9,30 @@
 include tests/splt4.keys
 set 0 PITCH 1
 set 0 P_MODE 0
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await mem pvbase:open_ != 0
 turn A +1
-wait 400
+await screen
 turn B +3
-wait 400
+await screen
 snap setup
 tap PLAY
-wait 24000
+steps 144
 snap before
 press FUNC
-wait 200
 turn A -1
-wait 200
 release FUNC
-wait 300
+await mem pveuclid:freeze_t1 != 0   # FREEZE TO TRIGS? asked
+steps 1
 snap prompt
 tap YES
-wait 300
+await mem pveuclid:freeze_t1 == 0
+steps 1
 snap frozen
-wait 23500
+steps 141
 snap after
 tap STOP
-wait 300
+await still

@@ -2,29 +2,27 @@
 # pattern, 64-step track 1, playing). The readout (hits/steps) must follow
 # each turn at once (the next loop's hits), not only at the loop's end.
 include tests/splt4.keys
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
+await mem pvbase:open_ != 0
 turn A +1
-wait 300
+await ticks 2
 tap PLAY
-wait 3000
+steps 18
 snap start
 turn B +4
-wait 300
+steps 2
 snap up4
 turn B +8
-wait 300
+steps 2
 snap up12
 turn B +8
-wait 300
+steps 2
 snap up20
-wait 6000
+steps 36
 snap next-loop
 tap STOP
-wait 500
+await still
 snap stopped

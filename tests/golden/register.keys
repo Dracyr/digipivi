@@ -5,31 +5,31 @@
 # push (C) writes 0s at the head (KILL), let go: the register runs on.
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await screen
 tap SYN2
-wait 300
+await screen
 snap shift-reg
 turn B -1
-wait 300
+await screen
 snap len15
 turn C -1
-wait 300
+await screen
 snap prob248
 turn H +1
-wait 300
+await screen
 snap seed2
 set 0 SR_LEN 8
 set 0 SR_PROB 128
 tap SYN2
-wait 300
+await still
 snap len8-prob128
 tap PLAY
 steps 12
 snap playing
-press C 0
+press C
 steps 9
 snap kill-held
-release C 0
+release C
 steps 2
 snap kill-released
 steps 9
@@ -37,5 +37,5 @@ snap after-kill
 steps 2
 snap playing-later
 tap STOP
-wait 500
+await still
 snap stopped

@@ -4,25 +4,24 @@
 # clamped), then scene 1 on B with the send at 0x2000 (absolute: it replaces the dub's value,
 # the macro on top), then the dub off. Preset with the engines' own setters (call, mem).
 include tests/fixed-seed.keys
-wait 1000
 call perform_dest_set 0 0 0 74 40
 call perform_compile
 mem perform_knob 0 1 127
 tap PLAY
-wait 1500
+steps 9
 snap macro-only
 mem punch_conf 0 1 1
 mem punch_want 0 2 16384
-wait 1500
+steps 9
 snap macro-and-dub
 call perform_lock_set 0 0 74 8192
 call perform_assign -1 0
 call perform_compile
 mem perform_fader 0 4 4096
-wait 1500
+steps 9
 snap scene-dub-macro
 mem punch_want 0 2 0
-wait 1500
+steps 9
 snap scene-macro
 tap STOP
-wait 300
+await still

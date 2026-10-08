@@ -15,83 +15,73 @@ poke 4 1c0 3c
 poke 4 1e0 3e
 poke 4 144 10
 poke 0 140 10
-wait 1000
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap DOWN
-wait 300
+await still
 tap DOWN
-wait 300
+await still
 tap YES
-wait 400
+await mem pvpunch:punch_mode.b != 0
 press FUNC
-wait 100
 tap T1
-wait 100
 release FUNC
-wait 100
 tap MIDI
-wait 100
 press FUNC
-wait 100
 tap T1
-wait 100
 release FUNC
-wait 100
 tap MIDI
-wait 400
+await still
 tap PLAY
-wait 3000
+steps 18
 snap idle
 press FUNC
-wait 100
+steps 1
 tap 1
-wait 100
+steps 1
 tap 7
-wait 100
+steps 1
 tap 8
-wait 100
+steps 1
 tap 9
-wait 100
+steps 1
 tap 14
-wait 100
+steps 1
 tap 15
-wait 100
+steps 1
 release FUNC
-wait 4000
+steps 24
 snap some
 press FUNC
-wait 100
+steps 1
 tap 2
-wait 100
+steps 1
 tap 3
-wait 100
+steps 1
 tap 4
-wait 100
+steps 1
 tap 5
-wait 100
+steps 1
 tap 6
-wait 100
+steps 1
 tap 10
-wait 100
+steps 1
 tap 11
-wait 100
+steps 1
 tap 12
-wait 100
+steps 1
 tap 13
-wait 100
+steps 1
 tap 16
-wait 100
+steps 1
 release FUNC
-wait 4000
+steps 24
 snap all
 tap NO
-wait 2000
+steps 12
 snap none
 press FUNC
-wait 100
 tap 1 20 0
 tap 2 20 0
 tap 3 20 0
@@ -103,9 +93,9 @@ tap 8 20 0
 tap 9 20 0
 tap 10 20 0
 release FUNC
-wait 2000
+steps 12
 snap mash
 tap NO
-wait 1000
+steps 6
 tap STOP
-wait 500
+await still

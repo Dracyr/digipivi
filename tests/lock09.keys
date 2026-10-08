@@ -5,70 +5,61 @@
 # tools/livecheck.py (every step vs the model of the engine's settings and
 # its stored-trig mask).
 include tests/splt4.keys
-wait 1000
 tap PLAY
-wait 2600
+steps 15
 snap stock
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 400
-wait 500
+await mem pvbase:open_ != 0
 turn A +1
-wait 500
+steps 3
 snap page-on
 tap NO
-wait 9000
+steps 54
 snap locked
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap SYN1
-wait 300
+await mem pvbase:section == 1
 tap SYN1
-wait 300
-wait 500
+await ticks 2
 turn A +4
-wait 500
+steps 3
 snap page-part2
 tap NO
-wait 9000
+steps 54
 snap part2-dens
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap TRIG
-wait 300
-wait 500
+await mem pvbase:section == 0
 turn E +1
-wait 500
+steps 3
 snap page-bool1
 tap NO
-wait 9000
+steps 54
 snap bool1
 press T1
-wait 900
+await hold                  # the Mod Menu
 release T1
-wait 300
 tap YES
-wait 300
+await mem pvbase:open_ != 0
 tap SYN1
-wait 300
-wait 500
+await mem pvbase:section == 1
 turn G +2
-wait 500
+steps 3
 snap page-trk
 tap NO
-wait 9000
+steps 54
 snap trk
 tap STOP
-wait 500
+await still
 snap stopped

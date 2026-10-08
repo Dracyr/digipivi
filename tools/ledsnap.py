@@ -94,7 +94,8 @@ def main():
     watch = float(sys.argv[sys.argv.index('--watch') + 1]) if '--watch' in sys.argv else 0
     os.makedirs(out, exist_ok=True)
     s = sc.session(folder)
-    L = Leds(s)
+    sym = symbols(folder)
+    L = keyscript.watch(s, sym).leds    # one reader of the LED stream: the awaits' too
     snaps, seen = [], []
     def wait(ms):
         if not watch:
@@ -132,7 +133,7 @@ def main():
         if s.halted:
             print('halted:', s.halted)
             return True
-    keyscript.run(s, symbols(folder), open(script).read(), steps_fn=steps)
+    keyscript.run(s, sym, open(script).read(), steps_fn=steps)
     json.dump({'palette': L.st.palette, 'snaps': snaps}, open(os.path.join(out, 'leds.json'), 'w'))
     if watch:
         json.dump(seen, open(os.path.join(out, 'watch.json'), 'w'))

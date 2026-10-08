@@ -4,59 +4,61 @@
 # installed sections' blue; a key no mod fills (AMP) is the stock page's: it
 # closes ours. The menu's second entry, TURING MACHINE, opens it on SHIFT
 # REG; T2 changes the track and the page follows; KEYBOARD and GLOBAL close
-# it at the first press and open their own pages; NO closes.
+# it at the first press and open their own pages; NO closes. The stock
+# header shows a title for 4 s (fw:title), then animates back to the
+# pattern name: `end` waits for it. Keys wait with `await still`: with
+# pvbase alone (EMU_SET=base) the menu is empty and YES or a section key
+# may change nothing.
 include tests/fixed-seed.keys
-wait 1000
 press T1
-wait 900
+await hold
+await still
 snap mod-menu
 release T1
-wait 300
 tap YES
-wait 400
+await still
 snap euclid
 tap SYN1
-wait 300
+await still
 snap split
 tap SYN2
-wait 300
+await still
 snap shift-reg
 tap FLTR
-wait 300
+await still
 snap quantizer
 tap AMP
-wait 400
+await still
 snap amp-stock
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap DOWN
-wait 300
+await still
 snap mod-menu-2
 tap YES
-wait 400
+await still
 snap turing
 tap T2
-wait 400
+await still
 snap track2
 tap T1
-wait 400
+await still
 snap track1
 tap KEYBOARD
-wait 600
+await still
 snap keyboard
 tap NO
-wait 300
+await still
 press T1
-wait 900
+await hold
 release T1
-wait 300
 tap YES
-wait 400
+await still
 tap GLOBAL
-wait 600
+await still
 snap global
 tap NO
-wait 3000                   # the stock title scrolls in after a page change: snap it settled
+await mem fw:title.w == 0   # the stock header's title timer: the pattern name animates back
+await still
 snap end

@@ -2,39 +2,40 @@
 # stored one red; DENS turned on the page shows at once; PAGE (with the
 # page open) moves the trig page, the page LEDs follow; playing, the
 # playhead is white. The page stays open through RECORD, TRIG and PAGE
-# (tests/golden/nav.keys); the snaps wait out screen transitions.
+# (tests/golden/nav.keys); EUCL's ON label times out first (sw_shown).
 include tests/golden/_open.keys
 turn A +1
-wait 300
+await mem sw_shown == 0
+await still
 tap RECORD
-wait 300
+await leds
 snap rec
 tap TRIG
-wait 300
+await still
 tap TRIG
-wait 400
+await still
 turn B +1
-wait 300
+await screen
 turn B +1
-wait 2000
+await screen
 snap rec-dens
 tap PAGE
-wait 2000
+await leds
 snap rec-page2
 tap PAGE
-wait 400
+await leds
 tap PAGE
-wait 400
+await leds
 tap PAGE
-wait 2000
+await leds
 snap rec-page1
 tap NO
-wait 300
+await screen
 tap PLAY
 steps 6
 snap playing
 tap STOP
-wait 500
+await still
 tap RECORD
-wait 300
+await leds
 snap norec
