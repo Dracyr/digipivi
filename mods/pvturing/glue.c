@@ -83,8 +83,7 @@ void tur_pd_loaded(int found)
     pd_gen1 = 0;
 }
 
-struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
-const struct pv_pd_desc tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE, tur_pd_data, tur_pd_loaded };
+const struct core_projdata tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE, tur_pd_data, tur_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
 void tur_ev_tick(void *ctrl)

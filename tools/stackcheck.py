@@ -7,7 +7,8 @@ Reads out/build/MOD/out/MOD.work/*.ci (-fcallgraph-info=su, scripts/build-mod.sh
 function's frame and its calls) and out/MOD-VER.elemod (what each mod contributes to which
 table, and the functions its data points to). Resolves indirect calls with
 tests/stack.calls, walks every path from each entry point, and charges each frame plus 4
-bytes of return address a call. Entry points: the functions the mods hand to core's tables
+bytes of return address a call. A call to core's fw_ exports (the firmware's routines) is a
+firmware call. Entry points: the functions the mods hand to core's tables
 (events, menu, project data; through their data too) and the site routines' C. Budgets:
 tests/stack.budget. Exit 1 on a bound over its budget, an indirect call the table does not
 resolve, an unbounded frame or recursion. Firmware callees (fw) are outside the bound and
@@ -155,6 +156,9 @@ def main():
                 targets = {(m, callee)}
             elif callee in exports:
                 targets = {exports[callee]}
+            elif callee.startswith('fw_'):         # core-dn1 3.0's firmware exports
+                fws.add('%s (%s)' % (n, where))
+                continue
             else:
                 sys.exit('%s:%s calls %s, not found (%s)' % (m, n, callee, where))
             for t in targets:

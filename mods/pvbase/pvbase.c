@@ -19,7 +19,7 @@
  *   pv_rearm: while stopped, the sequencer prepares the first step again for
  *     tracks an engine changed: once per tick, after the engines' (order 50),
  *     not before the second tick with a pattern.
- *   ev_hold (core 2.2); the page frame is seqpage.c: each mod's Mod Menu
+ *   ev_hold (core-dn1 2.2+); the page frame is seqpage.c: each mod's Mod Menu
  *   entry opens it on its section.
  * Addresses: src/dn1_144.h; RAM globals and the step fire from mod.json. */
 #include "dn1_144.h"

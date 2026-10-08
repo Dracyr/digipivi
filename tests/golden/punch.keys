@@ -19,9 +19,9 @@ include tests/fixed-seed.keys
 press T1
 await hold
 release T1
-tap DOWN                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
+tap RIGHT                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
 await still
-tap DOWN
+tap RIGHT
 await still
 snap menu
 tap YES

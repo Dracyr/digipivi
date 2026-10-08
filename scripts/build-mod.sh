@@ -2,14 +2,15 @@
 # Build and lint one mod from mods/<name>, then patch a test .syx with core.
 # Usage: [TARGET=dt1|dn1|dn143] scripts/build-mod.sh <name> [extra .elemod ...]
 #   dt1 (default): Digitakt mk1 1.54, core 2.1; dn1: Digitone mk1 1.44; dn143: Digitone mk1 1.43.
-#   The Digitone's core is core-dn1 2.2 (parameter slots, mod pages, project data and the Mod
-#   Menu): out/core-2.2-os1.44.elemod, which scripts/fetch-refs.sh builds (elekloader 6f378ce).
+#   The Digitone's core is core-dn1 3.0 (parameter slots, mod pages, project data, the Mod Menu's
+#   grid and the firmware's locations as exports): out/core-3.0-os1.44.elemod, which
+#   scripts/fetch-refs.sh builds (elekloader 69707b3).
 # Writes out/<id>-<ver>[-osX].elemod and out/<dt154|dn144|dn143>-<name>.syx, and prints
 # their sha256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=$1; shift
-CORE=2.2
+CORE=3.0
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in
   dt1) stock=$PWD/firmware/Digitakt_OS1.54.syx coredir=mods/core corename=core-2.1-os1.54.elemod tag=dt154 ;;

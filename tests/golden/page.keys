@@ -1,5 +1,5 @@
 # Opening and moving around the page. Hold T1: the Mod Menu (an entry per
-# mod: EUCLID SEQUENCER, TURING MACHINE); YES: EUCLID. The section keys
+# mod: EUCLID SEQ, TURING MACHINE); YES: EUCLID. The section keys
 # (TRIG, SYN1, SYN2, FLTR) pick a section, its key lit green, the other
 # installed sections' blue; a key no mod fills (AMP) is the stock page's: it
 # closes ours. The menu's second entry, TURING MACHINE, opens it on SHIFT
@@ -33,7 +33,7 @@ snap amp-stock
 press T1
 await hold
 release T1
-tap DOWN
+tap RIGHT
 await still
 snap mod-menu-2
 tap YES

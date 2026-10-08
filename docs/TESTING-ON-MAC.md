@@ -8,24 +8,24 @@ silicon Mac (M1 or later) and the stock Digitone OS file.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.11.syx` | **the easy way**: stock 1.44 + core-dn1 2.2 + pvbase + pvturing + pveuclid 0.11, already built (`make release`) | sent with this guide |
-| `pvbase-0.11.elemod`, `pveuclid-0.11.elemod`, `pvturing-0.11.elemod` | the mods, for OS 1.44 (need core-dn1 2.2; pveuclid and pvturing each need pvbase, not each other) | sent with this guide (or built: section 6) |
-| `core-dn1-2.2-os1.44.elemod` | core-dn1 2.2 for OS 1.44, built from elekloader 6f378ce (`out/core-2.2-os1.44.elemod`, renamed) | sent with this guide |
+| `dn144-pv-0.11.syx` | **the easy way**: stock 1.44 + core-dn1 3.0 + pvbase + pvturing + pveuclid 0.11, already built (`make release`) | sent with this guide |
+| `pvbase-0.11.elemod`, `pveuclid-0.11.elemod`, `pvturing-0.11.elemod` | the mods, for OS 1.44 (need core-dn1 3.0; pveuclid and pvturing each need pvbase, not each other) | sent with this guide (or built: section 6) |
+| `core-dn1-3.0-os1.44.elemod` | core-dn1 3.0 for OS 1.44, built from elekloader 69707b3 (`out/core-3.0-os1.44.elemod`, renamed) | sent with this guide |
 
 The three mods:
 
 - **pvbase**: what the others share. On its own it changes nothing (and
   adds no Mod Menu entry).
-- **pveuclid** (EUCLID SEQUENCER): a live Euclidean rhythm per synth track.
+- **pveuclid** (EUCLID SEQ in the Mod Menu): a live Euclidean rhythm per synth track.
 - **pvturing** (TURING MACHINE): a live shift register per track and a
   melody from it in the track's key.
 
-**Why the core matters.** The mods are built for **core-dn1 2.2** (project
-data, the Mod Menu). elekloader 0.4.0 (the current release, Mac app and web)
-has core-dn1 2.0a built in, and the mods do not link on it. Until an
-elekloader release carries 2.2, use the prebuilt `dn144-pv-0.11.syx`
-(recommended: go to section 2), or elekloader with core 2.2 installed from
-file (section 3).
+**Why the core matters.** The mods are built for **core-dn1 3.0** (project
+data, the Mod Menu's grid, the firmware's locations as exports). elekloader
+0.4.0 (the current release, Mac app and web) has core-dn1 2.0a built in, and
+the mods do not link on it. Until an elekloader release carries 3.0, use the
+prebuilt `dn144-pv-0.11.syx` (recommended: go to section 2), or elekloader
+with core 3.0 installed from file (section 3).
 
 Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
@@ -35,7 +35,7 @@ dc10a9b0cab92f8057825fe7759272692b6b669a60c1c8c5c782d388e4b84e2b  pvbase-0.11.el
 8d5c2d2ce4510ae3bcc3ec62a2c62feac88410b4b7a87963e1db4ba9fa7158e7  pvturing-0.11.elemod
 4c3765ed37f6034eba04e9140e0cfa6c9d6e9c54e3873cafa182eef0d751d8ea  pveuclid-0.11.elemod
 db36b221608ec9b1389590ea046a8e1e3f0055e426bb114d1261db202e37c0fc  dn144-pv-0.11.syx
-d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213  core-dn1-2.2-os1.44.elemod (out/core-2.2-os1.44.elemod, renamed)
+fc5210f8921bd477f4b0711fddc7be3244b3bf8db1b89f9acdb303f7ffa9d77e  core-dn1-3.0-os1.44.elemod (out/core-3.0-os1.44.elemod, renamed)
 ```
 
 ## 2. digiemu (the emulator)
@@ -63,8 +63,8 @@ detents loses some in the firmware's own encoder handling.
    the browser version, <https://irpina.github.io/elekloader/>.
 2. The first time, give it the stock OS 1.44 file. **core** is built in and
    ticked: in 0.4.0 that is core-dn1 2.0a.
-3. **+ Install from file…** -> `core-dn1-2.2-os1.44.elemod`. It is listed as
-   a second **core**. **Untick the built-in core 2.0a and tick core 2.2**: a
+3. **+ Install from file…** -> `core-dn1-3.0-os1.44.elemod`. It is listed as
+   a second **core**. **Untick the built-in core 2.0a and tick core 3.0**: a
    build links exactly one core.
 4. **+ Install from file…** -> each of `pvbase-0.11.elemod`,
    `pveuclid-0.11.elemod`, `pvturing-0.11.elemod`; tick pvbase and either or
@@ -84,8 +84,9 @@ and sounds stock.
 ### The SEQUENCER page
 
 Open it: **hold a track key** (T1-T4, about half a second) on its own: the
-**MOD MENU** lists **1 EUCLID SEQUENCER** and **2 TURING MACHINE** (UP/DOWN,
-**YES** opens; EUCLID SEQUENCER opens the page on EUCLID, TURING MACHINE on SHIFT REG). The top shows
+**MOD MENU**, a grid of icons, shows **1 EUCLID SEQ** and **2 TURING MACHINE**
+(the arrows move, **YES** or the trig key with the tile's number opens; EUCLID SEQ
+opens the page on EUCLID, TURING MACHINE on SHIFT REG). The top shows
 the track (`T1`, boxed) and the section's name on a white bar, as the
 stock pages do. The section keys are lit while the page is open: the open one
 green, the others the mods provide blue. A short press of T1-T4 switches
@@ -180,7 +181,7 @@ Needs Python 3.9+, the ColdFire cross compiler (devenv on a Mac), and the
 stock OS files:
 
 ```bash
-scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 2.2
+scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 3.0
 make release            # out/dn144-pv-0.11.syx and the three .elemod files, sha256 printed
 make test               # host tests (no firmware needed)
 make emu                # the emulator suite on the release image

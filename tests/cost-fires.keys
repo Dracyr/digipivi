@@ -18,9 +18,9 @@ poke 0 140 10
 press T1
 await hold                  # the Mod Menu
 release T1
-tap DOWN
+tap RIGHT
 await still
-tap DOWN
+tap RIGHT
 await still
 tap YES
 await mem pvpunch:punch_mode.b != 0

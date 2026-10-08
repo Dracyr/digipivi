@@ -97,8 +97,7 @@ void euc_pd_loaded(int found)
     pd_gen1 = 0;
 }
 
-struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
-const struct pv_pd_desc euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE, euc_pd_data, euc_pd_loaded };
+const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE, euc_pd_data, euc_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
 void euc_ev_tick(void *ctrl)
@@ -135,7 +134,14 @@ static void menu_open(void *brain, void *ev, int track)
     seqpage_open(0);
 }
 
-const struct pv_menu_entry euc_menu = { "EUCLID SEQUENCER", menu_open };
+/* its icon in the Mod Menu's grid (core-dn1 2.3+), 16 rows, bit 15 the left:
+ * E(5,8) as a necklace: five beads filled, three open */
+static const unsigned short euc_icon[16] = {
+    0x0000, 0x0000, 0x01c0, 0x1ddc, 0x15d4, 0x1c1c, 0x0000, 0x380e,
+    0x380e, 0x380e, 0x0000, 0x1c1c, 0x1ddc, 0x1d5c, 0x01c0, 0x0000
+};
+
+const struct core_menu_item euc_menu = { "EUCLID SEQ", menu_open, CORE_MENU_ICON, euc_icon };
 
 /* ---- the trig-key LEDs -------------------------------------------------- */
 /* UI task: the grid view's LED update (1.44 0x4004842c) calls this in place

@@ -960,7 +960,14 @@ static void menu_open(void *brain, void *ev, int track)
     dirty = 1;
 }
 
-const struct pv_menu_entry perform_menu = { "PERFORM", menu_open };
+/* its icon in the Mod Menu's grid (core-dn1 2.3+), 16 rows, bit 15 the left:
+ * three faders over a crossfader */
+static const unsigned short perform_icon[16] = {
+    0x2108, 0x2108, 0x27c8, 0x27c8, 0x2108, 0xf908, 0xf908, 0x213e,
+    0x213e, 0x2108, 0x2108, 0x0000, 0xffff, 0x8381, 0x8381, 0xffff
+};
+
+const struct core_menu_item perform_menu = { "PERFORM", menu_open, CORE_MENU_ICON, perform_icon };
 
 /* ---- project data 'PVPF' (core_projdata) ------------------------------------
  * 200 bytes, the room core leaves after pveuclid's, pvturing's and pvpunch's
@@ -1093,5 +1100,4 @@ static void pd_loaded(int found)
     pd_pack();
 }
 
-struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
-const struct pv_pd_desc perform_pd = { 0x50565046u /* 'PVPF' */, PD_SIZE, perform_pd_data, pd_loaded };
+const struct core_projdata perform_pd = { 0x50565046u /* 'PVPF' */, PD_SIZE, perform_pd_data, pd_loaded };

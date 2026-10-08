@@ -207,4 +207,11 @@ static void menu_open(void *brain, void *ev, int track)
     seqpage_open(2);
 }
 
-const struct pv_menu_entry tur_menu = { "TURING MACHINE", menu_open };
+/* its icon in the Mod Menu's grid (core-dn1 2.3+), 16 rows, bit 15 the left:
+ * a tape of bits, 1011, and the head under it */
+static const unsigned short tur_icon[16] = {
+    0x0000, 0x0000, 0xffff, 0x0000, 0x2722, 0x6566, 0x2522, 0x2522,
+    0x7777, 0x0000, 0xffff, 0x0000, 0x0020, 0x0070, 0x00f8, 0x0000
+};
+
+const struct core_menu_item tur_menu = { "TURING MACHINE", menu_open, CORE_MENU_ICON, tur_icon };

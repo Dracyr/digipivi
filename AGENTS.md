@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **`core-dn1-2.2-os1.44.elemod`** (elekloader 6f378ce: `out/core-2.2-os1.44.elemod`; not in an elekloader release; upstream is at 2.3). `scripts/fetch-refs.sh` builds it into `out/` from a worktree of `ref/elekloader` and checks its hash |
+| Digitone mk1 | 1.44 | **`core-dn1-3.0-os1.44.elemod`** (elekloader 69707b3: `out/core-3.0-os1.44.elemod`; not in an elekloader release, whose latest core-dn1 is the 2.3 pre-release). 3.0 is 2.3 (the Mod Menu as a grid of icons) plus the firmware's locations as exports (`fw_fillrect`, `fw_textf`, `fw_font5`, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); the mods say `"resources": {"core": "3.0"}` (docs/findings/core30.md). `scripts/fetch-refs.sh` builds it into `out/` from a worktree of `ref/elekloader` and checks its hash |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -51,7 +51,7 @@ the others, each with its Mod Menu entry:
   the SEQUENCER page frame (section keys: open one green, installed ones blue;
   a turned knob's full name and value in the title bar, as stock's
   `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup").
-- `mods/pveuclid` (EUCLID SEQUENCER): the rhythm, `src/euc.c`: pv.wtf-style
+- `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/euc.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
   EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
   blue; EUCLID and SPLIT sections.
@@ -134,7 +134,8 @@ otherwise takes one from a hardware counter, which moves with the code's
 timing). **Scripts wait on state, not time** (`tools/awaits.py`): after an
 input, `await screen` (it changed, then held still 250 ms), `await leds`,
 `await still` (nothing changed for 250 ms: a key that shows nothing),
-`await hold` (the firmware's hold repeat: the Mod Menu), `await mem SYM OP V`
+`await hold` (the firmware's hold repeat: the Mod Menu, a grid: stories move
+through it with RIGHT, a tile each, stopping at the last), `await mem SYM OP V`
 (RAM at a map symbol, e.g. `pvbase:open_`, `sw_shown`, or `fw:title`, the
 stock header's title timer), `await fire T [S]`, `await ticks N`; each fails
 the run after 5 s, saying what it saw. Key lines have no after-time (each

@@ -38,6 +38,8 @@ verified; tags as AGENTS.md (two independent checks for [V]).
 - **The allocator**: `malloc`-like `0x400e96c0` (2257 callers), `free`-like `0x400e96cc`
   (2612): a buddy allocator (blocks of 16 bytes and up, a bitmap) under a mutex. Never from a
   mod: it locks (a deadlock at interrupt level), and we allocate statically (TigerStyle).
+  `0x400e96c0` is [V]: core-dn1 3.0 exports it as `fw_op_new` (operator new), found
+  independently (core30.md).
 - **Text width** `0x400e745e(const char *)`: the pixels a string takes in a font, summing a
   per-glyph width table (`0x4022e090`) plus one per character; for centring our own text.
 - The drawing primitives: docs/findings/seqpage.md, "Drawing primitives".

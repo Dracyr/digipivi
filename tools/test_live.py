@@ -560,7 +560,8 @@ def check_pd_split(fails):
     defs += ['-Wno-unknown-warning-option', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast',
              '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']
     srcs = ['euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c']
-    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-o', out] + defs +
+    sdk = os.path.join(here, '..', 'ref', 'elekloader', 'elekloader', 'sdk', 'include')   # core3.h
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-I', sdk, '-o', out] + defs +
                           [stub, os.path.join(mods, 'pveuclid', 'glue.c'), os.path.join(mods, 'pvturing', 'glue.c')] +
                           [os.path.join(SRC, f) for f in srcs])
     h = ctypes.CDLL(out)

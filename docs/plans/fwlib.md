@@ -1,37 +1,45 @@
-# Plan: fwlib, the firmware's routines as a linkable mod
+# Plan: the firmware's routines, from core-dn1's exports
 
-Status: queued until pvpunch lands (it touches every mod.json too). PV, 2026-10-07.
+Status: revised 2026-10-08 for core-dn1 3.0 (docs/findings/core30.md). The first plan, our own
+`mods/fwlib` of absolute symbols (PV, 2026-10-07), is dropped: upstream built the same
+mechanism into core, step 4 of that plan.
 
 ## Why
 
-Firmware addresses are spread over the mods: `-DFILLRECT_AT`, `TEXTF_AT`, `TEXTBOX_AT`,
-`FONT5_AT` repeated in four mod.json files, pvbase's `defsym` VIEWLEDS, the routines in
-`src/dn1_144.h`, and pvbase exporting its own `src/shift64.c` while the firmware has libgcc's
-(docs/findings/fwlib.md). One mod should know them, per OS.
+Firmware addresses were spread over the mods: drawing as cflags in four mod.json files,
+pvbase's `defsym` VIEWLEDS, the routines in `src/dn1_144.h` and `src/fwlib144.h`, and pvbase
+exporting its own `src/shift64.c` while the firmware has libgcc's (docs/findings/fwlib.md). One
+place should know them, per OS.
 
-## Design
+## What core-dn1 3.0 covers
 
-- `mods/fwlib`: no code, no RAM, no sites. Only absolute symbols, exported: the verified
-  library (`memcpy`, `memset`, `strcmp`.., `__ashldi3`, `__lshrdi3`, `__ashrdi3`, `crc32`), the
-  drawing calls (fill/frame rect, text, text box, the LED setter), and data addresses (FONT5).
-  elekloader's format allows `symbols: {"NAME": ["abs", value]}` with `exports`, and its linker
-  resolves an import of one straight to the value (`elekloader/link.py`, "symbols"): a call
-  links to the firmware's address, no trampoline.
-- Built per OS from one table (e.g. `mods/fwlib/dn1-1.44.syms`), checked by `tools/fwlibcheck.py`.
-- `src/fw.h`: OS-neutral declarations. Mods `require` fwlib and call plain names.
-- An ordinary mod, not a core: elekloader allows exactly one core.
+Done: `fw_fillrect`, `fw_textf`, `fw_font5` replace `FILLRECT_AT`, `TEXTF_AT`, `FONT5_AT`
+(src/pv.h includes `digitone-mk1/core3.h`). Exported, not yet used by us: `fw_framerect` (the
+SEQUENCER page's and pvpunch's frames could call it), `fw_blit`, `fw_op_new`, `fw_kit`,
+`fw_slot_ids`, the render's voice data (`fw_voice_params`: check its layout against what
+pvperform's audio block reads before switching).
 
-## Limits
+## What it does not, and where it should go
 
-- Every mod stays pinned to one OS by hash: rebuilt per OS. A mod with no sites (pvturing,
-  pvpunch) then builds from the same source for any OS.
-- Struct offsets stay in a per-OS header (compile-time constants, not symbols).
+An export in core is the right home: one table per OS, every mod links it, nothing more to
+install. So we propose these upstream instead of building a library mod:
+
+| ours | 1.44 | proposal |
+|---|---|---|
+| `memcpy`, `memset`, `memchr`, `strcmp`, `strncmp`, `strchr`, `strncpy` | fwlib.md [V] | `fw_memcpy` ... (core's mod.json already names MEMCPY for its own use) |
+| `crc32` (zlib's) | `0x40103b00` [V] | `fw_crc32` |
+| `__ashldi3`, `__lshrdi3`, `__ashrdi3` | fwlib.md [V] | under libgcc's own names, so gcc's calls link with no libgcc in a mod; pvbase drops `src/shift64.c` |
+| the text box (TEXTBOX_AT) | `0x400de32c` | `fw_textbox` |
+| the view's LED update (VIEWLEDS) | `0x400e5f96` | `fw_view_leds` |
+| transport, active track, pattern and project pointers | src/dn1_144.h, mod.json cflags | data exports, as `fw_kit` is |
+
+What stays ours: pvbase's step-fire sites and their registers, struct offsets (compile-time
+constants in `src/dn1_144.h`), anything only one of our mods touches.
 
 ## Steps
 
-1. Prototype: does elekloader's SDK build (sdk/build) carry absolute symbols from a mod's
-   build into its exports? If not, write the manifest's `symbols`/`exports` directly.
-2. fwlib with the verified routines; pvbase drops `src/shift64.c`; the mods drop their
-   address cflags and `defsym`, include `src/fw.h`, `require` fwlib.
-3. The full gauntlet (every EMU_SET, exact, load); release notes: install fwlib too.
-4. Offer it upstream: the natural home is elekloader's `core-dn1` exports.
+1. Propose the exports to elekloader (an issue or a PR to `mods/core-dn1/fw.s`, both OS
+   versions' values, `core3.h`), with our verification (`tools/fwlibcheck.py`'s random calls).
+2. Meanwhile our remaining addresses stay where they are.
+3. When a core with them lands: move to it as core30.md did (fetch-refs, build-mod, the
+   gauntlet), drop `src/fwlib144.h`'s addresses, `src/shift64.c` and the remaining cflags.

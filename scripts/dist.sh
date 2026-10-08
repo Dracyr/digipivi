@@ -14,7 +14,7 @@ for m in pvbase pvturing pveuclid pvpunch pvperform; do cp "out/$m-$ver.elemod" 
 # memory, stack and (after make load) load per mod: modwerk's resource fields
 python3 tools/resources.py out/dist > /dev/null
 cat > out/dist/NOTES.md <<EOF
-pv $ver: pvbase, pveuclid (EUCLID SEQUENCER), pvturing (TURING MACHINE), pvpunch (PUNCH FX) and
+pv $ver: pvbase, pveuclid (EUCLID SEQ), pvturing (TURING MACHINE), pvpunch (PUNCH FX) and
 pvperform (PERFORM)
 for the Digitone mk1 and Digitone Keys, OS $os only (elekloader refuses another OS).
 

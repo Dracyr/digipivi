@@ -584,7 +584,14 @@ static void menu_open(void *brain, void *ev, int track)
     punch_peek = 0;
 }
 
-const struct pv_menu_entry punch_menu = { "PUNCH FX", menu_open };
+/* its icon in the Mod Menu's grid (core-dn1 2.3+), 16 rows, bit 15 the left:
+ * a lightning bolt */
+static const unsigned short punch_icon[16] = {
+    0x007c, 0x00f8, 0x01f0, 0x03e0, 0x07c0, 0x0f80, 0x1ff8, 0x3ff0,
+    0x01e0, 0x03c0, 0x0780, 0x0f00, 0x1e00, 0x3c00, 0x3800, 0x2000
+};
+
+const struct core_menu_item punch_menu = { "PUNCH FX", menu_open, CORE_MENU_ICON, punch_icon };
 
 /* ---- project data: the mask per pattern (core_projdata) -----------------
  * Block 'PVPU', 96 bytes: +0 version 1, +1 count n, then n entries of 2
@@ -634,5 +641,4 @@ static void pd_loaded(int found)
     pd_pack();
 }
 
-struct pv_pd_desc { unsigned tag, size; void *data; void (*loaded)(int); };
-const struct pv_pd_desc punch_pd = { 0x50565055u /* 'PVPU' */, PD_SIZE, punch_pd_data, pd_loaded };
+const struct core_projdata punch_pd = { 0x50565055u /* 'PVPU' */, PD_SIZE, punch_pd_data, pd_loaded };

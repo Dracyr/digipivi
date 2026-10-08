@@ -198,8 +198,6 @@ struct pv_section {
 extern const struct pv_section *const pv_sections[];
 
 void seqpage_open(int section);         /* page key 0..5; not installed: the first installed */
-/* a Mod Menu entry (core-dn1 2.2 core_menu): each mod adds its own */
-struct pv_menu_entry { const char *name; void (*open)(void *brain, void *ev, int track); };
 void seqpage_close(void);
 int seqpage_is_open(void);
 extern int pv_func_held;                /* FUNC is down */
@@ -213,9 +211,13 @@ typedef void (*textf_t)(void *bmp, const void *font, int x, int y, int maxlen, c
  * clears a box as wide as template (or a default) and draws aligned text */
 typedef void (*textbox_t)(void *bmp, const void *font, int x, int y, int align, int deco,
                           const char *tmpl, const char *fmt, ...);
-#define FILLRECT ((fillrect_t)FILLRECT_AT)
-#define TEXTF    ((textf_t)TEXTF_AT)
 #define TEXTBOX  ((textbox_t)TEXTBOX_AT)
-#define FONT5    ((const void *)FONT5_AT)
+
+/* core-dn1 3.0 (elekloader's SDK, on the include path): core's descriptors (struct
+ * core_menu_item, core_projdata) and the firmware's drawing as exports the linker resolves */
+#include "digitone-mk1/core3.h"
+#define FILLRECT fw_fillrect
+#define TEXTF    fw_textf
+#define FONT5    ((const void *)fw_font5)
 
 #endif /* PV_H */

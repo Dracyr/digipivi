@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "A live, Turing-style shift register per synth track and a melody from it in the track's key (needs pvbase). The register ticks once per step as the step plays (LEN, PROB: 256 locked .. 128 random .. 0 inverting, SEED); the quantizer turns it into notes (SCAL: the keyboard's, the default, its minor pentatonic when the keyboard is chromatic, or 8 scales; KEY from the track's NOTE or the keyboard's ROOT, FIFT a circle-of-fifths transpose, RNGE in octaves; P.MODE ABS: the bits are the note, WALK: they move it by intervals, back to the centre every ANCH steps, 64 by default). PTCH picks the trigs that play it: TRIG the generated ones (with pveuclid), REPL every trig that fires, stored ones too (their locks kept). Mod Menu (hold a track key) > TURING MACHINE opens the SEQUENCER page: SYN2 = SHIFT REG (the register's bits; PROB's push held writes 0s: KILL), FLTR = QUANTIZER; a turned knob shows its full name and value in the title bar. With pveuclid a part's source can be the register. Saved with the project. Needs core-dn1 2.2.",
+ "description": "A live, Turing-style shift register per synth track and a melody from it in the track's key (needs pvbase). The register ticks once per step as the step plays (LEN, PROB: 256 locked .. 128 random .. 0 inverting, SEED); the quantizer turns it into notes (SCAL: the keyboard's, the default, its minor pentatonic when the keyboard is chromatic, or 8 scales; KEY from the track's NOTE or the keyboard's ROOT, FIFT a circle-of-fifths transpose, RNGE in octaves; P.MODE ABS: the bits are the note, WALK: they move it by intervals, back to the centre every ANCH steps, 64 by default). PTCH picks the trigs that play it: TRIG the generated ones (with pveuclid), REPL every trig that fires, stored ones too (their locks kept). Mod Menu (hold a track key) > TURING MACHINE opens the SEQUENCER page: SYN2 = SHIFT REG (the register's bits; PROB's push held writes 0s: KILL), FLTR = QUANTIZER; a turned knob shows its full name and value in the title bar. With pveuclid a part's source can be the register. Saved with the project. Needs core-dn1 3.0.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -19,10 +19,7 @@
  "cflags": [
   "-Os",
   "-DTRANSPORT_AT=0x4138f208",
-  "-DFILLRECT_AT=0x400dd506",
-  "-DTEXTF_AT=0x400de0dc",
-  "-DTEXTBOX_AT=0x400de32c",
-  "-DFONT5_AT=0x402319c8"
+  "-DTEXTBOX_AT=0x400de32c"
  ],
  "subscribe": [
   {
@@ -118,6 +115,7 @@
  "resources": {
   "names": [
    "projdata:PVTU"
-  ]
+  ],
+  "core": "3.0"
  }
 }

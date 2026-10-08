@@ -13,7 +13,7 @@ clone() {  # github-repo dir commit: that commit alone; an existing clone elsewh
   }
   [[ $(git -C "$d" rev-parse HEAD) == "$3" ]] || echo "warning: $d is not at $3" >&2
 }
-clone irpina/elekloader elekloader 6f378ce437f42481b80a5404f43bb135a2459b6c
+clone irpina/elekloader elekloader 69707b3c4a699e02039f0fc85318d5e36e210a79
 # digiemu: irpina/digiemu (0.3.0+: Digitone OS 1.44, MIDI). It is cloned as ref/digiemumac,
 # the name the tools use (it replaced the orwell68/digiemumac fork, which stops at 0.2).
 clone irpina/digiemu digiemumac c1b5735835923e328f8b4950d6ba927875e5b669
@@ -30,7 +30,7 @@ fetch Digitone_and_Digitone_Keys_OS1.44_dist Digitone_and_Digitone_Keys_OS1.44.s
 fetch Digitone_and_Digitone_Keys_OS1.43_dist Digitone_and_Digitone_Keys_OS1.43.syx c5a54cc05b921f2e4bd814834c5365c2a5aa01d7772a9a2961fac1c3095bf9aa 2026/09
 # The Digitone cores our mods build on, from the elekloader commit each came from (a worktree
 # of ref/elekloader per version, ref/elekloader-core-<v>), into out/. Needs the ColdFire cross
-# compiler (devenv). 2.2 = 6f378ce (not in a release).
+# compiler (devenv). 3.0 = 69707b3 (not in a release).
 mkdir -p out
 core() {  # commit version sha256
   local wt=ref/elekloader-core-$2 f=out/core-$2-os1.44.elemod
@@ -44,4 +44,4 @@ core() {  # commit version sha256
   }
   echo "$3  $f" | sha256sum -c -
 }
-core 6f378ce437f42481b80a5404f43bb135a2459b6c 2.2 d153dcd283224249661a9eb5b2255cef7dc30f89c8f7b0e0f56f358e36fde213
+core 69707b3c4a699e02039f0fc85318d5e36e210a79 3.0 fc5210f8921bd477f4b0711fddc7be3244b3bf8db1b89f9acdb303f7ffa9d77e
