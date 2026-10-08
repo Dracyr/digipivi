@@ -184,32 +184,68 @@ suite is `make emu` (goldens per feature + model checks, release build).
 - No save compatibility at all (PV). Names (PV): pvbase / pveuclid / pvturing. The c20 fallback stays
   frozen at 0.9.
 
-## Upstream: step events for core-dn1 (draft for a PR or discussion)
+## Upstream: step-fire events for core-dn1 (draft for a PR or discussion)
+
+Status (2026-10-08): elekloader is at core-dn1 3.0 (69707b3, unreleased;
+2.3 a pre-release). Neither has a step-fire event; no core site and no
+shop mod (digihealth 1.1, digitables 1.3, both 1.43 only) overlaps ours.
+3.0's `fw_*` exports are data and routines, not sites: they cannot change
+what the stock fire plays.
 
 **Problem.** Mods that change what the sequencer plays (generators,
-probability, ratchets, melody) all need the same few instructions of the
-synth-track step fire (1.44 0x4009451e). elekloader refuses two mods on the
-same bytes, so today only one such mod can exist, and mods that should
-cooperate (a rhythm generator and a melody generator) cannot be separate.
+probability, ratchets, melody, performance effects) all need the same
+instructions of the step fire. elekloader refuses two mods on one site, so
+the first such mod locks out the rest, and mods that should cooperate (a
+rhythm, a melody, effects over both) cannot be separate.
 
-**Proposal.** core-dn1 owns those sites and offers two events, like
-`ev_tick`, with mods subscribing as usual (`subscribe`). Both run at
-interrupt level (the sequencer's step fire): handlers must be short and call
-no firmware; this is new for core events and should be stated in the docs.
+**Proposal.** One owner of the step fire offers it as events: either
+core-dn1, like `ev_tick`, or a shared mod that owns the sites and declares
+the tables, as machine-pages does on the Digitakt (core 3.0, #57,
+`ev_render_voices`). pvbase is that mod today. Handlers run at interrupt
+level (the sequencer's step fire): short, no firmware calls; new for core
+events and to be stated in the docs.
 
-| event | site (1.44 / 1.43) | handler | result |
-|---|---|---|---|
-| `ev_step_gate` | the trig test's read of the step word, 0x40094580 / 0x40094560 (`move.w (a3,d0.l*2),d0; and.l d0,d1`), and the fire path's second read, 0x400945f2 / 0x400945d2 | `int fn(int track, int step, int first, unsigned word)`; `first` = 1 on the test's read, 0 on the second | -1 = no opinion; 0 = the step does not fire; 1 = it fires (bit 0 of the word set/cleared for the rest of the fire). The first handler (by order) not returning -1 decides. |
-| `ev_step_note` | where the fire reads the step's 8 notes, 0x4009461e / 0x400945fe (`lea (a3,d0.l),a1; clr.l d0`) | `void *fn(int track, int step, unsigned word, int forced, const void *track_t)`; `forced` = a gate handler made it fire with no stored note trig | an 8-byte note list to play instead, or 0. The first non-zero wins. |
+Two kinds of event, tables sorted by `order`:
 
-Optionally core exports, per synth track, the last step seen and a parity
-that flips on each wrap (a smaller step than the last), so mods agree on
-which loop is playing without each tracking it.
+- **Decisions** (synth tracks 0-3; the first answer decides).
+- **Filters** (every track: synth 0-3, MIDI 4-7; each handler gets what the
+  one before returned, the first what the stock step and the decisions
+  made). A filter wraps the decisions: generators answer for the step it
+  reads, effects change what they decided.
 
-**Evidence and reference.** A working implementation (the sites, the
-assembly that redoes the displaced instructions and keeps the registers the
-stock code needs, the dispatch) is in this repo: mods/live-euclid/le.s and
-src/live.c `live_gate`, verified in digiemu (docs/findings/live-euclid.md,
-trig-combine.md, seqpage09.md; every evaluated step against a model). pvbase
-will hold the same as a standalone mod with exactly these events, so mods
-written against it work unchanged on a core that has them.
+| event | handler -> result | sites (1.44) |
+|---|---|---|
+| `ev_step_gate` | `int (t, step, first, word)` -> -1 no opinion, 0 no fire, 1 fire | 0x40094580 (trig test), 0x400945f2 (fire path) |
+| `ev_step_note` | `const s8 *(t, step, word, generated, trk)` -> 8 notes, or 0 | 0x4009461e |
+| `ev_fire_step` | `int (t, step, len)` -> the step to read | 0x40094532 synth, 0x400948d4 MIDI |
+| `ev_fire_word` | `unsigned (t, step, first, word)` -> bits 0-1 (note, lock trig) | as `ev_step_gate`; MIDI 0x40094926, 0x4009499c |
+| `ev_fire_cond` | `int (t, step, pass)` -> 1, 0, or -1 (the probability decides) | 0x400945d4, 0x400945de synth; 0x4009497a, 0x40094984 MIDI |
+| `ev_fire_notes` | `const s8 *(t, step, notes, trk)` -> 8 notes | 0x4009461e synth, 0x400949c4 MIDI |
+| `ev_fire_vel` | `int (t, step, vel)` -> 0..127 | 0x4009480a synth, 0x40094bc2 MIDI |
+| `ev_fire_locks` | `int (t, step, struct pv_lock *out, room)` -> entries written | 0x400947ce synth |
+| `ev_key_leds` | `void (mgr)`, UI task, before the stock views (first setter wins) | 0x40018332 (1.43: same address) |
+
+The owner keeps the firmware's layouts: a lock filter returns (slot, 8.8)
+pairs and the owner writes the event's list; a word answer is masked to
+bits 0-1, a step outside 0..len-1 ignored, velocity clamped. A fire with no
+stored note trig (a generated one) plays the track's NOTE, MIDI too.
+Handler types, as built: src/pv.h.
+
+Optionally the owner exports, per track:
+
+- **a step clock** (`struct live_clock`: the last step and a parity that
+  flips on a wrap), advanced by the real step before the filters, so mods
+  agree on which loop plays and a remap moves no loop;
+- **the pattern's per-track data** (`core_patdata`: length, NOTE, keyboard
+  scale and root, stored note trigs), read each UI tick.
+
+**Open.** The 1.43 addresses of the filter sites (the decision sites were
+0x40094560 / 0x400945d2 / 0x400945fe; the rest not looked up).
+
+**Evidence.** pvbase 0.11 (mods/pvbase, commit 0a8c332d) owns all 16
+sites; pveuclid, pvturing and pvpunch use the events and patch nothing of
+the fire. With none installed the fires play as stock (the base set's
+goldens unchanged); `tools/abicheck.py` checks every site keeps the
+registers, SR and stack its caller relies on; `tools/punchcheck.py`,
+livecheck and srcheck check the fires against models
+(docs/findings/punch.md, split.md).
