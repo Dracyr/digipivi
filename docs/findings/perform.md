@@ -95,8 +95,9 @@ pv_clocks), with fixes:
 
 core's gap holds 476 bytes after 'ELKP'; a block takes its size + 8 and must leave 4 for the
 end tag (projdata.s `stamp`, which leaves a block that does not fit out **silently**). pveuclid
-(96), pvturing (48) and pvpunch (96) take 264 with headers, so **200 bytes are left, and
-pvperform takes them all** (order 50, after the others). The spike's block was 296 bytes.
+(96), pvturing (48) and pvpunch (96) took 264 with headers, so **200 bytes were left, and
+pvperform takes them all** (order 50, after the others). pvpunch's block is now 4 bytes (one
+mask per project: punch.md), so 84 bytes are free; pvperform's block is still 200. The spike's block was 296 bytes.
 
 Layout (glue.c): a 12-byte header (version, A, B, fader, fade, mode | scope, counts), then the
 locks at 4 bytes each (scene, mode and track packed), the destinations at 3, then per-pattern

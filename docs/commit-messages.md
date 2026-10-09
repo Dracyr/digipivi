@@ -2,7 +2,6 @@
 
 Follows [Chris Beams' seven rules](https://chris.beams.io/git-commit/) and
 [joelparkerhenderson/git-commit-message](https://github.com/joelparkerhenderson/git-commit-message).
-The short version, plus what this repo does differently.
 
 ## Subject
 
@@ -12,8 +11,7 @@ The short version, plus what this repo does differently.
 - It must complete "If applied, this commit will ___".
 - **No articles or filler.** `Bind SHIFT REG page section to engine`,
   not `Bind the SHIFT REG section of the page to the engine`.
-- No prefixes or tags: no `digipivi:`, `pvbase:`, `feat:`. A split
-  step or phase number belongs in the body.
+- No prefixes or tags: no `feat:`, `phase 2:`. A split step or phase number belongs in the body.
 - `and` in a subject usually means the commit does two things. Split it,
   or lead with the dominant change and cover the rest in the body.
 
@@ -26,7 +24,6 @@ The short version, plus what this repo does differently.
 - Skip it for a change that needs no explanation.
 - A few lines. Longer reasoning belongs in `docs/findings/` or
   `docs/plans/`, with the commit pointing there.
-- Keep the `Co-Authored-By` / `Claude-Session` trailers.
 
 ## Shape of a series
 
@@ -34,7 +31,7 @@ The short version, plus what this repo does differently.
   diary. Fold fixes into the commit that introduced the thing they fix
   (`jj squash --from FIX --into ORIG`); no "WIP", "checkpoint" or
   "fix review finding" commits in the history.
-- Avoid commits over ~1000 changed lines, and 1-10 line commits that
+- Scrutinize if commits over ~1500 changes lines can be decomposed into smaller coherent commits, and 1-10 line commits that
   belong to a layer of a larger batch.
 
 ## Example

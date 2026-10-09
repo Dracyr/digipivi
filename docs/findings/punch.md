@@ -86,7 +86,7 @@ muted (both reads alike); a step past the length is left alone; the interrupt's 
 never written by the UI task (`punch_init` sets the settings only; `punch_reset`, the
 whole state, is for host tests: the device starts at 0). The glue: no writable initialized
 data (the spike's `last_pattern = -1` and `pfx_midi_dub = 0xff` are gone: `last_pattern1`,
-no MIDI locks), the mask per pattern in project block 'PVPU' (was 'PFX1'). The Mod Menu
+no MIDI locks), the mask in project block 'PVPU' (was 'PFX1'). The Mod Menu
 (hold a track key) > PUNCH FX is its home: it turns FX mode on.
 
 ### The tracks: one mask (PV's design, 2026-10-07)
@@ -97,9 +97,11 @@ mask of all 8 tracks; I found no reason to keep the rows. The engine takes
 `punch_conf.tracks` (bit t: track t takes every effect; none: nothing happens); the glue
 writes it as `mask ^ held`:
 
-- **FUNC + T1-T4** toggles a track in the mask. The mask is saved per pattern ('PVPU',
-  version 1, now {pattern, mask} pairs for the patterns whose mask is not empty: 47 fit;
-  never released, so no older form is read).
+- **FUNC + T1-T4** toggles a track in the mask. One mask per project (PV, 2026-10-09:
+  the tracks are a performer's setup, not a pattern's), saved in 'PVPU', 4 bytes: version 2,
+  the mask. A pattern change keeps it (it releases the latches only). Version 1, a mask per
+  pattern in 96 bytes, was never released and is ignored; it took 84 bytes more of core's
+  project data.
 - **MIDI** switches what T1-T4 address: the synth tracks or the MIDI tracks (a mode, shown on
   screen). Its key code is 2 (digiemu's devices/digitone.toml labels it MIDI).
 - **T1-T4 held** (no FUNC) invert those tracks while held: a one-off pick. A key's release

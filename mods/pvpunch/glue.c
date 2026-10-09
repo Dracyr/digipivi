@@ -11,7 +11,8 @@
  *   punch_key (ev_key, before the SEQUENCER page), in FX mode:
  *     trig n held           effect n while held, on the tracks in play
  *     FUNC + trig n         latch / release effect n
- *     FUNC + T1-T4          a track in or out of the mask (saved per pattern)
+ *     FUNC + T1-T4          a track in or out of the mask (one per project,
+ *                           saved: 'PVPU')
  *     T1-T4 held            those tracks in play while held, the mask's
  *                           inverted: in play = mask ^ held (a one-off pick)
  *     MIDI                  T1-T4 address the MIDI tracks / the synth tracks
@@ -29,9 +30,8 @@
  *     counts a hold only when no other key went down since it did: a hold
  *     that pressed an effect stays a one-off pick) leaves FX mode, latches
  *     playing on, and lets core open the Mod Menu.
- *   punch_tick (ev_tick): a pattern change releases the latches and loads
- *     the pattern's mask (project data 'PVPU'); a change of what the screen
- *     shows asks for a redraw.
+ *   punch_tick (ev_tick): a pattern change releases the latches (the mask
+ *     stays); a change of what the screen shows asks for a redraw.
  *   punch_draw (ev_draw, after the SEQUENCER page): FX mode's screen: the 8
  *     tracks in two 2x2 groups (in play: filled; the group T1-T4 address:
  *     outlined twice) over the quantize; PUNCH FX over a legend of the trig
@@ -73,18 +73,16 @@ unsigned char punch_mode;               /* FX mode on */
 unsigned char punch_peek;               /* in FX mode, a stock page shows (a page key) */
 unsigned char punch_midi;               /* T1-T4 address the MIDI tracks */
 unsigned char punch_selecting;          /* PTN / BANK held (bits 0 / 1) */
-unsigned char punch_mask;               /* the pattern's tracks, bit t */
+unsigned char punch_mask;               /* the tracks, bit t (one per project) */
 unsigned char punch_held_tracks;        /* tracks whose key is held (one-off) */
 unsigned short punch_held, punch_latched;   /* punch_want = held | latched */
 unsigned punch_frames, punch_panics;    /* evidence */
-static int ready;                       /* settings and masks set (UI task) */
-static int last_pattern1;               /* the pattern the mask is of + 1; 0 none */
+static int ready;                       /* settings set (UI task) */
+static int last_pattern1;               /* the pattern playing + 1; 0 none */
 static unsigned last_pattern_ptr;
 static unsigned char key_track1[GROUP]; /* T1-T4: the track its hold put in play + 1 */
 static unsigned shown;                  /* what the screen shows, as one word (redraw on a change) */
 static int quant_shown;                 /* ticks left showing the quantize big (YES) */
-
-static unsigned char pattern_masks[PATTERNS];   /* empty (0) by default */
 
 static int playing(void)
 {
@@ -93,12 +91,9 @@ static int playing(void)
 
 static void init(void)
 {
-    int p;
     punch_init();
     punch_conf.dub_slot = SLOT_DELAY_SEND;
     punch_conf.dev_slot = SLOT_FEEDBACK;    /* FM shock */
-    for (p = 0; p < PATTERNS; p++)
-        pattern_masks[p] = 0;
     ready = 1;
 }
 
@@ -176,8 +171,6 @@ static void pd_pack(void);
 static void mask_toggle(int t)
 {
     punch_mask ^= (unsigned char)(1u << t);
-    if (last_pattern1 >= 1 && last_pattern1 <= PATTERNS)
-        pattern_masks[last_pattern1 - 1] = punch_mask;
     pd_pack();
 }
 
@@ -307,7 +300,7 @@ static int s32_at(const unsigned char *p)   /* unaligned, big-endian */
     return (int)((unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3]);
 }
 
-/* a pattern change: latches released, the pattern's mask */
+/* a pattern change: latches released (the mask stays) */
 static void pattern_tick(void)
 {
     const unsigned char *pat;
@@ -319,10 +312,8 @@ static void pattern_tick(void)
     n = s32_at(pat + DN_PATDATA_CURPAT_OFF);
     if (n < 0 || n >= PATTERNS || (n + 1 == last_pattern1 && ptr == last_pattern_ptr))
         return;
-    if (n + 1 != last_pattern1) {       /* latches are live only */
-        if (last_pattern1)
-            punch_latched = 0;
-        punch_mask = pattern_masks[n];
+    if (last_pattern1 && n + 1 != last_pattern1) {  /* latches are live only */
+        punch_latched = 0;
         apply();
     }
     last_pattern1 = n + 1;
@@ -593,50 +584,32 @@ static const unsigned short punch_icon[16] = {
 
 const struct core_menu_item punch_menu = { "PUNCH FX", menu_open, CORE_MENU_ICON, punch_icon };
 
-/* ---- project data: the mask per pattern (core_projdata) -----------------
- * Block 'PVPU', 96 bytes: +0 version 1, +1 count n, then n entries of 2
- * bytes {pattern, mask} for the patterns whose mask is not empty (47 fit).
- * Packed whenever a mask changes; a save copies it as it is. */
-#define PD_SIZE 96
-#define PD_ENTRY 2
-#define PD_MAX ((PD_SIZE - 2) / PD_ENTRY)
+/* ---- project data: the mask (core_projdata) ----------------------------
+ * Block 'PVPU', 4 bytes: +0 version 2, +1 the mask, +2..3 0. Version 1 (a
+ * mask per pattern, never released) is ignored. Packed whenever the mask
+ * changes; a save copies it as it is. */
+#define PD_SIZE 4
 unsigned punch_pd_data[PD_SIZE / 4];    /* core copies this to/from the project */
 unsigned punch_pd_loads, punch_pd_found;    /* evidence */
 
 static void pd_pack(void)
 {
     unsigned char *b = (unsigned char *)punch_pd_data;
-    int p, n = 0;
-    for (p = 0; p < PATTERNS && n < PD_MAX; p++) {
-        if (!pattern_masks[p])
-            continue;
-        b[2 + PD_ENTRY * n] = (unsigned char)p;
-        b[3 + PD_ENTRY * n] = pattern_masks[p];
-        n++;
-    }
-    b[0] = 1;
-    b[1] = (unsigned char)n;
-    for (p = 2 + PD_ENTRY * n; p < PD_SIZE; p++)
-        b[p] = 0;
+    b[0] = 2;
+    b[1] = punch_mask;
+    b[2] = b[3] = 0;
 }
 
 /* core: after a project's data is in RAM, or a new project (found 0) */
 static void pd_loaded(int found)
 {
     const unsigned char *b = (const unsigned char *)punch_pd_data;
-    int i, n;
-    init();                             /* every mask empty */
+    init();
     punch_pd_loads++;
     punch_pd_found = (unsigned)found;
-    if (found && b[0] == 1) {
-        n = b[1] > PD_MAX ? PD_MAX : b[1];
-        for (i = 0; i < n; i++)
-            if (b[2 + PD_ENTRY * i] < PATTERNS)
-                pattern_masks[b[2 + PD_ENTRY * i]] = b[3 + PD_ENTRY * i];
-    }
-    last_pattern1 = 0;                  /* punch_tick loads the current pattern's mask */
+    punch_mask = found && b[0] == 2 ? b[1] : 0;     /* empty by default */
+    last_pattern1 = 0;                  /* punch_tick takes the pattern as it is */
     punch_latched = punch_held = 0;
-    punch_mask = 0;
     apply();
     pd_pack();
 }

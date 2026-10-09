@@ -1,5 +1,5 @@
-# pvpunch's tracks: MIDI mode, one-off picks, quantize and the mask per
-# pattern. In FX mode MIDI switches T1-T4 to the MIDI tracks (the MIDI group
+# pvpunch's tracks: MIDI mode, one-off picks, quantize and the mask over
+# pattern changes. In FX mode MIDI switches T1-T4 to the MIDI tracks (the MIDI group
 # outlined twice, the MIDI key white); FUNC + T1 puts MIDI track 1 in the
 # mask (T1 half purple); trig 1 held hits it (full purple); MIDI again:
 # back to the synth tracks (blue). Playing, hold T4 (track 4 in play while
@@ -7,9 +7,9 @@
 # quantize to the beat (BEAT big for ~1 s, then Q:BEAT under the tracks), and
 # the same hold engages on the next beat.
 # Stopped (PTN + a trig key switches at once; the trig keys are stock's
-# while PTN is held): FUNC + T2 into A01's mask, FUNC + trig 9 latches
-# octave up; PTN + trig 2 = A02: its mask empty, the latch released; PTN +
-# trig 1 = A01: its mask back. FUNC + every trig key latches all 16: the
+# while PTN is held): FUNC + T2 into the mask, FUNC + trig 9 latches
+# octave up; PTN + trig 2 = A02: the mask stays, the latch released; PTN +
+# trig 1 = A01. FUNC + every trig key latches all 16: the
 # legend inverts all 16. NO releases them, NO again leaves FX mode.
 include tests/fixed-seed.keys
 press T1

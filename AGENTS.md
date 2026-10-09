@@ -67,7 +67,7 @@ the others, each with its Mod Menu entry:
   fragment, reverse, half-time; gate, thin, thicken, force conditions;
   octaves, Camelot, scale swap; harmonize, velocity ramp, dub throw, FM
   shock), held or latched, on the tracks of one mask (FUNC + T1-T4, MIDI for
-  the MIDI tracks; saved per pattern) or of T1-T4 held; FX mode, its own
+  the MIDI tracks; one per project, saved) or of T1-T4 held; FX mode, its own
   screen (the 8 tracks, the quantize, a legend of the 16 effects, the
   running ones inverted) and T1-T4/MIDI LEDs, no page section; a page
   key peeks at its stock page, a track key held alone opens the Mod Menu
@@ -78,7 +78,7 @@ the others, each with its Mod Menu entry:
   block (never written to the kit); its own page: macros A-H with setup (a
   destination list by name), 16 scenes on the trig keys (A/B, LEVEL the
   crossfader, JUMP/DROP, RECORD by tweaking the stock pages), project data
-  'PVPF' (the last 200 bytes core has). docs/findings/perform.md.
+  'PVPF' (200 bytes of core's project data). docs/findings/perform.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
