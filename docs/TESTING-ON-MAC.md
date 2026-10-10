@@ -99,7 +99,7 @@ keys (placing trigs in grid recording) work with the page open.
 |---|---|---|---|---|---|---|---|---|---|
 | TRIG | EUCLID | EUCL (on/off) | DENS | CLUS | MODE | split 1 CLUS | split 2 CLUS | split 3 CLUS | split 4 CLUS |
 | SYN1 | SPLIT n (LAYER n in BOOL) | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
-| SYN2 | SHIFT REG | PTCH (OFF/ABS/WALK/ABS+/WALK+) | LEN | PROB | DLTA | WIN | RNGE (octaves) | SEED | RHO |
+| SYN2 | SHIFT REG | PTCH (OFF/ABS/WALK/ABS+/WALK+) | LEN | PROB | SPRD (ladder) | WIN | RNGE (octaves) | SEED | DIR (ladder) |
 
 EUCLID and SPLIT come with pveuclid, SHIFT REG with pvturing;
 the keys stay put when only one is installed (the others are then the
@@ -130,15 +130,19 @@ title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
   played. LEN, PROB (256 locked, 128 random, 0 inverting), SEED (taken at
   the first use, saved). Hold **PROB's push** (C): KILL, 0s enter.
   **PTCH**: **ABS**, the register's bits are the note; **WALK**, they move
-  it by intervals (**DLTA** their size, 0 mostly holds, 16 mostly leaps
-  ±4; **RHO** up or down, the share of moves going up; WIN at the range's
+  it by intervals (**SPRD** how far, 0 mostly holds, 16 mostly leaps ±4;
+  **DIR** which way, −8…+8, the share of moves going up; WIN at the range's
   edges), back to the centre as the pattern restarts (normal mode: every
   loop; per-track mode: at the master length; INF: never). With EUCL on the
   generated trigs play the melody, the track's own keep theirs; with EUCL
   off every trig plays it. **ABS+**, **WALK+**: every trig, EUCL or not.
   The key is the track's keyboard setup (KEYBOARD: SCALE and ROOT; the
   factory project's is chromatic), the octave the track's NOTE (TRIG page,
-  knob A); **RNGE** the range in octaves.
+  knob A); **RNGE** the range in octaves. The right-hand column (D and H,
+  SPRD and DIR) is a ladder: the intervals −4…+4, +4 at the top, each bar
+  its chance; while WALK plays, a mark beside a rung shows the move the
+  last step took, and with WIN CLMP the moves the range's edge holds back
+  are hollow. Turning D or H shows its value in the title bar.
 - **Trig keys** (RECORD, grid): a generated trig is blue, a stored one red,
   a stored trig that stays silent half red.
 

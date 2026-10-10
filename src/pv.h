@@ -168,8 +168,10 @@ enum {
     PV_F_FRAC,      /* v >> 8 "/" v & 0xff */
     PV_F_CLUS,      /* a slider 0..256, Euclid (128) at the middle */
     PV_F_LEN,       /* a change and what it makes: v >> 8 (signed) "(" v & 0xff ")", +8(24) */
-    PV_F_CLUS2      /* PV_F_CLUS's slider, its knob at v & 0x1ff, a hollow mark at v >> 9:
+    PV_F_CLUS2,     /* PV_F_CLUS's slider, its knob at v & 0x1ff, a hollow mark at v >> 9:
                        a value played and the one it is offset from */
+    PV_F_DRAWN      /* nothing, name nor value: the section's draw() fills the cell (one
+                       widget over several); the popup shows v as full() says */
 };
 
 /* kind, param, mult, when: the section's own */

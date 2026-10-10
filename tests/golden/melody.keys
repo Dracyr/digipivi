@@ -1,6 +1,7 @@
 # SHIFT REG (SYN2) PTCH: WALK, the generated trigs play the register's melody
-# (its bits move the note; WIN CLMP holds it at the range's edges) in the
-# keyboard's key (the factory keyboard:
+# (its bits move the note; the ladder in column D/H: each interval's chance,
+# a mark for the last step's move; WIN CLMP, playing, hollows the moves the range's edge
+# holds back) in the keyboard's key (the factory keyboard:
 # chromatic on its ROOT; the octave the track's NOTE); ABS, the bits are the
 # note; RNGE its range in octaves; the keyboard's SCALE its scale (poked to
 # PNMI: the emulator's KEYBOARD page takes no turns); WALK+: every trig that

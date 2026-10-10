@@ -332,7 +332,10 @@ static void draw_switch(void *bmp, int x, int y, int on)
 static void draw_slot(void *bmp, const struct pv_section *sec, const struct pv_slot *b, int x, int yl)
 {
     const char *l = sec->label ? sec->label(b) : 0;
-    int v = sec->get(b);
+    int v;
+    if (b->fmt == PV_F_DRAWN)
+        return;                         /* the section's draw() has the cell */
+    v = sec->get(b);
     TEXTBOX(bmp, FONT5, x, yl, 1, 0, "XXXXXX", "%s", l ? l : b->name);
     if (!sec->applies(b))
         TEXTBOX(bmp, FONT5, x, yl - 9, 1, 0, "XXXXX", "-");

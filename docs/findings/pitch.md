@@ -112,9 +112,9 @@ A 33-step grid would double the resolution for 4x the table (21 KB).
   grew with DLTA (full RHO at DLTA 2 moved the mean step +1.6 degrees, half RHO at DLTA 14
   +3.1) and it changed how far the walk went (the hold's share too). Ours only splits each
   step size between up and down: RHO is the share of moves going up, 2.5% to 97.5% in even
-  steps (`grid_up`), the hold and each size keeping their shares, so DLTA sets how far and
-  RHO which way, apart. Rounded to 64 rungs: at DLTA 0 only 12 values move, so RHO's ends
-  move all one way and some RHO steps change the rungs by none. [V] host: `pitch_ref.py` (the sizes' shares the same at every RHO).
+  steps (`grid_up`), the hold and each size keeping their shares, so SPRD sets how far and
+  DIR which way, apart. Rounded to 64 rungs: at SPRD 0 only 12 values move, so DIR's ends
+  move all one way and some DIR steps change the rungs by none. [V] host: `pitch_ref.py` (the sizes' shares the same at every RHO).
 - A range with 0 scale degrees counts as 1 (pv.wtf's contour loops forever there; its UI
   never gets there).
 - Anchor counts our loops. pv.wtf's `cycleIndex` is 0 whenever no mutation mode is on,
@@ -189,9 +189,21 @@ keyboard, so they need no knobs; the rest goes, FIFT to pvpunch (Camelot) and a 
 quantizer to a mod of its own. Supersedes the bullets above on SCAL, FIFT, ANCH, the
 fallback, the saves and the full names, and the regrouping proposal.
 
-- **SHIFT REG** (SYN2): PTCH LEN PROB DLTA / WIN RNGE SEED RHO; QUANTIZER is gone (FLTR is
-  the stock page's again). Full names: Pitch Mode, Register Length, Probability, Interval
-  Size, Range Edge, Range Octaves, Seed, Direction.
+- **SHIFT REG** (SYN2): PTCH LEN PROB SPRD / WIN RNGE SEED DIR; QUANTIZER is gone (FLTR is
+  the stock page's again). Full names: Pitch Mode, Register Length, Probability, Spread,
+  Range Edge, Range Octaves, Seed, Direction (DIR -8..+8 in the popup). DLTA became SPRD
+  (PV: STEP is overloaded), RHO DIR.
+- **The ladder** (column D/H, SPRD and DIR's cells: `PV_F_DRAWN`, a slot pvbase leaves to the
+  section's draw): rungs -4..+4, +4 at the top, each bar its share of the 64 register values
+  (counted once per SPRD/DIR change), the longest full width; while WALK plays, a mark beside
+  the rung of the move the last step took (taken once per step, under the SPRD and DIR it
+  played with); WIN CLMP, playing, draws the bars the range's edge holds back hollow (not
+  stopped: the pitch is stale until PLAY anchors); in ABS or OFF thin bars and no mark. The
+  bars come off the table's thresholds (`pitch_counts`), about 25 draw calls a redraw. Chosen from sketches
+  (a needle, bars, a walk preview, ...) for showing the hits best; PV dropped the trail of
+  the steps before and a mark for the note (they read as notes, and they are moves). [V] emulator: goldens `melody` (playing, CLMP, ABS),
+  `ladder` (CLMP at the bottom edge: the moves down dotted, a held landing), `register`,
+  `page`.
 - **PTCH** OFF / ABS / WALK / ABS+ / WALK+ (`enum tur_pitch`); setting it sets `pq.mode`.
   Which trigs play the note: ABS and WALK, a rhythm's generated trigs when one plays the
   track (`pv_rhythm`, pveuclid's EUCL), else every trig; ABS+ and WALK+ every trig. So 0.11's

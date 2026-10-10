@@ -1,14 +1,19 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pvturing's section of pvbase's SEQUENCER page (src/pv.h descriptors),
  * bound to the register engine (src/tur.h) of the active synth track:
- *   SHIFT REG (SYN2): PTCH LEN PROB DLTA / WIN RNGE SEED RHO; the register's
+ *   SHIFT REG (SYN2): PTCH LEN PROB SPRD / WIN RNGE SEED DIR; the register's
  *                     bits (newest left) at the step playing. PTCH: OFF,
  *                     ABS (the bits are the note), WALK (they move it by an
  *                     interval, back to the centre as the pattern restarts),
  *                     ABS+ and WALK+ (every trig plays it, a rhythm's or
  *                     not: enum tur_pitch). PROB's push (C) held writes 0 at
- *                     the register's head (KILL). DLTA (the interval's
- *                     size), RHO (up or down) and WIN shape WALK.
+ *                     the register's head (KILL). SPRD (how far a step goes),
+ *                     DIR (which way, -8..+8) and WIN shape WALK; SPRD and
+ *                     DIR share one widget in column D/H, the ladder: the
+ *                     intervals -4..+4 (+4 at the top), each bar its chance,
+ *                     the last step's move marked beside its rung; under WIN
+ *                     CLMP, playing, the moves the range's edge holds back
+ *                     hollow (draw_ladder).
  *                     RNGE is in octaves (1-5 = 12-60 semitones). The key is
  *                     the keyboard's (SCALE, ROOT), the octave the track's
  *                     NOTE (TRIG page). */
@@ -16,7 +21,7 @@
 #include "pv.h"
 #include "tur.h"
 
-enum { K_MAIN, K_RANGE };
+enum { K_MAIN, K_RANGE, K_DIR };
 #define SLOT_PROB 2                     /* SHIFT REG C */
 
 static const char *const t_ptch[] = { "OFF", "ABS", "WALK", "ABS+", "WALK+" };   /* enum tur_pitch */
@@ -27,15 +32,15 @@ static const struct pv_slot shift_slot[8] = {
     {"PTCH", K_MAIN, TP_PITCH, 1, TXT(t_ptch)},
     {"LEN", K_MAIN, TP_SR_LEN, 1, PV_F_NUM, 0, 0, 0},
     {"PROB", K_MAIN, TP_SR_PROB, 8, PV_F_NUM, 0, 0, 0},
-    {"DLTA", K_MAIN, TP_P_DELTA, 1, PV_F_NUM, 0, 0, 0},
+    {"SPRD", K_MAIN, TP_P_DELTA, 1, PV_F_DRAWN, 0, 0, 0},
     {"WIN", K_MAIN, TP_P_WINDOW, 1, TXT(t_win)},
     {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_NUM, 0, 0, 0},
     {"SEED", K_MAIN, TP_SR_SEED, 1, PV_F_NUM, 0, 0, 0},
-    {"RHO", K_MAIN, TP_P_RHO, 1, PV_F_NUM, 0, 0, 0},
+    {"DIR", K_DIR, TP_P_RHO, 1, PV_F_DRAWN, 0, 0, 0},
 };
 /* the popup's full names, by slot (docs/findings/pitch.md, "The page") */
 static const char *const shift_full[8] = {
-    "Pitch Mode", "Register Length", "Probability", "Interval Size",
+    "Pitch Mode", "Register Length", "Probability", "Spread",
     "Range Edge", "Range Octaves", "Seed", "Direction"
 };
 
@@ -80,7 +85,11 @@ static const char *shift_label(const struct pv_slot *b)
 
 static const char *shift_name(const struct pv_slot *b, int *fmt, int *v, int *n)
 {
-    (void)fmt; (void)v; (void)n;
+    (void)n;
+    if (b->fmt == PV_F_DRAWN)           /* SPRD 0..16; DIR -8..+8 */
+        *fmt = b->kind == K_DIR ? PV_F_SIGNED : PV_F_NUM;
+    if (b->kind == K_DIR)
+        *v -= PITCH_CENTRE;
     return shift_full[b - shift_slot];
 }
 
@@ -115,9 +124,69 @@ static void draw_sr(void *bmp, int t, int y0)
     }
 }
 
+/* ---- the ladder (column D/H: x 96-127, y 14-50; y grows up) ---- */
+#define LAD_X 96                        /* the column's left edge */
+#define LAD_Y 14                        /* rung -4's bottom row */
+#define LAD_PITCH 4                     /* rows per rung */
+#define LAD_BAR_X 104                   /* the bars' left end */
+#define LAD_BAR_MAX 23                  /* the longest bar, to x 127 */
+#define LAD_IV 9                        /* the intervals -4..+4 */
+
+/* the last step's move, taken once per step with the SPRD and DIR it played under */
+static struct {
+    int track, now;                     /* the step it is of; -1: none */
+    unsigned seen;                      /* that step's loop (sreg's parity) */
+    int rung;                           /* interval + 4; -1: none */
+} lad = { -1, -1, 0, -1 };
+
+static int lad_last(int t)
+{
+    const struct sreg_track *r = &tur_tracks[t].reg;
+    if (!pv_playing() || r->now < 0)
+        return -1;
+    if (t != lad.track || r->now != lad.now || r->seen != lad.seen) {
+        lad.track = t;
+        lad.now = r->now;
+        lad.seen = r->seen;             /* sr_now: the register as step now played */
+        lad.rung = pitch_interval(r->pq.delta, r->pq.rho, r->sr_now.bits) + 4;
+    }
+    return lad.rung;
+}
+
+static void draw_ladder(void *bmp, int t)
+{
+    const struct sreg_track *r = &tur_tracks[t].reg;
+    unsigned char count[LAD_IV];
+    int walk = r->pitch && r->pq.mode == PITCH_INTERVALS, top = 1, i;
+    /* stopped, the pitch is stale (PLAY may anchor): no edge shown */
+    int clamp = walk && r->pq.window == PITCH_CLAMP && pv_playing(), deg = pitch_degrees(&r->pq);
+    pitch_counts(r->pq.delta, r->pq.rho, count);
+    for (i = 0; i < LAD_IV; i++)
+        top = count[i] > top ? count[i] : top;
+    FILLRECT(bmp, LAD_X - 1, LAD_Y - 2, LAD_X - 1, LAD_Y + LAD_PITCH * LAD_IV - 1, 1);    /* the column's edge */
+    for (i = 0; i < LAD_IV; i++) {
+        int y = LAD_Y + LAD_PITCH * i, len = count[i] * LAD_BAR_MAX / top, p = r->pc_now.pitch + i - 4;
+        FILLRECT(bmp, LAD_BAR_X - 1, y + 1, LAD_BAR_X - 1, y + 1, 1);     /* the rung's tick */
+        if (!count[i])
+            continue;
+        len = len < 2 ? 2 : len;
+        if (!walk)                      /* SPRD and DIR shape WALK only: a thin bar */
+            FILLRECT(bmp, LAD_BAR_X, y + 1, LAD_BAR_X + len - 1, y + 1, 1);
+        else if (clamp && (p < 0 || p >= deg)) {    /* past the range's edge: held there, hollow */
+            FILLRECT(bmp, LAD_BAR_X, y, LAD_BAR_X + len - 1, y + 2, 1);
+            FILLRECT(bmp, LAD_BAR_X + 1, y + 1, LAD_BAR_X + len - 2, y + 1, 0);
+        } else
+            FILLRECT(bmp, LAD_BAR_X, y, LAD_BAR_X + len - 1, y + 2, 1);
+    }
+    i = walk ? lad_last(t) : -1;        /* the last step's move */
+    if (i >= 0)
+        FILLRECT(bmp, LAD_X + 2, LAD_Y + LAD_PITCH * i, LAD_X + 5, LAD_Y + LAD_PITCH * i + 2, 1);
+}
+
 static void shift_draw(void *bmp)
 {
     draw_sr(bmp, pv_track(), 4);
+    draw_ladder(bmp, pv_track());
 }
 
 const struct pv_section sec_shift = {

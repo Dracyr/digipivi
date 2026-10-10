@@ -1,0 +1,30 @@
+# The ladder (SHIFT REG, column D/H) at the range's edge: PTCH WALK, WIN CLMP,
+# RNGE 1. PLAY starts the walk at the bottom of the range (the anchor), so the
+# moves down are hollow: CLMP holds them at the edge; the mark on one of them
+# shows the last step held there. A snap a step.
+include tests/golden/_open.keys
+turn A +1
+await screen
+tap SYN2
+await screen
+turn A +2
+await screen
+turn E +2
+await screen
+turn F -1
+await screen
+tap PLAY
+steps 3
+snap step1
+steps 1
+snap step2
+steps 1
+snap step3
+steps 1
+snap step4
+steps 1
+snap step5
+steps 1
+snap step6
+tap STOP
+await still

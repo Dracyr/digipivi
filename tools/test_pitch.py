@@ -47,6 +47,7 @@ def load():
     pc, pk, ps = ctypes.POINTER(Cfg), ctypes.POINTER(Contour), ctypes.POINTER(SR)
     for name, args, res in (('pitch_degrees', [pc], ctypes.c_int),
                             ('pitch_interval', [ctypes.c_int] * 2 + [ctypes.c_uint], ctypes.c_int),
+                            ('pitch_counts', [ctypes.c_int] * 2 + [ctypes.POINTER(ctypes.c_ubyte)], None),
                             ('pitch_contour_reset', [pk], None), ('pitch_contour_cycle', [pc, pk], None),
                             ('pitch_contour_tick', [pc, pk, ctypes.c_uint], None),
                             ('pitch_note', [pc, ctypes.c_uint, ctypes.c_int, pk], ctypes.c_int),
@@ -99,6 +100,9 @@ def main():
         for r in range(P.GRID):
             for k in range(P.RUNGS):
                 check('interval', (d, r, k), g.pitch_interval(d, r, k | (0xdeadbe00 & ~(P.RUNGS - 1))), P.interval(d, r, k))
+            cnt = (ctypes.c_ubyte * 9)()            # the ladder's bars: the table's thresholds
+            g.pitch_counts(d, r, cnt)
+            check('counts', (d, r), list(cnt), [[P.interval(d, r, k) for k in range(P.RUNGS)].count(i - 4) for i in range(9)])
     # pv.wtf vectors, absolute mode (intervals: defined symmetric, docs/findings/pitch.md)
     for row in v['absolute']:
         q = P.cfg_from(row[:6], (row[7], row[8]), mode=P.ABSOLUTE)

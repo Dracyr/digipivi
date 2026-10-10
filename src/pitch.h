@@ -58,6 +58,9 @@ int pitch_degrees(const struct pitch_cfg *q);
  * mapNumberToInterval(bitsToNormalized), defined symmetric (rho and -rho mirror rung for
  * rung; a rung on a boundary goes to the interval nearer 0). */
 int pitch_interval(int delta, int rho, unsigned bits);
+/* How many of the 64 register values pick each interval at (delta, rho): count[0..8]
+ * for -4..+4, read off the table's thresholds. */
+void pitch_counts(int delta, int rho, unsigned char *count);
 
 void pitch_contour_reset(struct pitch_contour *c);
 /* Call after each register tick (intervals mode): move by the interval, then wrap/fold/clamp. */
