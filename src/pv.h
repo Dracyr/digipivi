@@ -85,7 +85,8 @@ typedef int (*pv_vel_fn)(int t, int step, int velocity);
 /* a parameter lock: the synth's parameter slot and its 8.8 value */
 struct pv_lock { unsigned short slot; short value; };
 #define PV_LOCKS 8                      /* added per step, by all handlers */
-/* out: room free entries. -> the entries written (a later one wins a slot) */
+/* out: room free entries. -> the entries written (a later one wins a slot; one outside
+ * 0..PV_SLOTS-1 is dropped) */
 typedef int (*pv_locks_fn)(int t, int step, struct pv_lock *out, int room);
 extern const pv_step_fn ev_fire_step[];
 extern const pv_word_fn ev_fire_word[];

@@ -282,7 +282,8 @@ void pv_locks(int t, int step, unsigned char *list)
             n += k;
     }
     for (i = 0; i < n; i++)
-        lock_set(list, &got[i]);
+        if (got[i].slot < PV_SLOTS)     /* a sound slot, 0..78 */
+            lock_set(list, &got[i]);
 }
 
 /* ---- the audio block (the audio interrupt, pvbase.s pv_site_block) ------ */
