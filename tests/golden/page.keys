@@ -1,6 +1,6 @@
 # Opening and moving around the page. Hold T1: the Mod Menu (an entry per
 # mod: EUCLID SEQ, TURING MACHINE); YES: EUCLID. The section keys
-# (TRIG, SYN1, SYN2, FLTR) pick a section, its key lit green, the other
+# (TRIG, SYN1, SYN2) pick a section, its key lit green, the other
 # installed sections' blue; a key no mod fills (AMP) is the stock page's: it
 # closes ours. The menu's second entry, TURING MACHINE, opens it on SHIFT
 # REG; T2 changes the track and the page follows; KEYBOARD and GLOBAL close
@@ -24,9 +24,6 @@ snap split
 tap SYN2
 await still
 snap shift-reg
-tap FLTR
-await still
-snap quantizer
 tap AMP
 await still
 snap amp-stock

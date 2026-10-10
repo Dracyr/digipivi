@@ -56,9 +56,11 @@ the others, each with its Mod Menu entry:
   EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
   blue; EUCLID and SPLIT sections.
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
-  melody, `src/tur.c`: PTCH OFF/TRIG/REPL, scales or the keyboard's (KBD,
-  its minor pentatonic when chromatic), FIFT, P.MODE ABS/WALK (back to the
-  centre every ANCH steps, 64); SHIFT REG (KILL) and QUANTIZER sections.
+  melody, `src/tur.c`: PTCH OFF/ABS/WALK/ABS+/WALK+ (ABS, WALK: a rhythm's
+  trigs, or every trig on a track with none; +: every trig), WALK back to
+  the centre as the pattern restarts (master length; INF never), in the
+  keyboard's key (SCALE, ROOT; NOTE the octave), RNGE; one section, SHIFT
+  REG (KILL).
 - `mods/pvpunch` (PUNCH FX): 16 performance effects on the trig keys,
   `src/punch.c`, a pipeline over what each fire reads and plays (repeat,
   fragment, reverse, half-time; gate, thin, thicken, force conditions;

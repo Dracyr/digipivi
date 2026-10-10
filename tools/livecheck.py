@@ -49,7 +49,7 @@ def layout(rd, sym):
 # the register's settings with no register installed (src/tur.c tur_init): LEN 16, PROB 256, the
 # rest 0 (only LEN reaches the rhythm's model: an SR part's tap, and those are silent without a
 # register)
-TUR_DEFAULT = [16, 256] + [0] * 14
+TUR_DEFAULT = [16, 256] + [0] * 6
 
 
 def tur_settings(tur):
@@ -57,9 +57,8 @@ def tur_settings(tur):
     reg.pq, as tur_get reads them)"""
     i32 = lambda o: struct.unpack('>i', tur[o:o + 4])[0]
     q = struct.unpack('>11b', tur[TUR_PQ:TUR_PQ + 11])  # struct pitch_cfg's first 11 fields
-    scale, root, base, modal, fifths, rnge, mode, delta, rho, window, anchor = q
-    return [i32(TUR_SRLEN), i32(TUR_PROB), i32(TUR_SEED), i32(TUR_PITCH), mode, scale, root, base, modal,
-            fifths, rnge, 6, delta, rho, window, anchor]     # TP_P_IBITS: always 6
+    _, _, _, _, _, rnge, _, delta, rho, window, _ = q
+    return [i32(TUR_SRLEN), i32(TUR_PROB), i32(TUR_SEED), i32(TUR_PITCH), rnge, delta, rho, window]
 
 
 def track_state(rd, sym, t):

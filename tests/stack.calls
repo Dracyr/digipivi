@@ -3,7 +3,7 @@
 # data:MOD:SYM, the functions SYM's data points to; fn:MOD:NAME, one function; fw, a firmware
 # call (outside the bound). A new indirect call fails the check until it is listed here.
 # pv_register's words (src/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
-# 5 note, 6 pitch.
+# 5 note, 6 pitch, 7 baked. pv_rhythm's: 0 on.
 pvbase:pv_step          table:ev_fire_step
 pvbase:pv_gate          table:ev_step_gate table:ev_fire_word
 pvbase:cond_of          table:ev_fire_cond
@@ -29,7 +29,7 @@ pveuclid:draw_pattern   fw
 pveuclid:euclid_draw    fw
 pveuclid:part_title     fw
 pveuclid:euc_ev_tick    data:pveuclid:pd
-pveuclid:euc_freeze     table:pv_register@5 table:pv_register@6 fw    # trig set/clear
+pveuclid:euc_freeze     table:pv_register@5 table:pv_register@6 table:pv_register@7 fw    # trig set/clear
 pveuclid:euc_led_trig   fw
 pveuclid:euc_part_rows  table:pv_register@4
 pveuclid:euc_pd_loaded  data:pveuclid:pd
@@ -38,6 +38,7 @@ pveuclid:euc_snapshot   table:pv_register@4
 pveuclid:shown_past     table:pv_register@4
 pveuclid:euc_tick       table:pv_register@1 table:pv_register@2
 pvturing:init           data:pvturing:pd
+pvturing:tur_ev_note    table:pv_rhythm
 pvturing:shift_draw     fw
 pvturing:tur_ev_tick    data:pvturing:pd
 pvturing:tur_pd_loaded  data:pvturing:pd

@@ -1,5 +1,5 @@
 # split step 1 profile (tools/costprobe.py): BOOL with part 1 on SRC SR (a
-# live chain, evaluated at the gate), PTCH TRIG, playing; then PROB (SHIFT
+# live chain, evaluated at the gate), PTCH WALK, playing; then PROB (SHIFT
 # REG C) and DENS (EUCLID B) turned. Segments: setup, playing idle, PROB
 # turns, DENS turns.
 include tests/splt4.keys
@@ -18,9 +18,9 @@ await screen
 turn G +1
 await screen
 snap part1-sr
-tap FLTR
-await screen
-turn A +1
+tap SYN2
+await mem pvbase:section == 2
+turn A +2
 await screen
 tap PLAY
 steps 6

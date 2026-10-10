@@ -109,14 +109,19 @@ void live_set_write(int t, int on)
     tur_set_write(t, on);
 }
 
-unsigned live_tick(const int *track_len)
+unsigned live_tick(const int *track_len, int master)
 {
     unsigned changed;
     int t;
     for (t = 0; t < LIVE_TRACKS; t++)
         live_clocks[t].len = clampi(track_len[t], 1, GEN_MAX_STEPS);
-    changed = tur_tick(track_len);      /* the register before the rhythm that reads it */
+    changed = tur_tick(track_len, master);      /* the register before the rhythm that reads it */
     return changed | euc_tick(track_len);
+}
+
+void live_stop(void)
+{
+    tur_stop();
 }
 
 int live_note(int t, int step)

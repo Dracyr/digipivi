@@ -17,11 +17,16 @@
 
 struct sreg_track {
     struct pitch_cfg pq;            /* the quantizer */
-    struct pitch_contour pc_now;    /* the contour as of step `now` */
+    struct pitch_contour pc_now;    /* the contour as of step `now`; its cycle counts loops
+                                     * since the last anchor */
     struct gen_sr sr_now;           /* the register as of step `now` (its tick done) */
+    struct gen_sr sr_start;         /* the register and contour before the loop's step 0 ran */
+    struct pitch_contour pc_start;  /* (sreg_restart_pattern runs it again) */
     int prob;                       /* each tick: 0 invert .. 128 random .. 256 keep */
     int pitch;                      /* the owner's pitch mode (tur.h TP_PITCH), non-0: notes
                                      * computed (the contour moves) */
+    int anchor;                     /* WALK: back to the centre at a loop's start every
+                                     * anchor loops, 0 never (the owner's) */
     unsigned char write0;           /* each tick writes 0 at the head (KILL; not saved) */
     int now;                        /* the step of the clock's loop sr_now is at; -1 before its first */
     unsigned seen;                  /* the clock parity last acted on */
@@ -33,7 +38,8 @@ struct sreg_track {
 };
 
 /* A new register of srlen bits from seed, pitch off, PROB 256, contour
- * reset, empty buffers; the quantizer (pq) is the caller's to set. */
+ * reset, anchor every loop, empty buffers; the quantizer (pq) is the
+ * caller's to set. */
 void sreg_reset(struct sreg_track *r, int srlen, unsigned seed);
 /* UI task: bring sr_now/pc_now up to the step the clock saw last, with the
  * values in effect; a wrap finishes the loop first and marks a rebuild. */
@@ -43,6 +49,9 @@ void sreg_touch(struct sreg_track *r, const struct live_clock *ck);
 /* A new register of srlen bits from seed, from now (LEN or SEED changed;
  * after sreg_touch). */
 void sreg_restart(struct sreg_track *r, int srlen, unsigned seed);
+/* UI task: the pattern restarts (STOP): the next loop's start anchors; if
+ * step 0 already ran (STOP prepares it), it runs again from the loop's start. */
+void sreg_restart_pattern(struct sreg_track *r, const struct live_clock *ck);
 /* UI task, ~30 Hz: catch up and rebuild what is stale. -> 1 if rebuilt. */
 int sreg_tick(struct sreg_track *r, const struct live_clock *ck, int len);
 /* Either thread: step's note in buffer b (0/1). */

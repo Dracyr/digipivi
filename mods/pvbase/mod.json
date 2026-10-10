@@ -143,7 +143,8 @@
   "ev_audio_block": 4,
   "ev_key_leds": 4,
   "pv_sections": 4,
-  "pv_register": 4
+  "pv_register": 4,
+  "pv_rhythm": 4
  },
  "subscribe": [
   {

@@ -1,22 +1,21 @@
-# leuclid 0.8 pitch (release, preset below: track 1 = part 2 from a random
-# 16-bit register, PTCH on, pentatonic, seed 12345). Read with
-# tools/srcheck.py --pitch (every generated note vs the model under the
-# engine's quantizer at that moment, and the engine's root/base vs the
-# NOTE/keyboard rule). 1. as preset (NOTE 60: C5). 2. the TRIG page's NOTE
-# to F5 (65; two turns): the melody moves up 5. 3. FIFT +2 (+14 mod 12 = +2). 4. SCAL KBD
-# with the factory keyboard (CHRO): chromatic, root from the NOTE. 5. the
-# keyboard SCALE poked to PHRY (2; its ROOT is G5): Phrygian on G, octave
-# from the NOTE (the KEYBOARD page snapped: it shows the poked SCALE). 6. SCAL back to pentatonic (root from the NOTE again).
+# Pitch (release, preset below: track 1 = part 2 from a random 16-bit
+# register, PTCH WALK, seed 12345). Read with tools/srcheck.py --pitch (every
+# generated note vs the model under the engine's quantizer at that moment,
+# and the engine's root/base/kmask vs the NOTE/keyboard rule). 1. as preset
+# (NOTE 60: C5; the factory keyboard, chromatic on its ROOT). 2. the TRIG
+# page's NOTE turned up (three turns): the octave follows the NOTE. 3. the
+# keyboard SCALE poked to PHRY (2; its ROOT is G5): Phrygian on G (the
+# KEYBOARD page snapped: it shows the poked SCALE). 4. PTCH turned to ABS on
+# SHIFT REG: the bits are the note.
 # the preset (tools/keyscript.py; was the live-euclid-pitchtest build): track 1
-# hears part 2 from a 16-bit register, seed 12345, PROB 128; PTCH TRIG, pentatonic
+# hears part 2 from a 16-bit register, seed 12345, PROB 128; PTCH WALK
 set 0 MODE 1
 set 0 LISTEN 1
 setpart 0 1 SRC 1
 set 0 SR_LEN 16
 set 0 SR_SEED 12345
 set 0 SR_PROB 128
-set 0 PITCH 1
-set 0 P_SCALE 4
+set 0 PITCH 2
 set 0 ON 1
 tap PLAY
 steps 54
@@ -26,36 +25,12 @@ steps 10
 turn A +3
 steps 8
 turn A +8
+steps 8
+turn A +8
 steps 15
 snap trig-note
 steps 48
-snap note-63
-press T1
-await hold                  # the Mod Menu
-release T1
-tap YES
-await mem pvbase:open_ != 0
-tap FLTR
-await mem pvbase:section == 3
-turn E +2
-steps 3
-snap page-fift
-tap NO
-steps 54
-snap fift
-press T1
-await hold                  # the Mod Menu
-release T1
-tap YES
-await mem pvbase:open_ != 0
-tap FLTR
-await mem pvbase:section == 3
-turn B +4
-steps 3
-snap page-kbd-chro
-tap NO
-steps 54
-snap kbd-chro
+snap note-up
 poke 0 3ce 02
 await ticks 2
 tap KEYBOARD
@@ -69,26 +44,14 @@ await hold                  # the Mod Menu
 release T1
 tap YES
 await mem pvbase:open_ != 0
-tap FLTR
-await mem pvbase:section == 3
-steps 2
-snap page-kbd-phry
-tap NO
-steps 54
-snap kbd-phry
-press T1
-await hold                  # the Mod Menu
-release T1
-tap YES
-await mem pvbase:open_ != 0
-tap FLTR
-await mem pvbase:section == 3
-turn B -4
+tap SYN2
+await mem pvbase:section == 2
+turn A -1
 steps 3
-snap page-pent
+snap page-abs
 tap NO
 steps 54
-snap pent
+snap abs
 tap STOP
 await still
 snap stopped

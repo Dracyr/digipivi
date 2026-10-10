@@ -163,7 +163,8 @@
 #define DN_LED_YELLOW          23          /* (31,31,0) lock trig                         */
 
 /* ---- sequencer -------------------------------------------------------- */
-#define DN_TRANSPORT_STATE     0x4138f208u /* [V] u32: 1 playing (digiemu transport_state) */
+#define DN_TRANSPORT_STATE     0x4138f208u /* [V] u32: 1 playing (digiemu transport_state); [D] 2 paused
+                                              (PLAY again: playheads kept), 0 stopped (playheads 0) */
 #define DN_MASTER_STEP         0x4138f20cu /* [V] u8: the bar in eighths (0..7, 12 ticks each), not a step (perform.md) */
 #define DN_MASTER_COUNT        0x4138f1c8u /* [V] u16: master steps of the pattern, the next to play; wraps at the
                                               master length (INF: counts on); 0 at a pattern switch (perform.md) */

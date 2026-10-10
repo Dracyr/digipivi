@@ -41,17 +41,13 @@ static unsigned sr_seed(int t)
     return s ? (unsigned)s : (unsigned)(1 + t);
 }
 
-/* root, base and the keyboard's mask from NOTE, SCAL and the keyboard setup */
+/* the octave from NOTE, the root and scale from the keyboard (0: chromatic) */
 static void apply_key(int t)
 {
     struct tur_track *tr = &tur_tracks[t];
     struct pitch_cfg *q = &tr->reg.pq;
-    int note = tr->note, root = note % 12;
-    unsigned short m = 0;
-    if (q->scale == PITCH_MASK) {     /* KBD: the keyboard's ROOT, also when chromatic */
-        root = tr->kroot % 12;
-        m = tur_kbd_mask[tr->kscale >= 0 && tr->kscale < TUR_KBD_SCALES ? tr->kscale : TUR_KBD_FALLBACK];
-    }
+    int note = tr->note, root = tr->kroot % 12;
+    unsigned short m = tr->kscale >= 0 && tr->kscale < TUR_KBD_SCALES ? tur_kbd_mask[tr->kscale] : 0;
     if (q->root == root && q->base == note - note % 12 && q->kmask == m)
         return;
     sreg_touch(&tr->reg, &clk[t]);      /* the steps played keep the old key */
@@ -90,11 +86,10 @@ void tur_init(const struct live_clock *clocks)
         tr->kscale = -1;                        /* chromatic until the glue says */
         tr->kroot = TUR_DEFAULT_NOTE;
         sreg_reset(&tr->reg, 16, 1 + t);        /* LEN 16, PROB 256 (locked), PTCH off */
-        /* pv.wtf's defaults (range 24, intervals, 6 bits), the keyboard's scale
-         * (KBD); root and base from the track's NOTE (tur_set_note), 60 until
-         * the glue says */
+        /* pv.wtf's defaults (range 24, intervals, 6 bits) in the keyboard's
+         * key (tur_set_kbd: chromatic, 60, until the glue says) */
         q->scale = PITCH_MASK;
-        q->kmask = tur_kbd_mask[TUR_KBD_FALLBACK];     /* the keyboard chromatic until the glue says */
+        q->kmask = 0;
         q->modal = q->fifths = 0;
         q->root = TUR_DEFAULT_NOTE % 12;
         q->base = TUR_DEFAULT_NOTE - TUR_DEFAULT_NOTE % 12;
@@ -102,7 +97,7 @@ void tur_init(const struct live_clock *clocks)
         q->mode = PITCH_INTERVALS;
         q->delta = q->rho = PITCH_CENTRE;
         q->window = PITCH_WRAP;
-        q->anchor = TUR_ANCHOR_DEFAULT;         /* WALK comes back every 64 steps */
+        q->anchor = 0;                          /* sreg's, in loops (tur_tick) */
         q->invert = q->stretch = 0;
     }
 }
@@ -120,18 +115,10 @@ int tur_get(int t, int param)
     case TP_SR_PROB:  return tr->reg.prob;
     case TP_SR_SEED:  return tr->seed;
     case TP_PITCH:    return tr->reg.pitch;
-    case TP_P_MODE:   return q->mode;
-    case TP_P_SCALE:  return q->scale;
-    case TP_P_ROOT:   return q->root;
-    case TP_P_BASE:   return q->base;
-    case TP_P_MODAL:  return q->modal;
-    case TP_P_FIFTHS: return q->fifths;
     case TP_P_RANGE:  return q->range;
-    case TP_P_IBITS:  return PITCH_IBITS;
     case TP_P_DELTA:  return q->delta;
     case TP_P_RHO:    return q->rho;
     case TP_P_WINDOW: return q->window;
-    case TP_P_ANCHOR: return q->anchor;
     default:          return 0;
     }
 }
@@ -156,24 +143,16 @@ int tur_set(int t, int param, int v)
     case TP_SR_PROB:  v = clampi(v, 0, GEN_ONE); tr->reg.prob = v; break;
     case TP_SR_SEED:  v = clampi(v, -32768, 32767); if (!v) v = 1;
                       tr->seed = v; sreg_restart(&tr->reg, tr->reg.sr_now.length, sr_seed(t)); break;
-    case TP_PITCH:    v = clampi(v, TUR_PITCH_OFF, TUR_PITCH_COUNT - 1); tr->reg.pitch = v; break;
-    case TP_P_MODE:   v = clampi(v, PITCH_ABSOLUTE, PITCH_INTERVALS); q->mode = (signed char)v; break;
-    case TP_P_SCALE:  v = clampi(v, 0, PITCH_MASK); q->scale = (signed char)v; break;
-    case TP_P_ROOT:   v = clampi(v, 0, 11); q->root = (signed char)v; break;
-    case TP_P_BASE:   v = clampi(v, 0, 120); q->base = (signed char)v; break;
-    case TP_P_MODAL:  v = clampi(v, 0, 11); q->modal = (signed char)v; break;
-    case TP_P_FIFTHS: v = clampi(v, -6, 6); q->fifths = (signed char)v; break;
+    case TP_PITCH:    v = clampi(v, TUR_PITCH_OFF, TUR_PITCH_COUNT - 1); tr->reg.pitch = v;
+                      q->mode = v == TUR_PITCH_WALK || v == TUR_PITCH_WALK_ALL ? PITCH_INTERVALS : PITCH_ABSOLUTE;
+                      break;
     case TP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); q->range = (signed char)v; break;
-    case TP_P_IBITS:  v = PITCH_IBITS; break;   /* fixed: kept for the saves' numbering */
     case TP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); q->delta = (signed char)v; break;
     case TP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); q->rho = (signed char)v; break;
     case TP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); q->window = (signed char)v; break;
-    case TP_P_ANCHOR: v = clampi(v, 0, TUR_ANCHOR_MAX); q->anchor = (signed char)v; break;
     default:          return 0;
     }
     tur_gen++;
-    if (param == TP_P_SCALE)
-        apply_key(t);                   /* KBD or not: the root's source changes */
     tr->reg.dirty = 1;
     return v;
 }
@@ -207,18 +186,31 @@ void tur_set_write(int t, int on)
     tr->reg.write0 = (unsigned char)on;
 }
 
-unsigned tur_tick(const int *track_len)
+unsigned tur_tick(const int *track_len, int master)
 {
     unsigned changed = 0;
     int t;
+    master = clampi(master, 0, TUR_MASTER_MAX);
     for (t = 0; t < TUR_TRACKS; t++) {
         struct tur_track *tr = &tur_tracks[t];
-        int len = clampi(track_len[t], 1, GEN_MAX_STEPS);
+        int len = clampi(track_len[t], 1, GEN_MAX_STEPS), loops = master ? (master + len - 1) / len : 0;
+        if (tr->reg.anchor != loops) {
+            sreg_touch(&tr->reg, &clk[t]);  /* the steps played keep the old period */
+            tr->reg.anchor = loops;
+        }
         if (tr->reg.dirty)
             changed |= 1u << t;         /* a setting changed (a wrap alone is not one) */
         sreg_tick(&tr->reg, &clk[t], len);
     }
     return changed;
+}
+
+void tur_stop(void)
+{
+    int t;
+    for (t = 0; t < TUR_TRACKS; t++)    /* every loop anchoring, or none: no phase to set */
+        if (tur_tracks[t].reg.anchor > 1)
+            sreg_restart_pattern(&tur_tracks[t].reg, &clk[t]);
 }
 
 const unsigned *tur_buf(int t, unsigned b)

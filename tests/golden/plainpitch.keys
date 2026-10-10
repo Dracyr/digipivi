@@ -1,19 +1,16 @@
 # The register's melody on the track's own trigs, no rhythm (pvturing alone
-# works too): QUANTIZER PTCH REPL on track 1 of the factory pattern (its trigs
-# on steps 6 and 16), so each trig that fires plays the register's note.
-# With pveuclid installed EUCL stays off.
+# works too): SHIFT REG PTCH WALK on track 1 of the factory pattern (its trigs
+# on steps 6 and 16); with no rhythm on the track each trig that fires plays
+# the register's note. With pveuclid installed EUCL stays off.
 include tests/golden/_open.keys
-tap FLTR
-await screen
-snap quantizer
-turn A +1
-await screen
-turn A +1
-await screen
-snap ptch-repl
 tap SYN2
-await screen
+await still                 # pvturing alone opens on SHIFT REG: no change
 snap shift-reg
+turn A +1
+await screen
+turn A +1
+await screen
+snap ptch-walk
 tap PLAY
 steps 26
 snap playing

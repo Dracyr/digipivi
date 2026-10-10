@@ -1,44 +1,50 @@
-# QUANTIZER (FLTR): PTCH TRIG, the generated trigs play the register's
-# melody in the scale (SCAL: KBD first, the factory keyboard's chromatic
-# scale played as its minor pentatonic; two detents right: MAJ), KEY its
-# key; FIFT moves it round the circle of fifths, RNGE its range in octaves; PTCH REPL: every trig that fires plays
-# the register's note, the track's own trigs too. Notes in the golden fires.
-# The turns are made stopped: a turn's detents take their own time, not
-# steps, so playing they would move the fires between snaps.
+# SHIFT REG (SYN2) PTCH: WALK, the generated trigs play the register's melody
+# (its bits move the note; WIN CLMP holds it at the range's edges) in the
+# keyboard's key (the factory keyboard:
+# chromatic on its ROOT; the octave the track's NOTE); ABS, the bits are the
+# note; RNGE its range in octaves; the keyboard's SCALE its scale (poked to
+# PNMI: the emulator's KEYBOARD page takes no turns); WALK+: every trig that
+# fires plays the register's note, the track's own trigs too. Notes in the
+# golden fires. The turns are made stopped: a turn's detents take their own
+# time, not steps, so playing they would move the fires between snaps.
 include tests/golden/_open.keys
 turn A +1
 await screen
-tap FLTR
+tap SYN2
 await screen
-snap quantizer
-turn A +1
+snap shift-reg
+turn A +2
 await screen
-snap ptch-trig
+snap ptch-walk
 tap PLAY
 steps 23
-snap playing-trig
+snap playing-walk
 tap STOP
 await still
-turn B +2
-await screen
-snap scale
 turn E +2
 await screen
-snap fift
-turn D +1
+snap win-clamp
+turn E -2
+await screen
+turn A -1
+await screen
+snap ptch-abs
+turn F +1
 await screen
 snap range
+poke 0 3ce 07
+await ticks 2
 tap PLAY
 steps 23
 snap playing-moved
 tap STOP
 await still
-turn A +1
+turn A +3
 await screen
-snap ptch-repl
+snap ptch-walk-plus
 tap PLAY
 steps 23
-snap playing-repl
+snap playing-all
 tap STOP
 await still
 snap stopped

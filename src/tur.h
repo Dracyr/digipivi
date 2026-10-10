@@ -17,14 +17,7 @@
 #define TUR_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH) */
 #define TUR_DEFAULT_NOTE 60
 #define TUR_KBD_SCALES 35
-/* SCAL KBD with the keyboard chromatic (the factory project's): the keyboard's
- * minor pentatonic (PNMI) on its ROOT, so the default melody is in a key.
- * No semitones, so a random walk never lands a half step off the root or
- * another melody note, and its b3 and b7 sit under minor and dominant
- * harmony alike (docs/findings/pitch.md, "Defaults"). */
-#define TUR_KBD_FALLBACK 7
-#define TUR_ANCHOR_MAX 64               /* ANCH: steps, up to a 64-step pattern */
-#define TUR_ANCHOR_DEFAULT 64
+#define TUR_MASTER_MAX 1024             /* per-track mode's longest master length */
 /* track parameters */
 enum tur_param {
     TP_SR_LEN,   /* shift register length 1..32 */
@@ -32,31 +25,32 @@ enum tur_param {
     TP_SR_SEED,  /* -32768..32767 (an s16 in the save); setting it re-seeds. 0 = not
                   * taken yet: the register runs on seed 1 + track until tur_use takes
                   * one from the entropy source (tur_set_entropy) */
-    TP_PITCH,    /* enum tur_pitch: which trigs play the register's note */
-    TP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour; the page: ABS / WALK) */
-    TP_P_SCALE,  /* enum pitch_scale; PITCH_MASK (8, the default) = KBD: the track's
-                  * keyboard scale (tur_set_kbd), TUR_KBD_FALLBACK's when chromatic */
-    TP_P_ROOT,   /* 0..11: from the track's NOTE or keyboard ROOT, not saved */
-    TP_P_BASE,   /* MIDI base note: from the NOTE (an octave), not saved */
-    TP_P_MODAL,  /* modal shift */
-    TP_P_FIFTHS, /* circle of fifths -6..6: a transpose on top of the NOTE (page: FIFT) */
+    TP_PITCH,    /* enum tur_pitch: the melody's mode and the trigs that play it */
     TP_P_RANGE,  /* semitones 1..120 */
-    TP_P_IBITS,  /* always 6 (PITCH_IBITS): the bits that pick an interval; kept for the saves' numbering */
-    TP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
-    TP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
-    TP_P_WINDOW, /* intervals: enum pitch_window */
-    TP_P_ANCHOR, /* intervals: back to the centre every N steps, 0 never, 0..TUR_ANCHOR_MAX */
+    TP_P_DELTA,  /* WALK: 0..16, walk <-> hop (8 = even) */
+    TP_P_RHO,    /* WALK: 0..16, fall <-> rise (8 = none) */
+    TP_P_WINDOW, /* WALK: enum pitch_window */
     TP_COUNT
 };
 
-/* TP_PITCH: the notes are computed for TRIG and REPL alike; the step fire
- * picks the trigs that play them. */
+/* TP_PITCH: ABS, the register's bits are the note; WALK, they move it by an
+ * interval (PITCH_INTERVALS), back to the centre as the pattern restarts
+ * (tur_tick). Which trigs play it: with a rhythm on the track (pv_rhythm)
+ * the generated ones, a stored trig its own note; without one every trig;
+ * the + modes every trig, rhythm or not (a stored trig keeps its locks). */
 enum tur_pitch {
-    TUR_PITCH_OFF,      /* no trig plays the register's note */
-    TUR_PITCH_TRIG,     /* generated trigs (a rhythm's) play it; stored trigs their own */
-    TUR_PITCH_REPL,     /* every trig that fires plays it (a stored trig keeps its locks) */
+    TUR_PITCH_OFF,
+    TUR_PITCH_ABS,
+    TUR_PITCH_WALK,
+    TUR_PITCH_ABS_ALL,
+    TUR_PITCH_WALK_ALL,
     TUR_PITCH_COUNT
 };
+
+static inline int tur_pitch_all(int p)
+{
+    return p >= TUR_PITCH_ABS_ALL;
+}
 
 struct tur_track {
     int seed;                   /* TP_SR_SEED, 0 none taken */
@@ -81,17 +75,23 @@ int tur_set(int t, int param, int value);       /* clamps; returns the value kep
 /* The first use of a track's register (a rhythm switched on, PTCH on): one
  * seed from the entropy source if none was taken (once per track). */
 void tur_use(int t);
-/* The track's NOTE (track_t + 0x3c0) sets the quantizer's root and base;
- * with SCAL KBD the keyboard's SCALE and ROOT (track_t + 0x3ce, + 0x3cb)
- * set the scale and root. Only a change rebuilds: call them every tick. */
+/* The melody's key: the octave from the track's NOTE (track_t + 0x3c0), the
+ * scale and root from its keyboard's SCALE and ROOT (track_t + 0x3ce,
+ * + 0x3cb; chromatic too). Only a change rebuilds: call them every tick. */
 void tur_set_note(int t, int note);
 void tur_set_kbd(int t, int scale, int root);
 /* UI task. While on, each tick writes 0 as the register's new bit (KILL). */
 void tur_set_write(int t, int on);
-/* UI task, ~30 Hz: track_len[t] from the firmware (1..64). Catches up and
- * rebuilds what is stale. -> a bit per track whose settings changed since
- * the last tick (the glue re-arms them while stopped). */
-unsigned tur_tick(const int *track_len);
+/* UI task, ~30 Hz: track_len[t] from the firmware (1..64); master: the
+ * steps after which the pattern restarts, 0 never (per-track INF). WALK
+ * anchors at a loop's start every ceil(master / length) loops (normal mode:
+ * every loop), counted from the transport's start. Catches up and rebuilds
+ * what is stale. -> a bit per track whose settings changed since the last
+ * tick (the glue re-arms them while stopped). */
+unsigned tur_tick(const int *track_len, int master);
+/* UI task: the transport stopped (not paused): PLAY starts the pattern, so
+ * its first loop anchors. */
+void tur_stop(void);
 /* UI task: catch track t up with its clock (before reading its state). */
 void tur_catch_up(int t);
 /* The register in buffer b (the clock's parity) as each of its steps plays

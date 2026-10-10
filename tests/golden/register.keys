@@ -15,7 +15,7 @@ snap len15
 turn C -1
 await screen
 snap prob248
-turn H +1
+turn G +1
 await screen
 snap seed2
 set 0 SR_LEN 8

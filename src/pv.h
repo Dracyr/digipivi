@@ -32,6 +32,7 @@
  *   ev_key_leds   the key-LED frame, after the page's keys, before the views.
  *   pv_sections   the SEQUENCER page's sections (struct pv_section), by key.
  *   pv_register   a shift register (pvturing): struct pv_register.
+ *   pv_rhythm     a rhythm (pveuclid): struct pv_rhythm.
  *
  * pvbase also keeps the step clocks (advanced at every step of every track,
  * by the real step, whatever is installed) and per track what the
@@ -116,6 +117,8 @@ extern const pv_leds_fn ev_key_leds[];
 
 extern struct live_clock pv_clocks[PV_TRACKS];
 extern int pv_lens[PV_TRACKS];          /* each track's length, 1..64 */
+extern int pv_master;                   /* the steps after which the pattern restarts (normal
+                                         * mode: the length), 0 never (per-track mode INF) */
 extern unsigned char pv_note[PV_SYNTH]; /* NOTE (track_t + 0x3c0) */
 extern signed char pv_kscale[PV_SYNTH]; /* keyboard SCALE (+0x3ce): -1 chromatic, 0..34 */
 extern unsigned char pv_kroot[PV_SYNTH];/* keyboard ROOT (+0x3cb), a MIDI note */
@@ -125,6 +128,7 @@ extern int pv_ready;                    /* the above hold a pattern (this tick) 
  * the sequencer prepares the first step again (not on the first tick). */
 void pv_rearm(unsigned tracks);
 int pv_playing(void);
+int pv_stopped(void);                   /* STOP (a pause is neither) */
 
 /* ---- the register (a descriptor through a table) ---- */
 
@@ -132,8 +136,17 @@ struct pv_register {
     struct euc_reg reg;                 /* what the rhythm's SR parts read */
     int (*note)(int t, unsigned b, int step);   /* the step's note in buffer b, -1 pitch off */
     int (*pitch)(int t);                /* its PTCH mode (tur.h enum tur_pitch) */
+    void (*baked)(int t);               /* UI task: track t's trigs now hold its melody (a
+                                         * freeze): PTCH OFF, so the register leaves them */
 };
 extern const struct pv_register *const pv_register[];
+
+/* ---- the rhythm (a descriptor through a table) ---- */
+
+struct pv_rhythm {
+    int (*on)(int t);                   /* either thread: it plays track t's trigs */
+};
+extern const struct pv_rhythm *const pv_rhythm[];
 
 /* ---- the SEQUENCER page ---- */
 

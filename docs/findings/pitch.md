@@ -161,37 +161,50 @@ PV's decisions on `../digipivi-ux/docs/findings/ux-review.md` (TURING 2/5), 2026
   Anchor Steps, Seed; QUANTIZER Pitch Trigs, Scale, Modal Shift, Range Octaves, Fifths (KEY
   and KBD are read only: no popup).
 
-### Regrouping SHIFT REG and QUANTIZER [O] (proposal, not built)
+## One section: SHIFT REG takes the quantizer (0.12)
 
-PV: some of QUANTIZER belongs on SHIFT REG and the other way round. By what each parameter
-shapes:
+PV: one page; PTCH holds the mode; the anchor and the key come from the pattern and the
+keyboard, so they need no knobs; the rest goes, FIFT to pvpunch (Camelot) and a richer
+quantizer to a mod of its own. Supersedes the bullets above on SCAL, FIFT, ANCH, the
+fallback, the saves and the full names, and the regrouping proposal.
 
-| parameter | now on | shapes |
-|---|---|---|
-| LEN, PROB, SEED, KILL (PROB's push) | SHIFT REG | the bits: the register itself, also what pveuclid's SR parts play |
-| PTCH (OFF/TRIG/REPL) | QUANTIZER | where the register goes: which trigs take its note |
-| P.MODE, DLTA, RHO, WIN, ANCH | SHIFT REG | bits -> scale degree (ABS: the value; WALK: intervals, edges, anchor) |
-| SCAL, MODE (modal), RNGE, FIFT, KEY, KBD | QUANTIZER | degree -> note (scale, rotation, range, transpose, key) |
-
-So SHIFT REG mixes the register (3 knobs) with the walk (5), and QUANTIZER holds the
-register's routing (PTCH). Proposal, in signal order bits -> degrees -> notes:
-
-- **SHIFT REG** (SYN2): PTCH LEN PROB SEED, the bits strip below (row 2's place, taller).
-  Everything that makes or routes bits; KILL stays on PROB's push.
-- **WALK** (AMP, a new section key; free today): P.MODE DLTA RHO WIN / ANCH, room for a
-  contour preview (the next loop's degrees). Bits -> degrees.
-- **QUANTIZER** (FLTR): SCAL MODE RNGE FIFT / KEY KBD. Degrees -> notes.
-
-The variant without a new key: QUANTIZER takes P.MODE DLTA RHO WIN ANCH on two sub-pages
-(FLTR again steps them, as SYN1 steps the splits). The AMP key reads better (one job per
-key) and keeps every knob one press away. Either way the engine, its parameter numbers and
-the saves stay; only the page's slot tables move (`mods/pvturing/sec_turing.c`). Also open
-from the review: PROB's value as LOCK/RND/INV words at 256/128/0, and MODE (modal) renamed
-so it does not share EUCLID's MODE name.
+- **SHIFT REG** (SYN2): PTCH LEN PROB DLTA / WIN RNGE SEED RHO; QUANTIZER is gone (FLTR is
+  the stock page's again). Full names: Pitch Mode, Register Length, Probability, Interval
+  Size, Range Edge, Range Octaves, Seed, Direction.
+- **PTCH** OFF / ABS / WALK / ABS+ / WALK+ (`enum tur_pitch`); setting it sets `pq.mode`.
+  Which trigs play the note: ABS and WALK, a rhythm's generated trigs when one plays the
+  track (`pv_rhythm`, pveuclid's EUCL), else every trig; ABS+ and WALK+ every trig. So 0.11's
+  TRIG is ABS/WALK under a rhythm, its REPL ABS+/WALK+, and its TRIG without a rhythm (no
+  note at all) is OFF: nothing is lost.
+- **The key** is always the keyboard's: SCALE (chromatic too: no PNMI fallback; PV:
+  "atonal might be cool"), ROOT's pitch class; the octave the NOTE's. Lost: our 8 scales
+  (all but chromatic are keyboard scales too), MODE (a mode is a keyboard scale), FIFT (the
+  ROOT, or pvpunch's Camelot live), a scale apart from the keyboard's.
+- **The anchor** (WALK back to the centre) is at a loop's start every ceil(master /
+  length) loops, `master` the steps after which the pattern restarts (`pv_master`: normal
+  mode the length, per-track mode the master length, INF 0: never). Counted in sreg
+  (`sreg_track.anchor`, `pc_now.cycle` in loops); a stop resets the count, so PLAY anchors
+  (`tur_stop`). Lost: periods apart from the pattern's, drift on a finite pattern.
+- **A freeze** writes the melody into the trigs and turns PTCH OFF (`pv_register.baked`):
+  with EUCL off, ABS/WALK would replay the live register over the frozen notes (seen in
+  `freeze09` before the fix).
+- **Saves**: 'PVTU' version 3; older blocks are not read (PV: no backwards compatibility).
+- [V] host: `test_live.py` (1500 scenarios, two seeds: the five PTCH values, a random master
+  incl. INF, a stop mid-loop; NOTE and keyboard vs the model; the blocks). Emulator: `sr`,
+  `pitch08` (NOTE, a PHRY keyboard, PTCH to ABS), `repl09` (WALK+: stored trigs too),
+  `freeze09`, goldens `melody`, `plainpitch` (no rhythm: the track's trigs play it),
+  `freeze`, `register`, `page`.
+- [O] Per-track mode: whether tracks restart at the master length (the count assumes so);
+  with a length that does not divide it the anchor lands on the nearest loop start. A
+  pattern switch does not reset the count (`DN_MASTER_COUNT` going to 0 could say when, but
+  step 0 has fired by the next tick). The count ignores a track's speed (`DN_TR_SCALE`).
+- [O] A 1-step track: its clock flips on every fire, the re-arm after STOP too, so it starts
+  one step past the centre. Any re-arm while stopped advances it a step (older than 0.12;
+  the rhythm's buffers too).
+- [O] Hardware: PV to try the five values.
 
 ## Open
 
-- [O] The regrouping above.
 - [O] Where the note goes: the second hook where the sequencer reads the firing trig's note
   (ideas.md, "Generators produce rhythm and pitch"), or note locks in freeze mode.
 - [O] Displace (octave mutation) if mutation is ported.

@@ -1,5 +1,5 @@
 # The arpeggiator (FUNC + SYN1) on generated trigs: their notes join the
-# arp's held notes for the trig's length; then PTCH TRIG (a set line: skipped
+# arp's held notes for the trig's length; then PTCH WALK (a set line: skipped
 # without pvturing) and the register's melody too.
 include tests/golden/_open.keys
 turn A +1
@@ -20,7 +20,7 @@ await still
 tap PLAY
 steps 23
 snap arp
-set 0 PITCH 1
+set 0 PITCH 2
 steps 23
 snap arp-ptch
 tap STOP

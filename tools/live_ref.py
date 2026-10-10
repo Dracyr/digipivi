@@ -8,7 +8,7 @@ the mod's own rule, not pv.wtf's loop snapshot): it ticks once per track
 step as the step plays (Track.run_step), a part whose source is the register
 plays its bit at a tap (the part's rotation) at that step, and with pitch on
 the step's note comes from the same tick (tools/pitch_ref.py: the anchor
-every ANCH steps, tick, contour, note). A parameter change takes effect from
+at a loop's start, tick, contour, note). A parameter change takes effect from
 the next step on: the steps played keep what they played, and the rest is
 run on from the register and contour as of the last step played.
 
@@ -17,8 +17,10 @@ no seed until the first ON (the register runs on 1 + t until then; the glue
 takes one from a free-running counter), root and base from the track's
 NOTE (note % 12, note - root; 60 by default), FIFT on top. 0.9: with SCAL
 KBD the root is the keyboard's ROOT, chromatic too. 0.12: MODE SPLT1 (part 1
-only), ANCH 64 steps, a chromatic keyboard under SCAL KBD plays its minor
-pentatonic (PNMI, KBD_FALLBACK). Step s fires iff the
+only); PTCH holds the mode (OFF, ABS, WALK, ABS+, WALK+); the key is always
+the keyboard's (scale and ROOT; the octave the NOTE's); WALK anchors at a
+loop's start every Track.anchor loops (tur_tick: ceil(master / length), 0
+never). Step s fires iff the
 loop's generated pattern has a hit at s (a stored trig does not count; a
 part with source TRK plays the stored trigs).
 """
@@ -30,10 +32,10 @@ import gen_ref as G  # noqa: E402
 import parts_ref as P  # noqa: E402
 import pitch_ref as Q  # noqa: E402
 
-(ON, LEN, MODE, LISTEN, DENS, CLU, ROT, SR_LEN, SR_PROB, SR_SEED, PITCH, P_MODE, P_SCALE, P_ROOT, P_BASE,
- P_MODAL, P_FIFTHS, P_RANGE, P_IBITS, P_DELTA, P_RHO, P_WINDOW, P_ANCHOR) = range(23)
-NP = 23                                 # LP_COUNT
-PITCH_OFF, PITCH_TRIG, PITCH_REPL = range(3)   # PITCH's (enum live_pitch): the same notes for TRIG and REPL
+(ON, LEN, MODE, LISTEN, DENS, CLU, ROT, SR_LEN, SR_PROB, SR_SEED, PITCH, P_RANGE, P_DELTA, P_RHO,
+ P_WINDOW) = range(15)
+NP = 15                                 # LP_COUNT
+PITCH_OFF, PITCH_ABS, PITCH_WALK, PITCH_ABS_ALL, PITCH_WALK_ALL = range(5)    # enum tur_pitch
 EN, PDENS, PLEN, PCLU, PROT, LOGIC, INV, SRC = range(8)
 
 
@@ -53,8 +55,12 @@ KBD_MASKS = [0xab5, 0x6ad, 0x5ab, 0xad5, 0x6b5, 0x5ad, 0x56b, 0x4a9, 0x295, 0xaa
 KBD_NAMES = ['CHRO', 'ION', 'DOR', 'PHRY', 'LYD', 'MIXO', 'AEOL', 'LOCR', 'PNMI', 'PNMA', 'MLMI', 'HRMI', 'WHTN',
              'BLUE', 'COMB', 'PERS', 'IWAT', 'INSN', 'HIRJ', 'PELG', 'PHYD', 'WHDI', 'HWDI', 'SPAN', 'MAJL', 'SPRL',
              'DOR2', 'LYAU', 'LYDO', 'DBLH', 'LY26', 'ULTR', 'HUNG', 'ORIE', 'IO25', 'LO37']   # [scale + 1]
-KBD_FALLBACK = 7                        # PNMI: SCAL KBD's scale when the keyboard is chromatic (tur.h)
-ANCHOR_DEFAULT = 64                     # steps (tur.h TUR_ANCHOR_DEFAULT)
+
+
+def anchor_loops(master, track_len):
+    """tur_tick: WALK anchors every ceil(master / length) loops; master 0 (INF) never."""
+    master = clamp(master, 0, 1024)
+    return (master + track_len - 1) // track_len if master else 0
 
 
 class Track:
@@ -67,62 +73,47 @@ class Track:
         self.p[SR_LEN] = 16
         self.p[SR_PROB] = G.ONE
         self.p[SR_SEED] = 0
-        self.p[P_MODE] = Q.INTERVALS
-        self.p[P_SCALE] = Q.MASK        # KBD
         self.note, self.kscale, self.kroot = DEFAULT_NOTE, -1, DEFAULT_NOTE
-        self.set_note(DEFAULT_NOTE)
         self.p[P_RANGE] = 24
-        self.p[P_IBITS] = 6
         self.p[P_DELTA] = self.p[P_RHO] = 8
-        self.p[P_ANCHOR] = ANCHOR_DEFAULT
+        self.anchor = 1                 # loops (anchor_loops; normal mode: every loop)
         self.parts = [P.Part(enabled=i == 0) for i in range(4)]    # SPLT1
         self.stored = [0] * 64          # the track's stored note trigs: parts with source TRK
         self.write0 = False             # live_set_write: each tick writes 0 at the head
 
     def set_note(self, note):
-        """The track's NOTE: base = its octave, root = its pitch class (or the keyboard's)."""
+        """The track's NOTE: the melody's octave."""
         self.note = clamp(note, 0, 127)
-        self.apply_key()
 
     def set_kbd(self, scale, root):
-        """The track's keyboard SCALE (-1 chromatic, 0..34) and ROOT (a MIDI note)."""
+        """The track's keyboard SCALE (-1 chromatic, 0..34) and ROOT (a MIDI note): the key."""
         self.kscale, self.kroot = clamp(scale, -1, 34), clamp(root, 0, 127)
-        self.apply_key()
-
-    def apply_key(self):
-        root = self.note % 12
-        if self.p[P_SCALE] == Q.MASK:   # 0.9: the keyboard's ROOT, also when chromatic
-            root = self.kroot % 12
-        self.p[P_ROOT], self.p[P_BASE] = root, self.note - self.note % 12
-
-    def kmask(self):
-        if self.p[P_SCALE] != Q.MASK:
-            return 0
-        return KBD_MASKS[self.kscale if self.kscale >= 0 else KBD_FALLBACK]
 
     def qcfg(self):
         p = self.p
-        return Q.Cfg(scale=p[P_SCALE], root=p[P_ROOT], base=p[P_BASE], modal=p[P_MODAL], fifths=p[P_FIFTHS],
-                     range=p[P_RANGE], mode=p[P_MODE], delta=p[P_DELTA], rho=p[P_RHO],
-                     window=p[P_WINDOW], anchor=p[P_ANCHOR], kmask=self.kmask())
+        walk = p[PITCH] in (PITCH_WALK, PITCH_WALK_ALL)
+        return Q.Cfg(scale=Q.MASK, root=self.kroot % 12, base=self.note - self.note % 12,
+                     range=p[P_RANGE], mode=Q.INTERVALS if walk else Q.ABSOLUTE, delta=p[P_DELTA],
+                     rho=p[P_RHO], window=p[P_WINDOW], kmask=KBD_MASKS[self.kscale] if self.kscale >= 0 else 0)
 
     def run_step(self, s, contour, i):
-        """One step of the live register (0.9): the anchor every ANCH steps (0.12), a tick at
-        SR_PROB, the contour (pitch on). Mutates s. -> (note or None, contour)."""
+        """Step i of a loop of the live register (0.9): the anchor at the loop's start every
+        self.anchor loops, a tick at SR_PROB, the contour (pitch on). Mutates s. -> (note or
+        None, contour)."""
         s.prob = self.p[SR_PROB]
-        if not self.p[PITCH]:
-            s.tick()
-            if self.write0:
-                s.bits[0] = 0
-            return None, contour
-        q = self.qcfg()
         pitch, cycle = contour
-        if q.anchor > 0:                # pitch.c pitch_contour_anchor
-            if cycle >= q.anchor or cycle < 0:
+        if i == 0 and self.anchor > 0:  # sreg.c anchor: loops counted, pitch on or not
+            if cycle >= self.anchor or cycle < 0:
                 cycle = 0
             if cycle == 0:
                 pitch = 0
             cycle += 1
+        if not self.p[PITCH]:
+            s.tick()
+            if self.write0:
+                s.bits[0] = 0
+            return None, (pitch, cycle)
+        q = self.qcfg()
         s.tick()
         if self.write0:                 # the write switch (PROB's encoder held): the new bit is 0
             s.bits[0] = 0

@@ -16,8 +16,6 @@ static const unsigned char scale_notes[PITCH_NSCALES][12] = {
 };
 static const unsigned char scale_len[PITCH_NSCALES] = { 12, 7, 7, 7, 5, 6, 6, 8 };
 
-#define ANCHOR_WRAP 27720   /* lcm(1..12): the loop counter wraps without moving the anchor */
-
 static int scale_of(const struct pitch_cfg *q)
 {
     return q->scale < 0 || q->scale >= PITCH_NSCALES ? PITCH_CHROMATIC : q->scale;
@@ -141,28 +139,24 @@ int pitch_interval(int delta, int rho, unsigned bits)
     return sign * (i - 4);
 }
 
+void pitch_counts(int delta, int rho, unsigned char *count)
+{
+    const unsigned char *th;
+    int flip = rho < PITCH_CENTRE, i, below, above;
+    delta = delta < 0 ? 0 : delta >= PITCH_GRID ? PITCH_GRID - 1 : delta;
+    rho = rho < 0 ? 0 : rho >= PITCH_GRID ? PITCH_GRID - 1 : rho;
+    th = pitch_rungs[delta][(flip ? 2 * PITCH_CENTRE - rho : rho) - PITCH_CENTRE];
+    for (i = 0; i < 9; i++) {           /* interval i - 4 takes the values th[i - 1]..th[i] - 1 */
+        below = i ? th[i - 1] : 0;
+        above = i < 8 ? th[i] : PITCH_RUNGS;
+        count[flip ? 8 - i : i] = (unsigned char)(above - below);
+    }
+}
+
 void pitch_contour_reset(struct pitch_contour *c)
 {
     c->pitch = 0;
     c->cycle = 0;
-}
-
-void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c)
-{
-    if (q->anchor > 0 && c->cycle % q->anchor == 0)
-        c->pitch = 0;
-    c->cycle = c->cycle + 1 >= ANCHOR_WRAP ? 0 : c->cycle + 1;
-}
-
-void pitch_contour_anchor(const struct pitch_cfg *q, struct pitch_contour *c)
-{
-    if (q->anchor <= 0)
-        return;
-    if (c->cycle >= q->anchor || c->cycle < 0)
-        c->cycle = 0;                   /* ANCH shortened under the count: anchor now */
-    if (c->cycle == 0)
-        c->pitch = 0;
-    c->cycle++;
 }
 
 void pitch_contour_tick(const struct pitch_cfg *q, struct pitch_contour *c, unsigned bits)
@@ -205,24 +199,4 @@ int pitch_note(const struct pitch_cfg *q, unsigned bits, int length, const struc
         d = stretch(scale_value(bits, t, length), t, q->stretch);
     }
     return to_note(q, d);
-}
-
-int pitch_step(const struct pitch_cfg *q, struct gen_sr *sr, struct pitch_contour *c)
-{
-    gen_sr_tick(sr);
-    if (q->mode == PITCH_INTERVALS)
-        pitch_contour_tick(q, c, sr->bits);
-    return pitch_note(q, sr->bits, sr->length, c);
-}
-
-void pitch_loop(const struct pitch_cfg *q, struct gen_sr *sr, struct pitch_contour *c,
-                int n, unsigned char *notes)
-{
-    int i, x;
-    if (n > 0)
-        pitch_contour_cycle(q, c);
-    for (i = 0; i < n; i++) {
-        x = pitch_step(q, sr, c);
-        notes[i] = (unsigned char)(x < 0 ? 0 : x > 127 ? 127 : x);
-    }
 }

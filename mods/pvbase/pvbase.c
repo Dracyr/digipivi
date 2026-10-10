@@ -31,6 +31,7 @@ typedef void (*rearm_fn)(int);
 
 struct live_clock pv_clocks[PV_TRACKS];
 int pv_lens[PV_TRACKS];
+int pv_master = 16;
 unsigned char pv_note[PV_SYNTH];
 signed char pv_kscale[PV_SYNTH];
 unsigned char pv_kroot[PV_SYNTH];
@@ -49,6 +50,11 @@ static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
 int pv_playing(void)
 {
     return *(volatile unsigned *)TRANSPORT_AT == 1;
+}
+
+int pv_stopped(void)
+{
+    return *(volatile unsigned *)TRANSPORT_AT == 0;    /* 2: paused, the playheads kept */
 }
 
 void pv_tick(void *ctrl)
@@ -76,6 +82,7 @@ void pv_tick(void *ctrl)
             return;                     /* not a pattern yet: try again next tick */
         pv_lens[t] = pv_clocks[t].len = len;
     }
+    pv_master = !per_track ? master : master == 1 ? 0 : master;    /* per-track: 1 is INF */
     for (t = 0; t < PV_SYNTH; t++) {
         const unsigned char *tr = pat + DN_TRACK_STRIDE * t, *w = tr;
         gen_mask m = 0;

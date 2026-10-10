@@ -5,8 +5,8 @@
 
 FOLDER is a settled release build; the script presets track 1
 (tests/live-euclid-sr.keys, pitch08.keys: set lines, tools/keyscript.py) to boolean mode, part 2 heard, source = a 16-bit register
-at seed 12345, probability 128, over the whole track (pitch: PTCH on,
-pentatonic). Hooks the step-fire gate (1.44 0x40094594), splits track 1's
+at seed 12345, probability 128, over the whole track (pitch: PTCH WALK,
+the keyboard's key). Hooks the step-fire gate (1.44 0x40094594), splits track 1's
 fires into loops (a wrap = a smaller step) and compares each loop with the
 model. Step 0 of the first loop is prepared before the mod's masks exist and
 is left out.
@@ -18,12 +18,13 @@ kmask) and the track's NOTE and keyboard bytes (track_t + 0x3c0, 0x3cb,
 0x3ce), and at every step the gate reads (0x40094580) the quantizer then.
 0.9: the model runs the live register step by step through those steps, each
 with the quantizer the engine held at it (a change applies from the next
-step), so NOTE, FIFT, SCAL and keyboard changes in the script are modelled;
-a note at the step where the quantizer changed is counted apart (the engine
-rebuilds at its next UI tick). The engine's root/base are checked against
-the NOTE/keyboard rule (live_ref.Track.apply_key).
+step), so NOTE, keyboard and PTCH changes in the script are modelled; a
+note at the step where the quantizer changed is counted apart (the engine
+rebuilds at its next UI tick). The engine's root/base/kmask are checked
+against the NOTE/keyboard rule (live_ref.Track.qcfg). WALK anchors as
+pvbase's pv_master says (read at the end; the factory pattern's INF: never).
 Steps with a stored note trig keep their own notes and are left out, unless
---repl (the script sets PTCH REPL before PLAY): then they must play the
+--repl (the script sets PTCH WALK+ before PLAY): then they must play the
 register's note too.
 
 The script may hold set/setpart/poke lines (tools/keyscript.py), e.g.
@@ -50,6 +51,7 @@ GATE_143 = 0x40094560 + (0x20 if _D144 else 0)             # every step's first 
 EVENT_143 = 0x400947ea + (0x20 if _D144 else 0)          # the event is built: notes at a2 + 0x18
 PATDATA_PP_143 = 0x4138e214 + (0x1000 if _D144 else 0)
 TUR_PQ = 64                                               # struct tur_track: reg.pq; read from tur_layout
+ANCHOR = 1                                                # WALK's anchor in loops (live_ref.anchor_loops)
 
 
 def symbols(folder):
@@ -69,9 +71,8 @@ def preset(pitch):
     tr.p[L.SR_LEN] = 16
     tr.p[L.SR_SEED] = 12345
     tr.p[L.SR_PROB] = 128
-    tr.p[L.PITCH] = int(pitch)
-    if pitch:
-        tr.p[L.P_SCALE] = 4
+    tr.p[L.PITCH] = L.PITCH_WALK if pitch else L.PITCH_OFF
+    tr.anchor = ANCHOR
     return tr
 
 
@@ -135,6 +136,8 @@ if __name__ == '__main__':
     uc.hook_add(UC_HOOK_CODE, ev_hook, begin=EVENT_143, end=EVENT_143)
     marks = keyscript.run(s, sym, open(script).read(), pat=pat)
     stored = {i for i in range(64) if struct.unpack('>H', rd(pat + 2 * i, 2))[0] & 1}
+    if 'pv_master' in sym:
+        ANCHOR = L.anchor_loops(struct.unpack('>i', rd(sym['pv_master'], 4))[0], track_len)
     if PNG:
         os.makedirs(PNG, exist_ok=True)
         for label, ms in marks:
@@ -203,11 +206,11 @@ if __name__ == '__main__':
             k, step = loop_of[idx], fires[idx][1]
             q = qcfg_of(pq)
             tk = preset(True)
-            tk.p[L.P_SCALE] = q.scale
             tk.set_note(nt)
             tk.set_kbd(kscale, kroot)
-            now_in = (q.scale, nt, kroot, kscale)
-            if (tk.p[L.P_ROOT], tk.p[L.P_BASE], tk.kmask()) != (q.root, q.base, q.kmask):
+            mq = tk.qcfg()
+            now_in = (nt, kroot, kscale)
+            if (mq.root, mq.base, mq.kmask) != (q.root, q.base, q.kmask):
                 # the engine follows NOTE/keyboard at its next UI tick: an event right
                 # after the bytes changed may still carry the old key (counted apart)
                 if prev_in is not None and now_in != prev_in:
@@ -215,7 +218,7 @@ if __name__ == '__main__':
                 else:
                     keybad += 1
             prev_in = now_in
-            key = (q.scale, q.root, q.base, q.fifths, q.kmask, nt, kroot, kscale)
+            key = (q.mode, q.root, q.base, q.kmask, nt, kroot, kscale)
             if not seen_q or seen_q[-1][2:] != key:
                 seen_q.append((k, step) + key)
             if (step in stored and not repl) or (k == 0 and step == 0):
@@ -230,7 +233,7 @@ if __name__ == '__main__':
                 bad += 1
                 if len(sample) < 12:
                     sample.append((k, step, note, m))
-        print('quantizer seen (loop, step, scale, root, base, fifths, kmask, NOTE, kb root, kb scale):')
+        print('quantizer seen (loop, step, mode, root, base, kmask, NOTE, kb root, kb scale):')
         for x in seen_q:
             print('   ', x)
         print('notes: %d generated trigs played the model note, %d did not (+%d at a quantizer change, before '

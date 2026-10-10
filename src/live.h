@@ -37,30 +37,12 @@ enum live_param {
     LP_SR_SEED,  /* -32768..32767 (an s16 in the save); setting it re-seeds. 0 = not
                   * set yet (the default): the register runs on 1 + t until the first
                   * LP_ON 1 takes a seed from live_entropy (live_set_entropy) */
-    LP_PITCH,    /* enum live_pitch: which trigs play the register's pitch */
-    LP_P_MODE,   /* PITCH_ABSOLUTE / PITCH_INTERVALS (contour) */
-    LP_P_SCALE,  /* enum pitch_scale; PITCH_MASK (8, 0.8's default) = KBD: the track's
-                  * keyboard scale (live_set_kbd) */
-    LP_P_ROOT,   /* 0..11; 0.8: = the track's NOTE % 12 (live_set_note), not saved */
-    LP_P_BASE,   /* MIDI base note; 0.8: = NOTE - root (an octave), not saved */
-    LP_P_MODAL,  /* modal shift */
-    LP_P_FIFTHS, /* circle of fifths -6..6: a transpose on top of the NOTE (page: FIFT) */
+    LP_PITCH,    /* enum tur_pitch: the melody's mode (ABS, WALK) and the trigs that play it */
     LP_P_RANGE,  /* semitones 1..120 */
-    LP_P_IBITS,  /* always 6 (PITCH_IBITS) */
-    LP_P_DELTA,  /* intervals: 0..16, walk <-> hop (8 = even) */
-    LP_P_RHO,    /* intervals: 0..16, fall <-> rise (8 = none) */
-    LP_P_WINDOW, /* intervals: enum pitch_window */
-    LP_P_ANCHOR, /* intervals: back to the centre every N loops, 0 never */
+    LP_P_DELTA,  /* WALK: 0..16, walk <-> hop (8 = even) */
+    LP_P_RHO,    /* WALK: 0..16, fall <-> rise (8 = none) */
+    LP_P_WINDOW, /* WALK: enum pitch_window */
     LP_COUNT
-};
-
-/* LP_PITCH (page: PTCH). The engine computes the same notes for TRIG and
- * REPL; the glue picks the trigs that play them (le.c le_notes_for). */
-enum live_pitch {
-    LIVE_PITCH_OFF,     /* generated trigs play the track's default note */
-    LIVE_PITCH_TRIG,    /* generated trigs play the register's; stored trigs their own (0.8's 1) */
-    LIVE_PITCH_REPL,    /* every trig that fires plays the register's (a stored trig keeps its locks) */
-    LIVE_PITCH_COUNT
 };
 
 /* part parameters (live_set_part) */
@@ -85,17 +67,15 @@ extern struct live_clock live_clocks[LIVE_TRACKS];
 extern unsigned live_gen;
 
 /* The track's default note (the firmware's NOTE, track_t + 0x3c0) sets the
- * quantizer's root (note % 12) and base (note - root): generated notes
- * follow it from the next step (both buffers are rebuilt from the loop's
- * start, as a pitch knob turn). Only a change marks the track dirty, so the
- * glue may call it every tick. Engine default (live_init): note 60. */
+ * melody's octave: generated notes follow it from the next step. Only a
+ * change marks the track dirty, so the glue may call it every tick. Engine
+ * default (live_init): note 60. */
 void live_set_note(int t, int note);
 /* The track's keyboard setup (Digitone KEYBOARD page, track_t + 0x3ce
  * SCALE, -1 = chromatic or 0..34 in the firmware's order, and + 0x3cb ROOT,
- * a MIDI note; docs/findings/seqpage08.md). With SCAL = KBD (PITCH_MASK)
- * the quantizer uses that scale, and its ROOT's pitch class as the root,
- * chromatic too (0.9; the octave stays the NOTE's). Our own scales (SCAL
- * 0-7) take the root from the NOTE. Only a change rebuilds. */
+ * a MIDI note; docs/findings/seqpage08.md): the melody's scale and root
+ * (its ROOT's pitch class; the octave stays the NOTE's). Only a change
+ * rebuilds. */
 void live_set_kbd(int t, int scale, int root);
 #define LIVE_KBD_SCALES TUR_KBD_SCALES
 #define live_kbd_mask tur_kbd_mask                 /* bit i = semitone i */
@@ -157,10 +137,13 @@ void live_force(int t, int part, int step, int state);
  * Changes apply from the next step: the steps played keep what they played
  * (before a change the engine catches up with the gate, then builds the
  * rest of the loop and the next one from there).
- * UI task, ~30 Hz: track_len[t] from the firmware (1..64). Rebuilds what is
+ * UI task, ~30 Hz: track_len[t] from the firmware (1..64), master as
+ * tur_tick's (WALK's anchor). Rebuilds what is
  * stale; returns a bit per track whose masks changed (the glue re-arms them
  * while stopped). */
-unsigned live_tick(const int *track_len);
+unsigned live_tick(const int *track_len, int master);
+/* UI task: the transport stopped (tur_stop). */
+void live_stop(void);
 /* Interrupt level. The note a generated trig on this step plays, or -1 for
  * the track's default note (pitch off). Call after live_gate for the step. */
 int live_note(int t, int step);

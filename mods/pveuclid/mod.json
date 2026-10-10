@@ -52,6 +52,19 @@
    ]
   },
   {
+   "to": "pv_rhythm",
+   "order": 50,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_rhythm",
+     0
+    ]
+   ]
+  },
+  {
    "to": "pv_sections",
    "order": 10,
    "data": "00000000",

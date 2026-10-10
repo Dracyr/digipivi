@@ -1,26 +1,25 @@
-# leuclid 0.9 PTCH REPL (release, preset below: track 1 = part 2 from a random
-# 16-bit register, PTCH TRIG, pentatonic, seed 12345): PTCH set to REPL on
-# the page before PLAY, so every fired trig, stored ones too, must play the
-# register's note. Read with tools/srcheck.py --repl.
+# PTCH WALK+ (release, preset below: track 1 = part 2 from a random 16-bit
+# register, PTCH WALK, seed 12345): PTCH set to WALK+ on the page before PLAY,
+# so every fired trig, stored ones too, must play the register's note (WALK
+# leaves a stored trig among the rhythm's its own). Read with tools/srcheck.py --repl.
 # the preset (tools/keyscript.py; was the live-euclid-pitchtest build): track 1
-# hears part 2 from a 16-bit register, seed 12345, PROB 128; PTCH TRIG, pentatonic
+# hears part 2 from a 16-bit register, seed 12345, PROB 128; PTCH WALK
 set 0 MODE 1
 set 0 LISTEN 1
 setpart 0 1 SRC 1
 set 0 SR_LEN 16
 set 0 SR_SEED 12345
 set 0 SR_PROB 128
-set 0 PITCH 1
-set 0 P_SCALE 4
+set 0 PITCH 2
 set 0 ON 1
 press T1
 await hold                  # the Mod Menu
 release T1
 tap YES
 await mem pvbase:open_ != 0
-tap FLTR
-await mem pvbase:section == 3
-turn A +1
+tap SYN2
+await mem pvbase:section == 2
+turn A +2
 await screen
 snap page-repl
 tap NO

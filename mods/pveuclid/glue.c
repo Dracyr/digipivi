@@ -127,6 +127,14 @@ int euc_ev_gate(int t, int step, int first, unsigned word)
     return euc_gate(t, step, pv_clocks[t].parity);
 }
 
+/* ---- the rhythm, for the register's PTCH (pv_rhythm) --------------------- */
+static int rhythm_on(int t)
+{
+    return inited && (unsigned)t < EUC_TRACKS && euc_tracks[t].on;
+}
+
+const struct pv_rhythm euc_rhythm = { rhythm_on };
+
 /* ---- the Mod Menu entry (core_menu): the page on EUCLID ----------------- */
 static void menu_open(void *brain, void *ev, int track)
 {
@@ -177,9 +185,10 @@ int euc_led_trig(void *trk, int step)
  * the page and LEDs show it into its trigs, as the DN2's FUNC + Euclidean
  * off: a note trig on every step that fires, none on the others (clearTrig,
  * its locks too; lock trigs stay), through the firmware's setTrig/clearTrig
- * (they notify the grid and LEDs). With a register and PTCH TRIG a new trig
- * gets the note it played, with REPL every trig does (no chord, as it
- * played); a stored trig kept with TRIG keeps its own. Then EUCL off. The
+ * (they notify the grid and LEDs). With a register and PTCH ABS or WALK a
+ * new trig gets the note it played, with ABS+ or WALK+ every trig does (no chord, as it
+ * played); a stored trig kept with ABS or WALK keeps its own. Then EUCL off and
+ * PTCH OFF: the trigs hold the melody. The
  * Track object comes from [V] fields only (Project + 0x1184 + 0x38c * the
  * current pattern, + 0x70 + 0x58 * t) and must own track t's data in the
  * working pattern. -> 0, or -1 (nothing written). */
@@ -211,7 +220,7 @@ int euc_freeze(int t)
     if (len != pv_lens[t])
         return -1;                      /* built for another length: the next tick fixes it */
     par = pv_clocks[t].parity & 1;
-    repl = r && r->pitch(t) == TUR_PITCH_REPL;
+    repl = r && tur_pitch_all(r->pitch(t));
     for (s = 0; s < len; s++) {
         int has = trk[DN_TR_STEPS + 2 * s + 1] & DN_STEP_TRIG, want = (int)(m >> s & 1), i;
         int note = r ? r->note(t, (next >> s & 1) ? par ^ 1 : par, s) : -1;
@@ -229,5 +238,7 @@ int euc_freeze(int t)
     euc_frozen_mask = m;
     euc_frozen++;
     euc_set(t, EP_ON, 0);
+    if (r && r->pitch(t))
+        r->baked(t);
     return 0;
 }
