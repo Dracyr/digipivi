@@ -59,8 +59,9 @@ the others, each with its Mod Menu entry:
   melody, `src/tur.c`: PTCH OFF/ABS/WALK/ABS+/WALK+ (ABS, WALK: a rhythm's
   trigs, or every trig on a track with none; +: every trig), WALK back to
   the centre as the pattern restarts (master length; INF never), in the
-  keyboard's key (SCALE, ROOT; NOTE the octave), RNGE; one section, SHIFT
-  REG (KILL).
+  keyboard's key (SCALE, ROOT; NOTE the octave), RNGE; WALK's DLTA and RHO
+  from our own interval table, even per knob step; one section, SHIFT REG
+  (KILL).
 - `mods/pvpunch` (PUNCH FX): 16 performance effects on the trig keys,
   `src/punch.c`, a pipeline over what each fire reads and plays (repeat,
   fragment, reverse, half-time; gate, thin, thicken, force conditions;

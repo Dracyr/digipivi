@@ -94,6 +94,27 @@ A 33-step grid would double the resolution for 4x the table (21 KB).
 ## Differences from pv.wtf (deliberate)
 
 - Intervals: symmetric (above), 6 bits.
+- **Interval shares: our own curve, DLTA even** (0.12; PV: "why such a big difference between
+  delta 7 and 8?"). pv.wtf's `generateIntervalProbs` weighs interval s by (1 - |s|/4)^e below
+  the centre and (|s|/4)^e above it, e = |delta|^0.7 * 8: steepest next to 0, and above 0 a
+  hold weighs 0 at once. The mean step size per DLTA went 0.28 0.34 0.50 0.75 1.00 | 2.19 |
+  3.31 3.56 3.75 3.91 (0 2 4 6 7 | 8 | 9 10 12 16): half the knob did little, 7-9 nearly
+  everything. Ours (`tools/pitch_ref.py` `interval_probs`): s weighs exp(size * |s|),
+  continuous through size 0 (all even), size +-2.2 at the ends (about pv.wtf's shares there:
+  hold 81% at DLTA 0, +-4 88% at 16), and DLTA's 17 points spaced evenly in the mean step
+  size (`grid_delta`): 0.22 to 3.88, about 0.23 a step. Rungs are
+  read at their middles, (k + 1/2) / 64 (pv.wtf: k / 63, which gave rungs 0 and 63 the -4
+  and +4 at every DLTA: a 1-in-64 leap even at DLTA 0). [V] host: `pitch_ref.py` (mirrored,
+  each interval within a rung of its share, every DLTA step within half of the even step),
+  `test_pitch.py` (C = the table); emulator: `pitch08`, `repl09` (the model), goldens
+  re-recorded (`melody`, `arp`, `freeze`, `plainpitch`, `punchrhythm`; exact replay).
+- **RHO even too**: pv.wtf's weighs s by exp(bias * s / 4), bias = |rho|^1.5 * 4, so its pull
+  grew with DLTA (full RHO at DLTA 2 moved the mean step +1.6 degrees, half RHO at DLTA 14
+  +3.1) and it changed how far the walk went (the hold's share too). Ours only splits each
+  step size between up and down: RHO is the share of moves going up, 2.5% to 97.5% in even
+  steps (`grid_up`), the hold and each size keeping their shares, so DLTA sets how far and
+  RHO which way, apart. Rounded to 64 rungs: at DLTA 0 only 12 values move, so RHO's ends
+  move all one way and some RHO steps change the rungs by none. [V] host: `pitch_ref.py` (the sizes' shares the same at every RHO).
 - A range with 0 scale degrees counts as 1 (pv.wtf's contour loops forever there; its UI
   never gets there).
 - Anchor counts our loops. pv.wtf's `cycleIndex` is 0 whenever no mutation mode is on,

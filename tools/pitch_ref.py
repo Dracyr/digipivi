@@ -4,8 +4,9 @@
 Ported from the pv.wtf euclidean-sequencer playground (docs/findings/pitch.md):
 SCALES + getRotatedScale (modal shift), the Quantizer (root, base note, circle of fifths,
 range), SR.getPitch in both modes (absolute: _getStandardPitch; intervals: _updateContourPitch
-+ _getContourPitch, with the invert and stretch deltas), generateIntervalProbs /
-mapNumberToInterval / bitsToNormalized, the wrap/fold/clamp windows and the anchor.
++ _getContourPitch, with the invert and stretch deltas), mapNumberToInterval, the
+wrap/fold/clamp windows and the anchor; the interval shares are our own (interval_probs:
+pv.wtf's generateIntervalProbs is uneven along delta and jumps at its centre).
 
 Registers are ints, bit i = bits[i] (bit 0 newest), as in src/gen.c.
 
@@ -16,14 +17,19 @@ Integer units (where pv.wtf uses floats):
     product is (or is within an ulp of) an integer: counted by run_tests.
   - degrees in range: floor((range / 12) * notes) -> range * notes // 12 (identical for
     every range 1..120 and scale size, checked below).
-  - intervals: delta and rho on a 17-step grid, index 0..16 = (k - 8) / 8. The register's
-    low 6 bits (pv.wtf's sequencer's intervalBits) pick one of 64 rungs, rung k at k / 63
-    (bitsToNormalized); generateIntervalProbs gives the 9 intervals -4..+4 their shares of
-    0..1, and a rung takes the interval whose share holds it (mapNumberToInterval). Defined
-    symmetric, as the formula is (pv.wtf's floats and its tie rule are not quite): a rung on
-    a boundary goes to the interval nearer 0, so rho and -rho mirror rung for rung, and
-    only rho >= 0 is stored: per row, the rungs below each of the 8 upper boundaries (u8,
-    src/pitch_table.h, written by --write-table). docs/findings/pitch.md.
+  - intervals: delta and rho on a 17-step grid. delta's is a size spaced evenly in the mean
+    step size (grid_delta, interval_probs: pv.wtf's curve on (k - 8) / 8 puts most of the
+    change between 7 and 9, and jumps at 8); rho's the share of moves going up, 2.5% to 97.5%
+    evenly, the sizes' shares kept (grid_up: pv.wtf's pulled harder the bigger the steps and
+    changed how far the walk went). The register's low 6 bits (pv.wtf's sequencer's
+    intervalBits) pick one of 64 rungs, rung k at its middle, (k + 1/2) / 64 (pv.wtf:
+    k / 63, which gives rungs 0 and 63 the -4 and +4 at any delta); generateIntervalProbs
+    gives the 9 intervals -4..+4 their shares of 0..1, and a rung takes the interval whose
+    share holds it (mapNumberToInterval). Defined symmetric, as the formula is (pv.wtf's
+    floats and its tie rule are not quite): a rung on a boundary goes to the interval nearer
+    0, so rho and -rho mirror rung for rung, and only rho >= 0 is stored: per row, the rungs
+    below each of the 8 upper boundaries (u8, src/pitch_table.h, written by --write-table).
+    docs/findings/pitch.md.
 
     python3 tools/pitch_ref.py                 # check (absolute mode against tests/pvwtf_pitch_vectors.json)
     python3 tools/pitch_ref.py --write-table   # regenerate src/pitch_table.h
@@ -142,37 +148,61 @@ def note(q, bits, length, pitch=0):
 
 # ---- intervals ----
 
-def interval_probs(delta, rho):
-    """pv.wtf generateIntervalProbs (../blog: src/posts/assets/euclidean-rhythms/lib/rhythm-core.js),
-    delta and rho in -1..1 -> the 9 shares of -4..+4. delta: the size (walk <-> hop), a power
-    law on the distance from 0; rho: the direction (fall <-> rise), an exponential bias."""
-    size_exp = abs(delta) ** 0.7 * 8
-    bias = abs(rho) ** 1.5 * 4
-    w = []
-    for s in range(-4, 5):
-        d = abs(s) / 4
-        x = (1 - d) ** size_exp if delta < 0 else d ** size_exp if delta > 0 else 1.0
-        x = max(x, 0.0001)
-        if rho:
-            x *= math.exp(math.copysign(1, rho) * bias * s / 4)
-        w.append(x)
+SIZE_MAX = 2.2      # interval_probs' size at the grid's ends: about pv.wtf's shares at delta -1 and 1
+
+
+def interval_probs(size, up):
+    """The 9 shares of -4..+4. size in -SIZE_MAX..SIZE_MAX: each step size m = |s| weighs
+    exp(size * m), so below 0 small steps win, at 0 all weigh the same, above 0 leaps win;
+    continuous through 0 (pv.wtf's generateIntervalProbs, a power law on |s| / 4 with
+    exponent |delta|^0.7 * 8, drops the hold to 0 at any delta above 0). up: the share of
+    each move that goes up, 0..1; the hold and the sizes keep their shares (pv.wtf's rho
+    weighs s by exp(bias * s / 4), so it also changed how far the walk goes)."""
+    w = [math.exp(size * abs(s)) * (1 if s == 0 else 2 * (up if s > 0 else 1 - up)) for s in range(-4, 5)]
     t = sum(w)
     return [x / t for x in w]
 
 
 TIE = 1e-9          # a rung this close to a boundary is on it (only rational shares get there)
+BISECT = 60         # grid_delta's halvings: far below a rung's width
+LEAN_MAX = 0.95     # RHO's ends: 97.5% of the moves one way
+
+
+def step_size(size):
+    """The mean |interval| at size (rho 0)."""
+    return sum(abs(i - 4) * x for i, x in enumerate(interval_probs(size, 0.5)))
+
+
+def grid_up(r):
+    """Grid index r (0..16) -> the share of moves going up: 1/2 at 8, LEAN_MAX's ends at 0
+    and 16, evenly spaced (pv.wtf's rho pulled harder the bigger the steps)."""
+    return (1 + LEAN_MAX * (r - CENTRE) / CENTRE) / 2
+
+
+def grid_delta(d):
+    """Grid index d (0..16) -> interval_probs' size, with the mean step size evenly spaced
+    from -SIZE_MAX's to SIZE_MAX's (it rises with size: bisection)."""
+    lo_s, hi_s = step_size(-SIZE_MAX), step_size(SIZE_MAX)
+    want, lo, hi = lo_s + (hi_s - lo_s) * d / (GRID - 1), -SIZE_MAX, SIZE_MAX
+    for _ in range(BISECT):
+        mid = (lo + hi) / 2
+        if step_size(mid) < want:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
 
 
 def rung_intervals(d, r):
     """Grid point (d, r) -> the interval index (0..8 = -4..+4) of each rung. The boundaries
     below 0 summed from the bottom, those above from the top, so a symmetric row stays exactly
     symmetric; a rung on a boundary goes to the side nearer 0."""
-    p = interval_probs((d - CENTRE) / 8, (r - CENTRE) / 8)
+    p = interval_probs(grid_delta(d), grid_up(r))
     low = [sum(p[:i + 1]) for i in range(4)]            # the tops of -4..-1
     high = [1 - sum(p[i + 1:]) for i in range(4, 8)]    # the tops of 0..+3
     out = []
     for k in range(RUNGS):
-        x, i = k / (RUNGS - 1), 0
+        x, i = (k + 0.5) / RUNGS, 0
         for i, c in enumerate(low + high):
             if abs(x - c) < TIE:
                 if i >= 4:          # a boundary above 0: the lower side is nearer 0
@@ -271,13 +301,14 @@ def table_source():
     """src/pitch_table.h as --write-table writes it."""
     t = table()
     lines = ['/* SPDX-License-Identifier: GPL-2.0-or-later */',
-             '/* Generated by tools/pitch_ref.py --write-table: pv.wtf generateIntervalProbs(delta, rho) on',
-             ' * the grid (k - 8) / 8, for rho >= 0 (rho < 0 is its mirror), as the rungs of 6 register bits',
-             ' * below each of the 8 upper interval boundaries (see tools/pitch_ref.py). Do not edit. */',
+             '/* Generated by tools/pitch_ref.py --write-table: interval_probs(size, up), the size spaced',
+             ' * evenly in the mean step size (grid_delta), up evenly (grid_up), for rho >= 0 (rho < 0 is',
+             ' * its mirror), as the rungs of 6 register bits (at their middles) below each of the 8 upper',
+             ' * interval boundaries (see tools/pitch_ref.py). Do not edit. */',
              '#define PITCH_RUNGS %d' % RUNGS,
              'static const unsigned char pitch_rungs[%d][%d][8] = {' % (GRID, GRID - CENTRE)]
     for d in range(GRID):
-        lines.append('  { /* delta %+d/8 */' % (d - CENTRE))
+        lines.append('  { /* delta %d: size %+.3f */' % (d, grid_delta(d)))
         for r in range(GRID - CENTRE):
             lines.append('    { %s },' % ', '.join('%d' % x for x in t[d][r]))
         lines.append('  },')
@@ -299,20 +330,37 @@ def run_tests():
             fails.append('%s: got %s, want %s' % (name, got, want))
 
     # 1. the intervals: rho and -rho mirror rung for rung; rho 0 is its own mirror; each
-    # interval's rungs are within one of its share of the 64 (point sampling: no more apart)
+    # interval's rungs are within one of its share of the 64 (point sampling: no more apart);
+    # the mean step size rises evenly with delta
     n_int = 0
     for d in range(GRID):
         for r in range(GRID):
             got = [interval(d, r, k) for k in range(RUNGS)]
             check('mirror d%d r%d' % (d, r), got, [-interval(d, 2 * CENTRE - r, RUNGS - 1 - k) for k in range(RUNGS)])
-            p = interval_probs((d - CENTRE) / 8, (r - CENTRE) / 8)
+            p = interval_probs(grid_delta(d), grid_up(r))
             for i in range(9):
                 n = got.count(i - 4)
-                if abs(n - p[i] * (RUNGS - 1)) > 1.0 + TIE:
-                    check('share d%d r%d interval %d' % (d, r, i - 4), n, round(p[i] * (RUNGS - 1)))
+                if abs(n - p[i] * RUNGS) > 1.0 + TIE:
+                    check('share d%d r%d interval %d' % (d, r, i - 4), n, round(p[i] * RUNGS))
             n_int += RUNGS
     for d in range(GRID):
         check('monotone d%d' % d, all(row == sorted(row) for row in table()[d]), True)
+    for d in range(GRID):                       # the stored mirror = computing rho < 8 directly
+        for r in range(CENTRE):
+            check('direct d%d r%d' % (d, r), [interval(d, r, k) for k in range(RUNGS)],
+                  [x - 4 for x in rung_intervals(d, r)])
+    for d in range(GRID):                       # RHO moves no share between sizes (the shares)
+        p0 = interval_probs(grid_delta(d), 0.5)
+        for r in range(GRID):
+            p = interval_probs(grid_delta(d), grid_up(r))
+            sz = [p[4]] + [p[4 - m] + p[4 + m] for m in range(1, 5)]
+            if max(abs(a - b) for a, b in zip(sz, [p0[4]] + [2 * p0[4 + m] for m in range(1, 5)])) > 1e-9:
+                check('sizes kept d%d r%d' % (d, r), sz, p0)
+    sizes = [sum(abs(interval(d, CENTRE, k)) for k in range(RUNGS)) / RUNGS for d in range(GRID)]
+    even = (sizes[-1] - sizes[0]) / (GRID - 1)
+    for d in range(1, GRID):
+        if abs(sizes[d] - sizes[d - 1] - even) > even * 0.5:
+            check('even step size d%d' % d, round(sizes[d] - sizes[d - 1], 3), round(even, 3))
 
     # 2. absolute mode
     n_abs = abs_float = 0

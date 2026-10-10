@@ -130,8 +130,9 @@ title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
   played. LEN, PROB (256 locked, 128 random, 0 inverting), SEED (taken at
   the first use, saved). Hold **PROB's push** (C): KILL, 0s enter.
   **PTCH**: **ABS**, the register's bits are the note; **WALK**, they move
-  it by intervals (**DLTA** their size, **RHO** up or down, WIN at the
-  range's edges), back to the centre as the pattern restarts (normal mode: every
+  it by intervals (**DLTA** their size, 0 mostly holds, 16 mostly leaps
+  ±4; **RHO** up or down, the share of moves going up; WIN at the range's
+  edges), back to the centre as the pattern restarts (normal mode: every
   loop; per-track mode: at the master length; INF: never). With EUCL on the
   generated trigs play the melody, the track's own keep theirs; with EUCL
   off every trig plays it. **ABS+**, **WALK+**: every trig, EUCL or not.
