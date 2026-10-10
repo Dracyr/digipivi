@@ -155,6 +155,18 @@ outside our code:
   not checked on hardware]. keyscript waits for no knob to be inside the guard, feeds one
   detent, and waits for the UI's encoder dispatch (`0x40019de4`); a detent not delivered, or
   more than one count's worth arriving, fails the run.
+- **[V] Where a story met the wrap still moved with the build** (2026-10-10): the settled
+  snapshot's counter was 3812 on one rhythm image (a wrap ~4.5 s in) and 2525 on the one before
+  (~25 s in), so freeze's FUNC turn waited a whole guard on one build and not the other, and
+  its fires fell on either side of a snap (with `DIGIEMU_EXACT=1` differently again). The
+  counter's readers: the panel's tick (`0x400e8944`, the wrap at `0x400e8a2a`, which shifts the
+  key stamp `0x4321cdd4` by 4096 and not the knob stamps), the key handler's double press
+  (`0x400e8ddc`: counter - key stamp under a limit), the knob handler (`0x400e8fb6`,
+  `0x400e8ffe`) [V: a scan of the image for the address and its neighbours, and a read and
+  write hook over two stories, two wraps included]. keyscript now starts every script with the
+  counter at 40 and the key and knob stamps shifted by the same amount (`panel_clock_start`):
+  every interval the firmware measures is kept, the next wrap is ~65 s away, longer than any
+  story.
 - The 1.43 "dead zone" driver digiemu documents (`0x400dbd72`; 1.44 `0x400dbfe6`) never ran
   for these knobs: not the cause here.
 - Goldens re-recorded with every detent delivered changed only in the re-arm fires while

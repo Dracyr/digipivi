@@ -46,7 +46,8 @@ wrap all knob input is dropped, on the device too; which script step falls
 there moved with the build's timing. So each detent waits for the guard
 to pass, is fed, and is waited for at the UI's encoder dispatch; a detent
 not delivered, or more than one arriving at once, fails the run
-(docs/findings/quality.md).
+(docs/findings/quality.md). And a script starts with the counter just past
+the guard (panel_clock_start), so no story meets a wrap, whatever the build.
 set/setpart are real calls on the emulated CPU: at the mods' next UI tick
 (pvbase's pv_tick entry) the tool pushes the arguments and a return there,
 jumps to the setter and, back at the tick, restores the stack. So the
@@ -196,6 +197,8 @@ KNOB_TICKS = 0x4321ce74     # 1.44: the knob guard's tick counter (12 bits)
 KNOB_STAMPS = 0x41972cfc    # 1.44: each knob's timestamp, KNOBS u32
 KNOBS = 9
 KNOB_GUARD = 39             # ticks after a stamp the handler drops a knob's messages
+KEY_STAMP = 0x4321cdd4      # 1.44: the last key press's tick, for the double press (flag 4)
+PANEL_START = KNOB_GUARD + 1    # the tick count a script starts at: the next wrap ~65 s on
 DETENT_COUNTS = 4           # digiemu's counts per detent (devices/digitone.toml encoder_counts)
 DETENT_WAIT_MS = 500        # a detent's event: within a poll (~64 ms) in the suite, later under the
                             # load probe's cycle model (accel max); nothing is fed again meanwhile
@@ -250,6 +253,22 @@ def guarded(s):
     now = struct.unpack('>I', bytes(m.mem_read(KNOB_TICKS, 4)))[0]
     stamps = struct.unpack('>%dI' % KNOBS, bytes(m.mem_read(KNOB_STAMPS, 4 * KNOBS)))
     return any((now - t) & 0xffffffff <= KNOB_GUARD for t in stamps)
+
+
+def panel_clock_start(s):
+    """Start the panel's tick counter at PANEL_START, the key and knob stamps shifted with it.
+    It wraps every ~65 s and the knob stamps do not (see the module docstring): where a story
+    met that moved with the settled snapshot, so with the build. Shifting the counter and every
+    stamp by one amount keeps each interval the firmware measures; the device is in this state
+    when it booted at another moment. The counter's readers [V]: the panel's tick (0x400e8944,
+    the wrap at 0x400e8a2a), the key handler's double press (0x400e8ddc), the knob handler
+    (0x400e8fb6, 0x400e8ffe): a static scan and a read hook agree."""
+    m = s.m.uc
+    now = struct.unpack('>I', bytes(m.mem_read(KNOB_TICKS, 4)))[0]
+    delta = (PANEL_START - now) & 0xffffffff
+    for addr, n in ((KNOB_TICKS, 1), (KEY_STAMP, 1), (KNOB_STAMPS, KNOBS)):
+        words = struct.unpack('>%dI' % n, bytes(m.mem_read(addr, 4 * n)))
+        m.mem_write(addr, struct.pack('>%dI' % n, *((v + delta) & 0xffffffff for v in words)))
 
 
 def turn(s, encoder, detents, after_ms):
@@ -433,6 +452,7 @@ def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
     (-> marks). wait_steps(n): a steps line (default: the Watch's, steps of track 1). pat:
     track_t base for poke (default: read 1.44's pointer). -> marks [(label, ms)]"""
     calls, marks = None, []
+    panel_clock_start(s)
     w = watch(s, sym)
     for part in split(text):
         if part[0] == 'keys':
