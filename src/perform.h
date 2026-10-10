@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* perform: scenes and macros over the Digitone's sound parameters, applied
  * once per audio block to every voice's parameter words and the global FX
- * (pvperform on pvbase's ev_audio_block, src/pv.h; docs/findings/perform.md).
+ * (pvperform on pvbase's ev_render_params, src/pv.h; docs/findings/perform.md).
  *
  * Scenes follow loeper's model (git.pv.wtf/pv/loeper), the Octatrack's
  * rule: 16 scenes share a pool of locks {scene, track, slot, mode, value};

@@ -3,7 +3,7 @@
  *   ev_tick (order 40, after the register's): the stored note trigs from
  *     pvbase -> euc_tick; re-arm while stopped. A part with source SR reads
  *     pvturing's register (pv_register), or is silent without one.
- *   ev_step_gate: a track whose EUCL is on fires where its pattern has a hit.
+ *   ev_gen_trig: a track whose EUCL is on fires where its pattern has a hit.
  *   The Mod Menu entry: the page on EUCLID.
  *   The trig-key LEDs of a gated track (grid view): what fires in the loop
  *     playing, generated trigs blue, stored ones that stay silent half red
@@ -128,12 +128,13 @@ void euc_ev_tick(void *ctrl)
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
-int euc_ev_gate(int t, int step, int first, unsigned word)
+void euc_ev_trig(int t, int step, int first, unsigned *trig)
 {
-    (void)first; (void)word;
-    if (!inited)
-        return -1;
-    return euc_gate(t, step, pv_clocks[t].parity);
+    int fires;
+    (void)first;
+    if (!inited || (fires = euc_gate(t, step, pv_clocks[t].parity)) < 0)
+        return;                         /* EUCL off: the stored step */
+    *trig = fires ? *trig | PV_TRIG : *trig & ~PV_TRIG;
 }
 
 /* ---- the rhythm, for the register's PTCH (pv_rhythm) --------------------- */

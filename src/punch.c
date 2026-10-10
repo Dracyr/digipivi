@@ -248,6 +248,12 @@ static int pitch_one(unsigned act, int *out, int m, int n, int root)
     return m;
 }
 
+int punch_notes_active(int t)
+{
+    return (unsigned)t < PUNCH_TRACKS &&
+           (punch_active[t] & (PUNCH_ROW_BITS(PUNCH_ROW_PITCH) | PUNCH_BIT(PUNCH_HARMONIZE))) != 0;
+}
+
 const signed char *punch_notes(int t, const signed char *notes, int root)
 {
     signed char *b;

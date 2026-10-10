@@ -26,22 +26,14 @@
    "event": "ev_tick",
    "fn": "tur_ev_tick",
    "order": 30
+  },
+  {
+   "event": "ev_gen_notes",
+   "fn": "tur_ev_notes",
+   "order": 50
   }
  ],
  "contribute": [
-  {
-   "to": "ev_step_note",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:tur_ev_note",
-     0
-    ]
-   ]
-  },
   {
    "to": "pv_sections",
    "order": 10,

@@ -60,6 +60,8 @@ int punch_step(int t, int real, int len);
 unsigned punch_word(int t, unsigned word, int first);
 int punch_cond(int t, int outcome);
 const signed char *punch_notes(int t, const signed char *notes, int root);
+/* 1: punch_notes would change track t's notes now (a pitch row or harmonize effect runs) */
+int punch_notes_active(int t);
 int punch_velocity(int t, int v);
 int punch_lock(int t, int slot, int value);
 void punch_stop(void);

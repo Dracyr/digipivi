@@ -7,7 +7,7 @@ the engine (src/perform.c).
 
 FOLDER: a settled fwcheck work folder of a build with pvperform (the release, or pvbase +
 pvperform). SCRIPT: a key script (tools/keyscript.py). Every Nth audio block (default 15,
-~100 a second) the tool takes, at the entry of perform_block (pvbase's ev_audio_block), the
+~100 a second) the tool takes, at the entry of perform_block (pvbase's ev_render_params), the
 block's words as the firmware smoothed them (8 voices and the FX record, 79 each), the voice
 -> track table, and the fader, the knobs and the glide state in RAM; and at the controller
 stage the site's tail jump enters (0x4009c078), the words as pvperform left them; and which
@@ -50,6 +50,7 @@ CONTROLLERS = 0x4009c078                # the controller stage (src/dn1_144.h DN
 AFTER_AMP = 0x4009e11c                  # the ISR past the voices' amp envelopes (0x40096a8c)
 AMP_ENV, AMP_SILENT = 0x4138f2f0, 0x10000   # src/dn1_144.h DN_AMP_ENV, DN_AMP_SILENT
 STARTED_LAST = 0x80001f70               # DN_VOICE_STARTED_LAST
+VOICE_TRACK = 0x80003f8c     # src/dn1_144.h DN_VOICE_TRACK: s32[8], the track each voice plays
 VOICE_OUT = 0x80004110                  # each voice's 32 samples (s32), 128 bytes a voice
 HEARD = 1 << 16                         # a skipped voice's peak after its envelope must stay below (-90 dB)
 BLOCK_VOICE0 = 9                        # blk80 + 2 * (9 + 79 v + s)
@@ -100,7 +101,7 @@ def main():
         if st['blocks'] % every or not uc.mem_read(sym['pvperform:ready'], 4)[3]:
             return
         sp = u.reg_read(UC_M68K_REG_A7)
-        words, vt = u32(sp + 4), u32(sp + 8)
+        words, vt = u32(sp + 4), VOICE_TRACK
         st['pending'] = (rd(words, 2 * NWORDS), list(struct.unpack('>8i', rd(vt, 32))),
                          dict(compiled['now'], **settings(LIVE)), sounding(words))
 

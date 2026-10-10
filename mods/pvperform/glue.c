@@ -2,7 +2,7 @@
 /* pvperform: scenes and macros (src/perform.c) on pvbase's audio-block
  * event (src/pv.h; docs/findings/perform.md), and the PERFORM page.
  *
- * Audio interrupt: perform_block, ev_audio_block's handler: the engine on
+ * Audio interrupt: perform_block, ev_render_params' handler: the engine on
  *   the block's words, nothing else.
  * UI task (the one writer of the engine's settings):
  *   Mod Menu (hold a track key) > PERFORM opens the page, the only place the
@@ -267,8 +267,9 @@ static unsigned sounding(const short *words, const int *voice_track, unsigned bu
     return mask;
 }
 
-void perform_block(short *words, const int *voice_track)
+void perform_block(short *words)
 {
+    const int *voice_track = (const int *)DN_VOICE_TRACK;
     unsigned busy;
     if (ready && (busy = perform_plan()) != 0)
         perform_write(words, voice_track, sounding(words, voice_track, busy));

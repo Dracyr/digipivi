@@ -6,25 +6,21 @@
  * sorted by order, ending in 0), so a mod that is not installed is simply
  * not in them.
  *
- * Decisions (interrupt level, synth tracks 0-3; the first answer decides):
- *   ev_step_gate  does a step fire? Handlers in order until one returns
- *                 other than -1.
- *   ev_step_note  the 8 notes a fired step plays: handlers in order until
- *                 one returns non-0; else a generated trig (fired with no
- *                 stored note trig) plays the track's NOTE.
- * Filters (interrupt level, every track: synth 0-3 and MIDI 4-7; each
- * handler gets what the one before it returned, the first what the stock
- * step and the decisions made):
+ * The step fire (interrupt level, every track: synth 0-3 and MIDI 4-7), a
+ * stage at a time. A stage with two phases runs every generator (ev_gen_:
+ * what the step is; synth tracks) before every effect (ev_fire_: what is done
+ * to it), whatever their order. Each handler changes in place what the one
+ * before it left, the first what the stock step made; pvbase checks after
+ * each (docs/plans/upstream.md, docs/findings/punch.md):
  *   ev_fire_step  the step the fire reads (before anything reads it).
- *   ev_fire_word  the step word's bits 0-1 (note trig, lock trig) as fired.
+ *   ev_gen_trig, ev_fire_trig   the step's trig bits (note trig, lock trig).
  *   ev_fire_cond  a trig condition's or probability's outcome.
- *   ev_fire_notes the notes a fired note trig plays.
+ *   ev_gen_notes, ev_fire_notes the notes a fired note trig plays; a
+ *                 generated trig (no stored note trig) starts at the NOTE.
  *   ev_fire_vel   its velocity.
  *   ev_fire_locks parameter locks added to the step (synth tracks).
- * So a filter wraps the decisions: the rhythm and the register answer for
- * the step it reads, and it changes what they decided (docs/findings/punch.md).
  * Audio interrupt (once per audio block, ~1500 a second):
- *   ev_audio_block the block's sound parameter words, every voice and the
+ *   ev_render_params the block's sound parameter words, every voice and the
  *                 global FX, before the stock controllers and LFOs: each
  *                 handler in order changes what the one before it left
  *                 (pvperform; docs/findings/perform.md).
@@ -45,55 +41,49 @@
 #include "clock.h"
 #include "euc.h"
 
-#define PV_TRACKS 8                     /* clocks, lengths, filters; the decisions run for 0-3 */
+#define PV_TRACKS 8                     /* clocks, lengths, effects; the generators run for 0-3 */
 #define PV_SYNTH 4
 
-/* ---- the step decisions (interrupt level: lookups only, no firmware calls) ---- */
+/* ---- the step fire (interrupt level: lookups only, no firmware calls) ---- */
 
-/* step: the step the fire reads (ev_fire_step's); word: its word as read
- * (bit 0: a stored note trig); first: the trig test's read (the clock has
- * just seen the real step), 0: the fire path's second read. -> -1 no
- * opinion, 0 the step does not fire, 1 it fires. */
-typedef int (*pv_gate_fn)(int t, int step, int first, unsigned word);
-/* word: as fired (bit 0 set); generated: it fires with no stored note trig;
- * trk: the track's track_t. -> 8 notes (0 = none after the first), or 0. */
-typedef const signed char *(*pv_note_fn)(int t, int step, unsigned word, int generated,
-                                         const unsigned char *trk);
-extern const pv_gate_fn ev_step_gate[];
-extern const pv_note_fn ev_step_note[];
-
-/* ---- the fire filters (interrupt level: lookups only, no firmware calls) ---- */
+#define PV_TRIG 1u                      /* *trig bit 0: a note trig */
+#define PV_LOCK 2u                      /* bit 1: a lock trig; pvbase keeps only these two */
 
 /* step: the step to read so far (the first handler gets the real one,
  * pv_clocks[t].last); len: the track's length, 1..64. -> the step to read
  * (outside 0..len-1: step). */
-typedef int (*pv_step_fn)(int t, int step, int len);
-/* word: the step word, bits 0-1 as decided so far; first: as for
- * pv_gate_fn. -> the word: pvbase takes its bits 0-1. The two reads of a
- * step must get the same answer. */
-typedef unsigned (*pv_word_fn)(int t, int step, int first, unsigned word);
-/* pass: 1 the step's trig condition passed, 0 it failed, -1 a probability
- * not asked yet. -> 1 or 0, or -1: the probability decides. */
-typedef int (*pv_cond_fn)(int t, int step, int pass);
-/* notes: the 8 notes the step plays so far (byte 0 the note, -1 none;
- * bytes 1-7 not 0 add intervals to it: a chord); trk: the track's track_t.
- * -> the 8 notes: notes itself, or a buffer of the handler's own. */
-typedef const signed char *(*pv_notes_fn)(int t, int step, const signed char *notes,
-                                          const unsigned char *trk);
-/* velocity 0..127 -> the velocity (clamped to 0..127) */
-typedef int (*pv_vel_fn)(int t, int step, int velocity);
+typedef int (*pv_fire_step_fn)(int t, int step, int len);
+/* step: the step the fire reads; *trig: its bits so far (the first
+ * generator gets the stored step's); first: the trig test's read (the clock
+ * has just seen the real step), 0: the fire path's second read. Both reads
+ * of a step must get the same answer. */
+typedef void (*pv_gen_trig_fn)(int t, int step, int first, unsigned *trig);
+typedef void (*pv_fire_trig_fn)(int t, int step, int first, unsigned *trig);
+/* *pass: 1 the step's trig condition passed, 0 it failed, -1 a probability
+ * not asked yet; leave -1 and the probability decides. */
+typedef void (*pv_fire_cond_fn)(int t, int step, int *pass);
+/* notes: pvbase's buffer, the 8 notes the step plays so far (byte 0 the
+ * note, -1 none; bytes 1-7 not 0 add intervals to it: a chord); the first
+ * generator gets the stored notes, or the track's NOTE alone for a
+ * generated trig (it fires with no stored note trig). */
+typedef void (*pv_gen_notes_fn)(int t, int step, int generated, signed char notes[8]);
+typedef void (*pv_fire_notes_fn)(int t, int step, signed char notes[8]);
+/* *velocity: 0..127 (pvbase clamps after each handler) */
+typedef void (*pv_fire_vel_fn)(int t, int step, int *velocity);
 /* a parameter lock: the synth's parameter slot and its 8.8 value */
 struct pv_lock { unsigned short slot; short value; };
 #define PV_LOCKS 8                      /* added per step, by all handlers */
 /* out: room free entries. -> the entries written (a later one wins a slot; one outside
  * 0..PV_SLOTS-1 is dropped) */
-typedef int (*pv_locks_fn)(int t, int step, struct pv_lock *out, int room);
-extern const pv_step_fn ev_fire_step[];
-extern const pv_word_fn ev_fire_word[];
-extern const pv_cond_fn ev_fire_cond[];
-extern const pv_notes_fn ev_fire_notes[];
-extern const pv_vel_fn ev_fire_vel[];
-extern const pv_locks_fn ev_fire_locks[];
+typedef int (*pv_fire_locks_fn)(int t, int step, struct pv_lock *out, int room);
+extern const pv_fire_step_fn ev_fire_step[];
+extern const pv_gen_trig_fn ev_gen_trig[];
+extern const pv_fire_trig_fn ev_fire_trig[];
+extern const pv_fire_cond_fn ev_fire_cond[];
+extern const pv_gen_notes_fn ev_gen_notes[];
+extern const pv_fire_notes_fn ev_fire_notes[];
+extern const pv_fire_vel_fn ev_fire_vel[];
+extern const pv_fire_locks_fn ev_fire_locks[];
 
 /* ---- the audio block (audio interrupt: lookups and arithmetic, no firmware calls) ---- */
 
@@ -104,9 +94,10 @@ extern const pv_locks_fn ev_fire_locks[];
  * words[PV_SLOTS * v + s], the global FX's slot s at words[PV_SLOTS *
  * PV_FX_RECORD + s]. The firmware refills them from its smoothing every
  * block, so a change lasts one block and never accumulates; the kit is not
- * touched. voice_track[v]: the track voice v plays (0-3; else none). */
-typedef void (*pv_block_fn)(short *words, const int *voice_track);
-extern const pv_block_fn ev_audio_block[];
+ * touched. The track voice v plays: DN_VOICE_TRACK (core-dn1 3.1's
+ * fw_voice_track). */
+typedef void (*pv_render_params_fn)(short *words);
+extern const pv_render_params_fn ev_render_params[];
 
 /* ---- the key LEDs (UI task) ---- */
 

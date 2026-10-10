@@ -51,7 +51,7 @@ pv_site_mread:
         lea     16(%sp), %sp
         rts
 
-| ---- the step word (ev_step_gate, ev_fire_word) -------------------------
+| ---- the step word (ev_gen_trig, ev_fire_trig) --------------------------
 
 | d0 = a step word, d1 = 1 on the first read of a step, 0 on the second;
 | 4(sp) = the step, 8(sp) = the track (pushed by the caller).
@@ -222,7 +222,7 @@ pv_site_mprob:
         move.l  %d0, 4(%sp)
         rts
 
-| ---- notes (ev_step_note, ev_fire_notes) --------------------------------
+| ---- notes (ev_gen_notes, ev_fire_notes) --------------------------------
 
 | 0x4009461e, over `lea (a3,d0.l),a1; clr.l d0` (d0 = 976t + 8*step; the
 | loop after it reads the step's notes at a1 + 0x1c0 + i, i = 0..7). d0,
@@ -331,7 +331,7 @@ pv_site_leds:
         addq.l  #4, %sp
         jmp     VIEWLEDS
 
-| ---- the audio block (ev_audio_block; the audio interrupt) ----------------
+| ---- the audio block (ev_render_params; the audio interrupt) --------------
 
 | 0x4009dba0, over `jsr CONTROLLERS` (the audio ISR's controller stage; its
 | argument, blk + 80, the block's smoothed parameter words, is at 4(sp)):
@@ -341,7 +341,7 @@ pv_site_leds:
 | jump: this runs ~1500 times a second.
         .globl  pv_site_block
 pv_site_block:
-        tst.l   ev_audio_block
+        tst.l   ev_render_params
         beq.s   1f
         move.l  4(%sp), -(%sp)          | blk + 80
         jsr     pv_block

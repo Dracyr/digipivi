@@ -6,7 +6,7 @@ docs/plans/split.md. The firmware routines' exports are in docs/plans/fwlib.md.
 
 ## Why
 
-Five mods of ours share 16 step-fire sites, a key-LED site and an audio-block site through
+Five mods of ours share 15 step-fire sites, a key-LED site and an audio-block site through
 pvbase. elekloader refuses two mods on one site, so today any other sequencer mod is locked out
 by pvbase, and ours are locked out by any mod that patches the fire first. A home for these
 sites upstream lets other people's mods compose with ours.
@@ -19,15 +19,15 @@ sites upstream lets other people's mods compose with ours.
 | `ev_key_leds` | core-dn1 | one UI site, for any mod that shows state on the keys, as `ev_draw` |
 | `ev_render_params` (our `ev_audio_block`) | core-dn1 | one render site, the parameter words beside 3.1's `ev_render_voices` samples |
 | `core_menu_show`: the Mod Menu from a key handler | core-dn1 | core's menu; 3.1's `core_menu_open` works only from an entry's open() |
-| the step fire's events, the step clock, the pattern's per-track facts, re-arm | `seq-events`, a shared mod in elekloader's `mods/` | 16 sites and ~2.1 KB that only sequencer mods need; machine-pages is the precedent |
+| the step fire's events, the step clock, the pattern's per-track facts, re-arm | `seq-events`, a shared mod in elekloader's `mods/` | 15 sites and ~2.5 KB that only sequencer mods need; machine-pages is the precedent |
 | the SEQUENCER page frame (`pv_sections`, the popup, `seqpage_*`), `pv_register`, `pv_func_held` | ours, pvbase | our UI framework and our mods' own protocol |
 | a voice's audibility (perform.md: started and released masks, envelope phase and level) | ours, pvperform | one user; 3.1's `fw_gate_on` covers the started mask |
 
 pvbase then keeps the page frame and requires `seq-events`.
 
-**Size [D]** (pvbase 0.11, -Os, gcc-nm): the C dispatch (`pv_step`, `pv_gate`, `pv_cond`,
-`pv_prob`, `pv_notes`, `pv_vel`, `pv_locks`) 1010 bytes, the 16 sites' assembly ~660, the clock
-68, the pattern tick 370; ~100 bytes of RAM. In core-dn1 that is +45% on 3.2's 4508 bytes of
+**Size [V]**: seq-events (elekloader branch `seq-events`, ebc1d84) is 2476 bytes of code and
+172 of RAM, pvbase 0.11's fire half about the same (gcc-nm: dispatch 1010, the sites' assembly
+~660, the clock 68, the pattern reads 370). In core-dn1 that is +55% on 3.2's 4508 bytes of
 `.run` for every Digitone build; in a mod, only for builds that want it.
 
 ## Order: two phases, not order ranges
@@ -88,7 +88,8 @@ The exports: fwlib.md's table, as `fw_` names in fw.s and core3.h.
 
 ```c
 /* The Digitone mk1's step fire as events. Interrupt level (the sequencer's): keep it short, no
- * firmware calls. track 0-3 synth, 4-7 MIDI. Two phases: every ev_gen_ handler of a stage runs before
+ * firmware calls. Tracks: the SQ_AUDIO audio tracks first, then MIDI, SQ_TRACKS in all (Digitone: 4 + 4;
+ * Digitakt mk1: 8 + 8). Two phases: every ev_gen_ handler of a stage runs before
  * every ev_fire_ handler. Each handler changes in place what the one before left; the owner checks
  * after each. first: 1 at the trig test, 0 at the fire's second read; both reads of a step must get
  * the same answer. */
@@ -109,22 +110,24 @@ typedef void (*ev_fire_cond_fn)(int32_t track, int32_t step, int32_t *pass);
 /* what it plays: notes[0] the note (-1 none), [1..7] intervals added to it (a chord). The owner's
  * buffer: the stored notes, or the track's NOTE for a generated trig (it fires with no stored note
  * trig; the owner computes that). */
-typedef void (*ev_gen_notes_fn)(int32_t track, int32_t step, int32_t generated, int8_t notes[8]);
-typedef void (*ev_fire_notes_fn)(int32_t track, int32_t step, int8_t notes[8]);
+typedef void (*ev_gen_notes_fn)(int32_t track, int32_t step, int32_t generated, int8_t notes[SQ_NOTES]);
+typedef void (*ev_fire_notes_fn)(int32_t track, int32_t step, int8_t notes[SQ_NOTES]);  /* DN 8, DT 4 */
 
 /* the velocity, 0-127 */
 typedef void (*ev_fire_vel_fn)(int32_t track, int32_t step, int32_t *vel);
 
-/* locks added to the step (synth tracks): -> entries written to out, at most room. The owner drops a
- * slot outside 0-78; of a slot written twice, the later wins. */
+/* locks added to the step (audio tracks): -> entries written to out, at most room. The owner drops a
+ * slot outside 0..SQ_SLOTS-1 (DN 79); of a slot written twice, the later wins. */
 struct sq_lock { uint16_t slot; int16_t value; };   /* the sound slot, 8.8 */
 typedef int32_t (*ev_fire_locks_fn)(int32_t track, int32_t step, struct sq_lock *out, int32_t room);
 
 /* the clock, at interrupt level */
-struct sq_clock { int16_t last; uint8_t parity, _pad; }; /* the last real step; parity flips on a wrap */
+/* the parity is written before the step, each as a whole word (one writer: the fire) */
+struct sq_clock { volatile uint32_t parity; volatile uint32_t last; };   /* last: SQ_CLOCK_NONE before
+                                                                          * a step; parity flips on a wrap */
 extern struct sq_clock sq_clock[8];
 
-/* the active pattern's track 0-7, read when called: UI task or interrupt level, a few loads.
+/* the active pattern's track 0..SQ_TRACKS-1, read when called: UI task or interrupt level, a few loads.
  * Fills at most size bytes (a mod built against a shorter struct gets its fields).
  * -> 0, or -1: no pattern yet (out untouched) */
 struct sq_track {
@@ -146,13 +149,20 @@ Where each stage's handlers run, per fire (1.44 sites as pvbase's):
 | stage | phases | sites |
 |---|---|---|
 | step | fire | 0x40094532 synth, 0x400948d4 MIDI |
-| trig | gen (synth), fire | 0x40094580, 0x400945f2 synth; 0x40094926, 0x4009499c MIDI |
+| trig | gen, fire | 0x40094580, 0x400945f2 synth; 0x40094926, 0x4009499c MIDI |
 | cond | fire | 0x400945d4, 0x400945de synth; 0x4009497a, 0x40094984 MIDI |
-| notes | gen (synth), fire | 0x4009461e synth, 0x400949c4 MIDI |
+| notes | gen, fire | 0x4009461e synth, 0x400949c4 MIDI |
 | vel | fire | 0x4009480a synth, 0x40094bc2 MIDI |
 | locks | fire (synth) | 0x400947ce |
 
+pvbase runs the generators on the synth tracks only; seq-events on every track (a generated MIDI
+trig fires as a stored one, and both firmwares' re-arm takes any track: digiemu, 1.44 and DT 1.54).
+Locks stay synth-only: a MIDI lock is a CC, not a sound slot.
+
 ### From pvbase's API
+
+pvbase has the shapes and event names (step 2); the `sq_` names and `seq-events` wait for the
+split from pvbase.
 
 | pvbase 0.11 | seq-events |
 |---|---|
@@ -172,7 +182,7 @@ Where each stage's handlers run, per fire (1.44 sites as pvbase's):
 
 **Memory safety.** No MMU: the owner's checks are the only protection.
 - The owner's buffers remove the one answer it cannot check: a returned pointer (to a dead
-  frame, to anything). A handler can still write past `notes[8]`.
+  frame, to anything). A handler can still write past `notes[SQ_NOTES]`.
 - The owner copies stored notes before any handler sees them: a pointer into the pattern
   would let an effect change the saved pattern.
 - Checks after each handler (the trig masked, the step, the velocity clamped), so a handler
@@ -188,9 +198,10 @@ Where each stage's handlers run, per fire (1.44 sites as pvbase's):
   (docs/findings/dt1-154-sequencer.md) unchanged.
 - Once released, the signatures are frozen: a change is a new table.
 
-**Code size and cost.** Changing in place costs a load and a store per handler and an 8-byte
-copy for the notes when a handler is subscribed; dropping the first-answer loops saves about as
-much. Within `tests/cost-fires.ceil`'s margins (`pv_notes` 1016 of 1220).
+**Code size and cost [V]** (`tools/costprobe.py`, pvbase with pvpunch's effects latched): the
+notes now go through the owner's buffer, copied in and compared out, and each outcome is checked
+after every handler: `pv_notes` 1016 -> 1754 executed bytes a fired note trig, `pv_cond` 152 ->
+186, `pv_prob` 128 -> 182; the rest within their ceilings. Once per fired step, at most.
 
 ## Steps
 
@@ -209,6 +220,9 @@ much. Within `tests/cost-fires.ceil`'s margins (`pv_notes` 1016 of 1220).
 
 ## Open
 
+- [O] The Digitakt mk1 (1.53, 1.54): the same `seq.h` names in `digitakt-mk1/`, its sizes as
+  constants; the fire sites are being found (docs/findings/dt1-fire.md), a follow-up pull request.
+
 - [O] The generator phase for velocity and locks now, or when a mod needs it.
 - [O] `sq_rearm` in `seq-events`: it writes the sequencer while stopped (0x40094be2), a site of
   its own.
@@ -219,7 +233,7 @@ much. Within `tests/cost-fires.ceil`'s margins (`pv_notes` 1016 of 1220).
 
 ## Evidence
 
-pvbase 0.11 owns all 16 sites; pveuclid, pvturing and pvpunch use the events and patch nothing
+pvbase 0.11 owns all 15 fire sites; pveuclid, pvturing and pvpunch use the events and patch nothing
 of the fire. With none installed the fires play as stock (the base set's goldens unchanged);
 `tools/abicheck.py` checks each site keeps the registers, SR and stack its caller relies on;
 `tools/punchcheck.py`, livecheck and srcheck check the fires against models

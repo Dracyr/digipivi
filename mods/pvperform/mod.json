@@ -41,35 +41,19 @@
    "event": "ev_draw",
    "fn": "perform_draw",
    "order": 92
+  },
+  {
+   "event": "ev_render_params",
+   "fn": "perform_block",
+   "order": 50
+  },
+  {
+   "event": "ev_key_leds",
+   "fn": "perform_leds",
+   "order": 55
   }
  ],
  "contribute": [
-  {
-   "to": "ev_audio_block",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:perform_block",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_key_leds",
-   "order": 55,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:perform_leds",
-     0
-    ]
-   ]
-  },
   {
    "to": "core_projdata",
    "order": 50,

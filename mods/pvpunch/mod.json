@@ -36,100 +36,44 @@
    "event": "ev_draw",
    "fn": "punch_draw",
    "order": 95
+  },
+  {
+   "event": "ev_fire_step",
+   "fn": "punch_ev_step",
+   "order": 50
+  },
+  {
+   "event": "ev_fire_trig",
+   "fn": "punch_ev_trig",
+   "order": 50
+  },
+  {
+   "event": "ev_fire_cond",
+   "fn": "punch_ev_cond",
+   "order": 50
+  },
+  {
+   "event": "ev_fire_notes",
+   "fn": "punch_ev_notes",
+   "order": 50
+  },
+  {
+   "event": "ev_fire_vel",
+   "fn": "punch_ev_vel",
+   "order": 50
+  },
+  {
+   "event": "ev_fire_locks",
+   "fn": "punch_ev_locks",
+   "order": 50
+  },
+  {
+   "event": "ev_key_leds",
+   "fn": "punch_leds",
+   "order": 50
   }
  ],
  "contribute": [
-  {
-   "to": "ev_fire_step",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_step",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_fire_word",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_word",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_fire_cond",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_cond",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_fire_notes",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_notes",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_fire_vel",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_vel",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_fire_locks",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_ev_locks",
-     0
-    ]
-   ]
-  },
-  {
-   "to": "ev_key_leds",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:punch_leds",
-     0
-    ]
-   ]
-  },
   {
    "to": "core_projdata",
    "order": 45,

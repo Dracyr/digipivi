@@ -4,7 +4,7 @@
  *   ev_tick (order 30, before a rhythm reads the register): the track's
  *     NOTE and keyboard, the lengths from pvbase -> tur_tick; re-arm while
  *     stopped; a stop -> tur_stop.
- *   ev_step_note: the register's note for the trigs PTCH picks (ABS, WALK:
+ *   ev_gen_notes: the register's note for the trigs PTCH picks (ABS, WALK:
  *     a rhythm's generated trigs, every trig on a track with none; ABS+,
  *     WALK+: every trig; its locks kept, a chord made one note).
  *   pv_register: the register for a rhythm's SR parts and freeze.
@@ -26,7 +26,6 @@ static unsigned entropy(void)
 }
 
 static int inited, was_stopped;
-static signed char notes[PV_SYNTH][8];
 unsigned tur_played;                    /* notes given (tests) */
 
 /* ---- project data ------------------------------------------------------- */
@@ -111,23 +110,21 @@ static int rhythm_on(int t)
     return r && r->on(t);
 }
 
-const signed char *tur_ev_note(int t, int step, unsigned word, int generated, const unsigned char *trk)
+void tur_ev_notes(int t, int step, int generated, signed char notes[8])
 {
     int mode, n, i;
-    (void)word; (void)trk;
     if ((unsigned)t >= PV_SYNTH || !inited)
-        return 0;
+        return;
     mode = tur_tracks[t].reg.pitch;
     if (mode == TUR_PITCH_OFF || (!tur_pitch_all(mode) && !generated && rhythm_on(t)))
-        return 0;                       /* a stored trig among a rhythm's keeps its own notes */
+        return;                         /* a stored trig among a rhythm's keeps its own notes */
     n = tur_note(t, pv_clocks[t].parity, step);
     if (n < 0)
-        return 0;
-    notes[t][0] = (signed char)n;
+        return;
+    notes[0] = (signed char)n;
     for (i = 1; i < 8; i++)
-        notes[t][i] = 0;                /* as a stock single-note trig */
+        notes[i] = 0;                   /* as a stock single-note trig */
     tur_played++;
-    return notes[t];
 }
 
 /* ---- the register, for a rhythm ----------------------------------------- */

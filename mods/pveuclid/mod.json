@@ -35,22 +35,14 @@
    "event": "ev_tick",
    "fn": "euc_ev_tick",
    "order": 40
+  },
+  {
+   "event": "ev_gen_trig",
+   "fn": "euc_ev_trig",
+   "order": 50
   }
  ],
  "contribute": [
-  {
-   "to": "ev_step_gate",
-   "order": 50,
-   "data": "00000000",
-   "relocs": [
-    [
-     0,
-     "abs32",
-     "sym:euc_ev_gate",
-     0
-    ]
-   ]
-  },
   {
    "to": "pv_rhythm",
    "order": 50,

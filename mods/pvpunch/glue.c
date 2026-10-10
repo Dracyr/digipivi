@@ -3,7 +3,7 @@
  * pvbase's fire filters (src/pv.h; docs/findings/punch.md).
  *
  * Interrupt level (pvbase's step fires, every track): the handlers of
- *   ev_fire_step, ev_fire_word, ev_fire_cond, ev_fire_notes, ev_fire_vel and
+ *   ev_fire_step, ev_fire_trig, ev_fire_cond, ev_fire_notes, ev_fire_vel and
  *   ev_fire_locks. They read the transport and call punch.c, nothing else;
  *   while stopped they reset the engine and change nothing.
  * UI task (the one writer of punch_want and punch_conf):
@@ -117,34 +117,38 @@ int punch_ev_step(int t, int step, int len)
     return punch_step(t, step, len);
 }
 
-unsigned punch_ev_word(int t, int step, int first, unsigned word)
+void punch_ev_trig(int t, int step, int first, unsigned *trig)
 {
     (void)step;
-    if (!ready || !playing())
-        return word;
-    return punch_word(t, word, first);
+    if (ready && playing())
+        *trig = punch_word(t, *trig, first);
 }
 
-int punch_ev_cond(int t, int step, int pass)
+void punch_ev_cond(int t, int step, int *pass)
 {
     (void)step;
-    return ready ? punch_cond(t, pass) : pass;
+    if (ready)
+        *pass = punch_cond(t, *pass);
 }
 
-const signed char *punch_ev_notes(int t, int step, const signed char *notes, const unsigned char *trk)
+void punch_ev_notes(int t, int step, signed char notes[8])
 {
+    struct pv_track_info info;
     const signed char *n;
+    int i;
     (void)step;
-    if (!ready)
-        return notes;
-    n = punch_notes(t, notes, trk[DN_TR_KB_ROOT]);
-    return n ? n : notes;
+    if (!ready || !punch_notes_active(t) || pv_track_info(t, &info, sizeof info))
+        return;                         /* the key only when an effect will read it */
+    if ((n = punch_notes(t, notes, info.root)) != 0)
+        for (i = 0; i < 8; i++)
+            notes[i] = n[i];
 }
 
-int punch_ev_vel(int t, int step, int v)
+void punch_ev_vel(int t, int step, int *v)
 {
     (void)step;
-    return ready ? punch_velocity(t, v) : v;
+    if (ready)
+        *v = punch_velocity(t, *v);
 }
 
 int punch_ev_locks(int t, int step, struct pv_lock *out, int room)

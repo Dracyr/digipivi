@@ -4,9 +4,12 @@
 # Raise one only for a deliberate change, in its commit, with the reason.
 pv_step      820    # 682: the step load, every step of every track: the clock, the step read (repeat etc.)
 pv_gate      705    # 588: both reads of the step word: the rhythm's gate, then the density row
-pv_cond      185    # 152: after a trig condition
-pv_prob      155    # 128: before a probability
-pv_notes    1220    # 1016: a fired note trig's notes: the register's, then the pitch row
+pv_cond      225    # 186 (was 152): after a trig condition; the outcome changed in place and checked
+                    # after each handler (the upstream API, docs/plans/upstream.md)
+pv_prob      220    # 182 (was 128): before a probability; as pv_cond
+pv_notes    2100    # 1754 (was 1016): a fired note trig's notes: the register's, then the pitch row;
+                    # now in pvbase's buffer, copied in and compared out (no handler gets a pointer
+                    # into the pattern or returns one), and the key read when a pitch effect runs
 pv_vel       210    # 176: its velocity (the ramp)
 pv_locks     635    # 528: its locks (dub throw, FM shock)
 pv_leds     2150    # 1794: the key-LED frame (UI): the page's keys, FX mode's trig keys, T1-T4, MIDI
