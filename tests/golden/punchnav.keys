@@ -29,7 +29,7 @@ tap AMP
 steps 4
 snap peek
 turn A +3
-steps 4
+steps 8                     # the detents land while steps run: snap once they all have
 snap peek-knob
 press 1
 steps 6
