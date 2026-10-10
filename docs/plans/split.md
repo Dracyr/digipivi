@@ -174,8 +174,8 @@ suite is `make emu` (goldens per feature + model checks, release build).
   only when the rhythm descriptor is present.
 - The c20 fallback (core 2.0a) has no project data or Mod Menu: drop it for
   the split, or keep it frozen at 0.9.
-- **Upstream** (PV will open a PR or discussion): see below. pvbase
-  implements the events exactly as proposed, so the switch is local to it.
+- **Upstream** (PV will open a PR or discussion): docs/plans/upstream.md. pvbase
+  is to take the proposed API, so the switch is local to it.
 - Per-pattern storage (in research) would change where each mod keeps its
   settings, not the split.
 
@@ -184,68 +184,6 @@ suite is `make emu` (goldens per feature + model checks, release build).
 - No save compatibility at all (PV). Names (PV): pvbase / pveuclid / pvturing. The c20 fallback stays
   frozen at 0.9.
 
-## Upstream: step-fire events for core-dn1 (draft for a PR or discussion)
+## Upstream
 
-Status (2026-10-08): elekloader is at core-dn1 3.0 (69707b3, unreleased;
-2.3 a pre-release). Neither has a step-fire event; no core site and no
-shop mod (digihealth 1.1, digitables 1.3, both 1.43 only) overlaps ours.
-3.0's `fw_*` exports are data and routines, not sites: they cannot change
-what the stock fire plays.
-
-**Problem.** Mods that change what the sequencer plays (generators,
-probability, ratchets, melody, performance effects) all need the same
-instructions of the step fire. elekloader refuses two mods on one site, so
-the first such mod locks out the rest, and mods that should cooperate (a
-rhythm, a melody, effects over both) cannot be separate.
-
-**Proposal.** One owner of the step fire offers it as events: either
-core-dn1, like `ev_tick`, or a shared mod that owns the sites and declares
-the tables, as machine-pages does on the Digitakt (core 3.0, #57,
-`ev_render_voices`). pvbase is that mod today. Handlers run at interrupt
-level (the sequencer's step fire): short, no firmware calls; new for core
-events and to be stated in the docs.
-
-Two kinds of event, tables sorted by `order`:
-
-- **Decisions** (synth tracks 0-3; the first answer decides).
-- **Filters** (every track: synth 0-3, MIDI 4-7; each handler gets what the
-  one before returned, the first what the stock step and the decisions
-  made). A filter wraps the decisions: generators answer for the step it
-  reads, effects change what they decided.
-
-| event | handler -> result | sites (1.44) |
-|---|---|---|
-| `ev_step_gate` | `int (t, step, first, word)` -> -1 no opinion, 0 no fire, 1 fire | 0x40094580 (trig test), 0x400945f2 (fire path) |
-| `ev_step_note` | `const s8 *(t, step, word, generated, trk)` -> 8 notes, or 0 | 0x4009461e |
-| `ev_fire_step` | `int (t, step, len)` -> the step to read | 0x40094532 synth, 0x400948d4 MIDI |
-| `ev_fire_word` | `unsigned (t, step, first, word)` -> bits 0-1 (note, lock trig) | as `ev_step_gate`; MIDI 0x40094926, 0x4009499c |
-| `ev_fire_cond` | `int (t, step, pass)` -> 1, 0, or -1 (the probability decides) | 0x400945d4, 0x400945de synth; 0x4009497a, 0x40094984 MIDI |
-| `ev_fire_notes` | `const s8 *(t, step, notes, trk)` -> 8 notes | 0x4009461e synth, 0x400949c4 MIDI |
-| `ev_fire_vel` | `int (t, step, vel)` -> 0..127 | 0x4009480a synth, 0x40094bc2 MIDI |
-| `ev_fire_locks` | `int (t, step, struct pv_lock *out, room)` -> entries written | 0x400947ce synth |
-| `ev_key_leds` | `void (mgr)`, UI task, before the stock views (first setter wins) | 0x40018332 (1.43: same address) |
-
-The owner keeps the firmware's layouts: a lock filter returns (slot, 8.8)
-pairs and the owner writes the event's list; a word answer is masked to
-bits 0-1, a step outside 0..len-1 ignored, velocity clamped. A fire with no
-stored note trig (a generated one) plays the track's NOTE, MIDI too.
-Handler types, as built: src/pv.h.
-
-Optionally the owner exports, per track:
-
-- **a step clock** (`struct live_clock`: the last step and a parity that
-  flips on a wrap), advanced by the real step before the filters, so mods
-  agree on which loop plays and a remap moves no loop;
-- **the pattern's per-track data** (`core_patdata`: length, NOTE, keyboard
-  scale and root, stored note trigs), read each UI tick.
-
-**Open.** The 1.43 addresses of the filter sites (the decision sites were
-0x40094560 / 0x400945d2 / 0x400945fe; the rest not looked up).
-
-**Evidence.** pvbase 0.11 (mods/pvbase, commit 0a8c332d) owns all 16
-sites; pveuclid, pvturing and pvpunch use the events and patch nothing of
-the fire. With none installed the fires play as stock (the base set's
-goldens unchanged); `tools/abicheck.py` checks every site keeps the
-registers, SR and stack its caller relies on; `tools/punchcheck.py`,
-livecheck and srcheck check the fires against models
-(docs/findings/punch.md, split.md).
+The step-fire events' proposal for elekloader: docs/plans/upstream.md.

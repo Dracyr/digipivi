@@ -39,7 +39,8 @@ constants in `src/dn1_144.h`), anything only one of our mods touches.
 ## Steps
 
 1. Propose the exports to elekloader (an issue or a PR to `mods/core-dn1/fw.s`, both OS
-   versions' values, `core3.h`), with our verification (`tools/fwlibcheck.py`'s random calls).
+   versions' values, `core3.h`), with our verification (`tools/fwlibcheck.py`'s random calls):
+   upstream.md, step 4.1.
 2. Meanwhile our remaining addresses stay where they are.
 3. When a core with them lands: move to it as core30.md did (fetch-refs, build-mod, the
    gauntlet), drop `src/fwlib144.h`'s addresses, `src/shift64.c` and the remaining cflags.
