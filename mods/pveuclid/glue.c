@@ -100,8 +100,12 @@ void euc_pd_loaded(int found)
 const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE, euc_pd_data, euc_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
+static int lens[PV_SYNTH];              /* the tracks' lengths at the last tick with a pattern */
+static int have_pattern;                /* the last tick had one: the LED hook reads this */
+
 void euc_ev_tick(void *ctrl)
 {
+    struct pv_track_info info;
     int t;
     (void)ctrl;
     if (!inited)
@@ -111,11 +115,16 @@ void euc_ev_tick(void *ctrl)
         pd_gen1 = euc_gen + 1;
         pdb_store(&pd);
     }
-    if (!pv_ready)
-        return;
+    have_pattern = 0;
+    for (t = 0; t < PV_SYNTH; t++) {
+        if (pv_track_info(t, &info, sizeof info))
+            return;                     /* no pattern yet */
+        lens[t] = info.len;
+    }
+    have_pattern = 1;
     for (t = 0; t < PV_SYNTH; t++)      /* a TRK source: only a change rebuilds */
-        euc_set_stored(t, pv_stored[t]);
-    pv_rearm(euc_tick(pv_lens));
+        euc_set_stored(t, pv_stored(t));
+    pv_rearm(euc_tick(lens));
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
@@ -165,7 +174,7 @@ int euc_led_trig(void *trk, int step)
 {
     int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on, colour;
     void *mgr;
-    if (!inited || !pv_ready || !IN_DDR(trk))
+    if (!inited || !have_pattern || !IN_DDR(trk))
         return stored;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
     if ((unsigned)t >= PV_SYNTH || (unsigned)step >= 64 || !euc_get(t, EP_ON))
@@ -217,7 +226,7 @@ int euc_freeze(int t)
     if (*(unsigned char **)(tobj + DN_OBJ_DATA_OFF) != trk || *(int *)(tobj + DN_TRACK_OBJ_INDEX_OFF) != t)
         return -1;
     len = euc_snapshot(t, &m, &next);
-    if (len != pv_lens[t])
+    if (len != lens[t])
         return -1;                      /* built for another length: the next tick fixes it */
     par = pv_clocks[t].parity & 1;
     repl = r && tur_pitch_all(r->pitch(t));

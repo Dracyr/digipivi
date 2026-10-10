@@ -75,9 +75,12 @@ void tur_pd_loaded(int found)
 const struct core_projdata tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE, tur_pd_data, tur_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
+int tur_master;                         /* the master length the engine was given (tools/srcheck.py) */
+
 void tur_ev_tick(void *ctrl)
 {
-    int t, stopped;
+    struct pv_track_info info;
+    int lens[PV_SYNTH], t, stopped;
     (void)ctrl;
     if (!inited)
         init();
@@ -85,17 +88,19 @@ void tur_ev_tick(void *ctrl)
         pd_gen1 = tur_gen + 1;
         pdb_store(&pd);
     }
-    if (!pv_ready)
-        return;
     for (t = 0; t < PV_SYNTH; t++) {    /* only a change rebuilds */
-        tur_set_note(t, pv_note[t]);
-        tur_set_kbd(t, pv_kscale[t], pv_kroot[t]);
+        if (pv_track_info(t, &info, sizeof info))
+            return;                     /* no pattern yet */
+        lens[t] = info.len;
+        tur_master = info.master;
+        tur_set_note(t, info.note);
+        tur_set_kbd(t, info.scale, info.root);
     }
     stopped = pv_stopped();
     if (stopped && !was_stopped)
         tur_stop();
     was_stopped = stopped;
-    pv_rearm(tur_tick(pv_lens, pv_master));
+    pv_rearm(tur_tick(lens, tur_master));
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */

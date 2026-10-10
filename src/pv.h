@@ -35,9 +35,9 @@
  *   pv_rhythm     a rhythm (pveuclid): struct pv_rhythm.
  *
  * pvbase also keeps the step clocks (advanced at every step of every track,
- * by the real step, whatever is installed) and per track what the
- * firmware's pattern says (length, NOTE, keyboard, stored note trigs), read
- * each UI tick. */
+ * by the real step, whatever is installed) and reads per track what the
+ * firmware's pattern says (length, NOTE, keyboard, stored note trigs) when
+ * asked: no copy, so a fire never sees an older pattern's key. */
 #ifndef PV_H
 #define PV_H
 
@@ -117,14 +117,23 @@ extern const pv_leds_fn ev_key_leds[];
 /* ---- the clock and the pattern (UI task; the clock also at interrupt level) ---- */
 
 extern struct live_clock pv_clocks[PV_TRACKS];
-extern int pv_lens[PV_TRACKS];          /* each track's length, 1..64 */
-extern int pv_master;                   /* the steps after which the pattern restarts (normal
+/* the active pattern's track t (0..7), read when called: UI task or
+ * interrupt level, a few loads. Fills at most size bytes of out (a mod built
+ * against a shorter struct gets its fields). -> 0, or -1: no pattern yet (out
+ * untouched). */
+struct pv_track_info {
+    int len;                            /* 1..64, as it plays now */
+    int master;                         /* the steps after which the pattern restarts (normal
                                          * mode: the length), 0 never (per-track mode INF) */
-extern unsigned char pv_note[PV_SYNTH]; /* NOTE (track_t + 0x3c0) */
-extern signed char pv_kscale[PV_SYNTH]; /* keyboard SCALE (+0x3ce): -1 chromatic, 0..34 */
-extern unsigned char pv_kroot[PV_SYNTH];/* keyboard ROOT (+0x3cb), a MIDI note */
-extern gen_mask pv_stored[PV_SYNTH];    /* stored note trigs, bit s = step s */
-extern int pv_ready;                    /* the above hold a pattern (this tick) */
+    unsigned char note;                 /* NOTE (track_t + 0x3c0) */
+    unsigned char root;                 /* keyboard ROOT (+0x3cb), a MIDI note */
+    signed char scale;                  /* keyboard SCALE (+0x3ce): -1 chromatic, 0..34 */
+    unsigned char pad;
+};
+int pv_track_info(int t, struct pv_track_info *out, unsigned size);
+/* track t's stored note trigs, bit s = step s; 0 with no pattern. UI task:
+ * a loop over the steps, not for a fire. */
+gen_mask pv_stored(int t);
 /* UI task: a mod's engine changed these tracks' next steps: while stopped,
  * the sequencer prepares the first step again (not on the first tick). */
 void pv_rearm(unsigned tracks);

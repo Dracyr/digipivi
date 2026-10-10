@@ -546,15 +546,10 @@ PD_STUB = r"""
 #include "pv.h"
 extern const struct pv_register tur_register;
 struct live_clock pv_clocks[PV_TRACKS];
-int pv_lens[PV_TRACKS] = {16, 16, 16, 16, 16, 16, 16, 16};
-int pv_master = 16;
 int pv_playing(void) { return 0; }
 int pv_stopped(void) { return 1; }
-unsigned char pv_note[PV_SYNTH] = {60, 60, 60, 60};
-signed char pv_kscale[PV_SYNTH] = {-1, -1, -1, -1};
-unsigned char pv_kroot[PV_SYNTH] = {60, 60, 60, 60};
-gen_mask pv_stored[PV_SYNTH];
-int pv_ready;
+int pv_track_info(int t, struct pv_track_info *out, unsigned size) { (void)t; (void)out; (void)size; return -1; }
+gen_mask pv_stored(int t) { (void)t; return 0; }
 void pv_rearm(unsigned tracks) { (void)tracks; }
 const struct pv_register *const pv_register[2] = { &tur_register, 0 };
 extern const struct pv_rhythm euc_rhythm;

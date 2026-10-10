@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pvbase: what the sequencer mods built on it share (src/pv.h,
  * docs/plans/split.md).
- *   ev_tick (order 10, before the engines): each track's length, NOTE,
- *     keyboard SCALE/ROOT and stored note trigs, read as data from the active
- *     pattern buffer (no object methods: ev_tick runs during boot, before the
- *     project objects are built, and a virtual call then jumped to 0).
+ *   pv_track_info, pv_stored: each track's length, NOTE, keyboard SCALE/ROOT
+ *     and stored note trigs, read when asked as data from the active pattern
+ *     buffer (no object methods: ev_tick runs during boot, before the project
+ *     objects are built, and a virtual call then jumped to 0).
+ *   ev_tick (order 10, before the engines): the clocks' lengths.
  *   Interrupt level (pvbase.s, both step fires; lookups only):
  *     pv_step: the step clock of every track (the real step), then
  *       ev_fire_step's handlers: the step the fire reads.
@@ -30,13 +31,6 @@ typedef void (*rearm_fn)(int);
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 
 struct live_clock pv_clocks[PV_TRACKS];
-int pv_lens[PV_TRACKS];
-int pv_master = 16;
-unsigned char pv_note[PV_SYNTH];
-signed char pv_kscale[PV_SYNTH];
-unsigned char pv_kroot[PV_SYNTH];
-gen_mask pv_stored[PV_SYNTH];
-int pv_ready;
 static int ready_ticks;                 /* ticks with a pattern so far */
 static int inited;
 static signed char notes_buf[PV_TRACKS][8];
@@ -57,45 +51,70 @@ int pv_stopped(void)
     return *(volatile unsigned *)TRANSPORT_AT == 0;    /* 2: paused, the playheads kept */
 }
 
+/* track t's length in pattern buffer pat, and the pattern's master length
+ * (pv_track_info's), or -1: not a pattern yet */
+static int track_len(const unsigned char *pat, int t, int *master)
+{
+    const unsigned char *ps = pat + DN_PATDATA_SETTINGS_OFF;
+    int per_track = ps[DN_PS_SCALE_MODE] == 1, all = u16_at(ps + DN_PS_LENGTH);
+    int len = per_track ? u16_at(pat + DN_TRACK_STRIDE * t + DN_TR_LENGTH) : all;
+    *master = !per_track ? all : all == 1 ? 0 : all;    /* per-track: 1 is INF */
+    return len >= 1 && len <= GEN_MAX_STEPS ? len : -1;
+}
+
+int pv_track_info(int t, struct pv_track_info *out, unsigned size)
+{
+    const unsigned char *pat = *(const unsigned char *const *)PATDATA_PP_AT, *tr;
+    const unsigned char *from;
+    unsigned char *to = (unsigned char *)out;
+    struct pv_track_info info;
+    unsigned i;
+    if ((unsigned)t >= PV_TRACKS || !out || !IN_DDR(pat))
+        return -1;
+    if ((info.len = track_len(pat, t, &info.master)) < 0)
+        return -1;
+    tr = pat + DN_TRACK_STRIDE * t;
+    info.note = tr[DN_TR_DEF_NOTE1];
+    info.root = tr[DN_TR_KB_ROOT];
+    info.scale = (signed char)tr[DN_TR_KB_SCALE];
+    info.pad = 0;
+    from = (const unsigned char *)&info;
+    for (i = 0; i < size && i < sizeof info; i++)
+        to[i] = from[i];
+    return 0;
+}
+
+gen_mask pv_stored(int t)
+{
+    const unsigned char *pat = *(const unsigned char *const *)PATDATA_PP_AT, *w;
+    gen_mask m = 0;
+    int len, master, s;
+    if ((unsigned)t >= PV_TRACKS || !IN_DDR(pat) || (len = track_len(pat, t, &master)) < 0)
+        return 0;
+    w = pat + DN_TRACK_STRIDE * t;
+    for (s = 0; s < len; s++, w += 2)
+        if (w[1] & DN_STEP_TRIG)        /* big-endian u16: bit 0 in the low byte */
+            m |= (gen_mask)1 << s;
+    return m;
+}
+
 void pv_tick(void *ctrl)
 {
-    const unsigned char *pat, *ps;
-    int t, per_track, master;
+    struct pv_track_info info;
+    int lens[PV_TRACKS], t;
     (void)ctrl;
     if (!inited) {
-        for (t = 0; t < PV_TRACKS; t++) {
+        for (t = 0; t < PV_TRACKS; t++)
             clock_reset(&pv_clocks[t]);
-            pv_lens[t] = pv_clocks[t].len = 16;
-        }
         inited = 1;
     }
-    pv_ready = 0;
-    pat = *(const unsigned char **)PATDATA_PP_AT;
-    if (!IN_DDR(pat))
-        return;
-    ps = pat + DN_PATDATA_SETTINGS_OFF;
-    per_track = ps[DN_PS_SCALE_MODE] == 1;
-    master = u16_at(ps + DN_PS_LENGTH);
     for (t = 0; t < PV_TRACKS; t++) {
-        int len = per_track ? u16_at(pat + DN_TRACK_STRIDE * t + DN_TR_LENGTH) : master;
-        if (len < 1 || len > 64)
+        if (pv_track_info(t, &info, sizeof info))
             return;                     /* not a pattern yet: try again next tick */
-        pv_lens[t] = pv_clocks[t].len = len;
+        lens[t] = info.len;
     }
-    pv_master = !per_track ? master : master == 1 ? 0 : master;    /* per-track: 1 is INF */
-    for (t = 0; t < PV_SYNTH; t++) {
-        const unsigned char *tr = pat + DN_TRACK_STRIDE * t, *w = tr;
-        gen_mask m = 0;
-        int s;
-        pv_note[t] = tr[DN_TR_DEF_NOTE1];
-        pv_kscale[t] = (signed char)tr[DN_TR_KB_SCALE];
-        pv_kroot[t] = tr[DN_TR_KB_ROOT];
-        for (s = 0; s < pv_lens[t]; s++, w += 2)
-            if (w[1] & DN_STEP_TRIG)    /* big-endian u16: bit 0 in the low byte */
-                m |= (gen_mask)1 << s;
-        pv_stored[t] = m;
-    }
-    pv_ready = 1;
+    for (t = 0; t < PV_TRACKS; t++)
+        pv_clocks[t].len = lens[t];
     if (ready_ticks < 2)
         ready_ticks++;
 }
@@ -132,10 +151,8 @@ void pv_tick_end(void *ctrl)
 /* the track's length as the sequencer plays it now, 1..64 */
 static int fire_len(int t, const unsigned char *pat)
 {
-    const unsigned char *ps = pat + DN_PATDATA_SETTINGS_OFF;
-    int len = ps[DN_PS_SCALE_MODE] == 1 ? u16_at(pat + DN_TRACK_STRIDE * t + DN_TR_LENGTH)
-                                        : u16_at(ps + DN_PS_LENGTH);
-    return len >= 1 && len <= GEN_MAX_STEPS ? len : GEN_MAX_STEPS;
+    int master, len = track_len(pat, t, &master);
+    return len > 0 ? len : GEN_MAX_STEPS;
 }
 
 /* The fire's step load: the clock sees the real step, the filters pick the

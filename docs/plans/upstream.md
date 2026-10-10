@@ -19,7 +19,7 @@ sites upstream lets other people's mods compose with ours.
 | `ev_key_leds` | core-dn1 | one UI site, for any mod that shows state on the keys, as `ev_draw` |
 | `ev_render_params` (our `ev_audio_block`) | core-dn1 | one render site, the parameter words beside 3.1's `ev_render_voices` samples |
 | `core_menu_show`: the Mod Menu from a key handler | core-dn1 | core's menu; 3.1's `core_menu_open` works only from an entry's open() |
-| the step fire's events, the step clock, the pattern snapshot, re-arm | `seq-events`, a shared mod in elekloader's `mods/` | 16 sites and ~2.1 KB that only sequencer mods need; machine-pages is the precedent |
+| the step fire's events, the step clock, the pattern's per-track facts, re-arm | `seq-events`, a shared mod in elekloader's `mods/` | 16 sites and ~2.1 KB that only sequencer mods need; machine-pages is the precedent |
 | the SEQUENCER page frame (`pv_sections`, the popup, `seqpage_*`), `pv_register`, `pv_func_held` | ours, pvbase | our UI framework and our mods' own protocol |
 | a voice's audibility (perform.md: started and released masks, envelope phase and level) | ours, pvperform | one user; 3.1's `fw_gate_on` covers the started mask |
 
@@ -40,6 +40,25 @@ nothing checks them. Two tables per stage do: the owner runs every `ev_gen_` han
 Only the trig and the notes have a generator phase: pveuclid and pvturing need no more. A
 generator table for velocity or locks (an accent generator, a parameter sequencer) can come
 later as a new table, breaking nothing.
+
+## The pattern's facts: read when called
+
+What a handler or a mod's UI reads of the pattern (length, NOTE, the keyboard's key, the stored
+trigs). The options, against TigerStyle (docs/tiger-style.md):
+
+| | one source of truth | fresh at the fire | build on change |
+|---|---|---|---|
+| a copy the owner takes each UI tick (pvbase 0.11) | a mirror | up to a tick late: a pattern change or a ROOT edit, then a step | a copy every tick |
+| a context struct per fire | yes | yes | the UI still needs a copy |
+| a call per fact, or one call filling the caller's struct | yes | yes | n/a: a few loads |
+| raw `fw_pattern` and offset macros (as `fw_kit`) | yes | yes | n/a, but every mod repeats the checks (no pattern at boot, the length) |
+| change events (`ev_pattern_change`) | a mirror per mod | no, unless the firmware's setters are hooked | yes |
+
+Chosen: one call filling the caller's struct, `size` bounding what it writes (old and new mods
+mix both ways), over raw data that core exports: cheap facts are read when needed, never
+mirrored. Derived state (pveuclid's rhythm from the stored trigs, pvturing's quantizer from the
+key) is the engines' to build on change, from what they saw last tick; `sq_stored` loops over
+the steps, so it is for the UI task.
 
 ## The API
 
@@ -101,14 +120,22 @@ typedef void (*ev_fire_vel_fn)(int32_t track, int32_t step, int32_t *vel);
 struct sq_lock { uint16_t slot; int16_t value; };   /* the sound slot, 8.8 */
 typedef int32_t (*ev_fire_locks_fn)(int32_t track, int32_t step, struct sq_lock *out, int32_t room);
 
-/* the clock, at interrupt level; the pattern, a snapshot each UI tick */
+/* the clock, at interrupt level */
 struct sq_clock { int16_t last; uint8_t parity, _pad; }; /* the last real step; parity flips on a wrap */
 extern struct sq_clock sq_clock[8];
-extern int32_t sq_len[8];                               /* 1-64 */
-extern uint8_t sq_note[4], sq_root[4];                  /* NOTE; the keyboard's ROOT, a MIDI note */
-extern int8_t  sq_scale[4];                             /* the keyboard's SCALE: -1 chromatic, 0-34 */
-extern uint64_t sq_stored[4];                           /* stored note trigs, bit s = step s */
-extern int32_t sq_ready;                                /* the snapshot holds a pattern */
+
+/* the active pattern's track 0-7, read when called: UI task or interrupt level, a few loads.
+ * Fills at most size bytes (a mod built against a shorter struct gets its fields).
+ * -> 0, or -1: no pattern yet (out untouched) */
+struct sq_track {
+    int32_t len;            /* 1-64, as it plays now */
+    int32_t master;         /* the steps after which the pattern restarts; 0 never (per-track INF) */
+    uint8_t note, root;     /* NOTE; the keyboard's ROOT, a MIDI note */
+    int8_t scale, _pad;     /* the keyboard's SCALE: -1 chromatic, 0-34 */
+};
+int32_t sq_track_info(int32_t track, struct sq_track *out, uint32_t size);
+/* the stored note trigs, bit s = step s; 0 with no pattern. UI task: a loop over the steps */
+uint64_t sq_stored(int32_t track);
 /* UI task: these tracks' next steps changed; while stopped, the sequencer prepares the first step
  * again */
 void sq_rearm(uint32_t tracks);
@@ -134,9 +161,10 @@ Where each stage's handlers run, per fire (1.44 sites as pvbase's):
 | `ev_fire_word` | `ev_fire_trig` |
 | `ev_fire_cond`, `_vel`: return the value | in place |
 | `ev_fire_notes`: return a pointer, the first gets one into the pattern | in place, in the owner's buffer |
-| `trk` (the firmware's track_t) passed | gone: the snapshot has what handlers read (pvpunch: the root) |
+| `trk` (the firmware's track_t) passed | gone: `sq_track_info` has what handlers read (pvpunch: the root) |
 | a lock's slot unchecked | slots outside 0-78 dropped |
-| `pv_clocks`, `pv_lens`, `pv_note`, `pv_kscale`, `pv_kroot`, `pv_stored`, `pv_ready`, `pv_rearm` | `sq_` names |
+| `pv_lens`, `pv_master`, `pv_note`, `pv_kscale`, `pv_kroot`, `pv_stored`, `pv_ready`: a copy each UI tick | `sq_track_info`, `sq_stored`: read when called |
+| `pv_clocks`, `pv_rearm` | `sq_` names |
 | `ev_audio_block(words, voice_track)` | core's `ev_render_params(words)`; `fw_voice_track` |
 | events added by `contribute` with relocs | `subscribe` |
 
@@ -175,7 +203,7 @@ much. Within `tests/cost-fires.ceil`'s margins (`pv_notes` 1016 of 1220).
    1. core-dn1: the exports (fwlib.md).
    2. core-dn1: `ev_key_leds`, `ev_render_params`, `core_menu_show`.
    3. An issue first: the step fire in a shared mod or in core (this plan argues a mod).
-   4. `seq-events`: the sites, the tables, the snapshot; an example mod (a Euclidean gate in a
+   4. `seq-events`: the sites, the tables, the track calls; an example mod (a Euclidean gate in a
       page of C, as `examples/sine-machine`).
 5. When each lands: pvbase moves to it (as core30.md did) and drops what it owned.
 
@@ -185,6 +213,8 @@ much. Within `tests/cost-fires.ceil`'s margins (`pv_notes` 1016 of 1220).
 - [O] `sq_rearm` in `seq-events`: it writes the sequencer while stopped (0x40094be2), a site of
   its own.
 - [O] The name: `seq-events`, `sq_`.
+- [O] `ev_pattern_change(tracks)`, UI task: the owner compares once a tick and tells the
+  mods, which compare themselves today. Not until a third mod needs it; a new table then.
 - [O] The 1.43 addresses (step 3).
 
 ## Evidence

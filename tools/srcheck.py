@@ -22,7 +22,7 @@ step), so NOTE, keyboard and PTCH changes in the script are modelled; a
 note at the step where the quantizer changed is counted apart (the engine
 rebuilds at its next UI tick). The engine's root/base/kmask are checked
 against the NOTE/keyboard rule (live_ref.Track.qcfg). WALK anchors as
-pvbase's pv_master says (read at the end; the factory pattern's INF: never).
+pvturing's tur_master says (read at the end; the factory pattern's INF: never).
 Steps with a stored note trig keep their own notes and are left out, unless
 --repl (the script sets PTCH WALK+ before PLAY): then they must play the
 register's note too.
@@ -136,8 +136,8 @@ if __name__ == '__main__':
     uc.hook_add(UC_HOOK_CODE, ev_hook, begin=EVENT_143, end=EVENT_143)
     marks = keyscript.run(s, sym, open(script).read(), pat=pat)
     stored = {i for i in range(64) if struct.unpack('>H', rd(pat + 2 * i, 2))[0] & 1}
-    if 'pv_master' in sym:
-        ANCHOR = L.anchor_loops(struct.unpack('>i', rd(sym['pv_master'], 4))[0], track_len)
+    if 'tur_master' in sym:
+        ANCHOR = L.anchor_loops(struct.unpack('>i', rd(sym['tur_master'], 4))[0], track_len)
     if PNG:
         os.makedirs(PNG, exist_ok=True)
         for label, ms in marks:
