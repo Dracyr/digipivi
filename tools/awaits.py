@@ -15,7 +15,7 @@
     await hold                  the UI took a held key's repeat (the firmware's hold, ~400 ms
                                 after the press: what opens the Mod Menu on a held track key)
     await fire T [STEP]         track T (0-based, as set lines) fires, at STEP (0-based) if given
-    await ticks N               N more UI ticks of the mods (pvbase's pv_tick)
+    await ticks N               N more UI ticks of the mods (seq-events' sq_tick)
 
 Each takes `within MS` last, its timeout (default 5000 ms emulated): an await not met by then
 fails the run, saying what it saw. "The input before this await" is the first key, turn or

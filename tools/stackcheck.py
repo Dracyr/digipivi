@@ -20,6 +20,10 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 MODS = ('pvbase', 'pveuclid', 'pvturing', 'pvpunch', 'pvperform')
 CORE_TABLES = ('ev_', 'core_')                 # core's: events, core_menu, core_projdata, ...
 RET = 4                                        # jsr/bsr: the return address
+LIBGCC = ('__ashldi3', '__lshrdi3', '__ashrdi3')   # core-dn1 exports the firmware's
+# seq-events' exports the mods call: each one's deepest stack, its calls included (gcc 16 -Os,
+# -fstack-usage: sq_track_info 40 + dev_track_len 4, sq_stored 36 + 4, sq_rearm 4)
+SEQ_EVENTS = {'sq_track_info': 48, 'sq_stored': 44, 'sq_rearm': 4}
 
 
 def bare(t):
@@ -156,7 +160,11 @@ def main():
                 targets = {(m, callee)}
             elif callee in exports:
                 targets = {exports[callee]}
-            elif callee.startswith('fw_'):         # core-dn1 3.0's firmware exports
+            elif callee in SEQ_EVENTS:
+                if SEQ_EVENTS[callee] + RET > best:
+                    best, path = SEQ_EVENTS[callee] + RET, [('seq-events', callee)]
+                continue
+            elif callee.startswith('fw_') or callee in LIBGCC:     # core-dn1's firmware exports
                 fws.add('%s (%s)' % (n, where))
                 continue
             else:

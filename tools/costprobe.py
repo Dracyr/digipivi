@@ -39,9 +39,9 @@ if __name__ == '__main__':
                 ceil[f[0]] = int(f[1])
         del sys.argv[i:i + 2]
     folder, script = sys.argv[1:3]
-    names = sys.argv[3:] or (list(ceil) if ceil else ['pv_gate', 'tur_tick', 'euc_tick', 'seqp_enc'])
+    names = sys.argv[3:] or (list(ceil) if ceil else ['sq_on_trig', 'tur_tick', 'euc_tick', 'seqp_enc'])
     sym = symbols(folder)
-    lo, hi = 0x47be0000, sym['__bss_end']
+    lo, hi = sym['__run_start'], sym['__bss_end']
     s = sc.session(folder)
     uc = s.m.uc
     open_ = []                          # [name, entry sp, bytes, interrupt level]

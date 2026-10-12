@@ -1,6 +1,10 @@
 # Plan: the firmware's routines, from core-dn1's exports
 
-Status: revised 2026-10-08 for core-dn1 3.0 (docs/findings/core30.md). The first plan, our own
+Status: **done** (2026-10-15): core-dn1 3.3 exports what this plan asked for (the C library,
+crc32, libgcc's shifts, the text box, the pattern, project and transport); the mods use them on
+core 4.0, and `src/shift64.c`, `src/fwlib144.h` and `tools/fwlibcheck.py` are gone (their
+evidence: docs/findings/fwlib.md, and git history). Revised 2026-10-08 for core-dn1 3.0
+(docs/findings/core30.md). The first plan, our own
 `mods/fwlib` of absolute symbols (PV, 2026-10-07), is dropped: upstream built the same
 mechanism into core, step 4 of that plan.
 

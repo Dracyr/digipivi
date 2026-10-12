@@ -53,7 +53,7 @@ static const struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR
 
 static void init(void)
 {
-    tur_init(pv_clocks);
+    tur_init(PV_CLOCKS);
     tur_set_entropy(entropy);
     pdb_defaults(&pd);
     inited = 1;
@@ -78,7 +78,7 @@ int tur_master;                         /* the master length the engine was give
 
 void tur_ev_tick(void *ctrl)
 {
-    struct pv_track_info info;
+    struct sq_track info;
     int lens[PV_SYNTH], t, stopped;
     (void)ctrl;
     if (!inited)
@@ -88,7 +88,7 @@ void tur_ev_tick(void *ctrl)
         pdb_store(&pd);
     }
     for (t = 0; t < PV_SYNTH; t++) {    /* only a change rebuilds */
-        if (pv_track_info(t, &info, sizeof info))
+        if (sq_track_info(t, &info, sizeof info))
             return;                     /* no pattern yet */
         lens[t] = info.len;
         tur_master = info.master;
@@ -99,7 +99,7 @@ void tur_ev_tick(void *ctrl)
     if (stopped && !was_stopped)
         tur_stop();
     was_stopped = stopped;
-    pv_rearm(tur_tick(lens, tur_master));
+    sq_rearm(tur_tick(lens, tur_master));
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
@@ -118,7 +118,7 @@ void tur_ev_notes(int t, int step, int generated, signed char notes[8])
     mode = tur_tracks[t].reg.pitch;
     if (mode == TUR_PITCH_OFF || (!tur_pitch_all(mode) && !generated && rhythm_on(t)))
         return;                         /* a stored trig among a rhythm's keeps its own notes */
-    n = tur_note(t, pv_clocks[t].parity, step);
+    n = tur_note(t, sq_clock[t].parity, step);
     if (n < 0)
         return;
     notes[0] = (signed char)n;

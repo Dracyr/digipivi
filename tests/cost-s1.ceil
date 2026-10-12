@@ -1,7 +1,7 @@
 # Ceilings for tools/costprobe.py on tests/cost-s1.keys (make emu): executed bytes of our
 # own code per call, max over the run. ~20% above the 2026-10-06 build (pv 0.10). Raise one
 # only for a deliberate change, in its commit, with the reason.
-pv_gate     1000    # 838: the sequencer's interrupt, every step of every synth track
+sq_on_trig     1000    # 838: the sequencer's interrupt, every step of every synth track
 seqp_enc   13000    # 10776: an encoder turn on the SEQUENCER page
 euc_tick  115000    # 94972: the rhythm's UI tick, a rebuild included
 tur_tick  345000    # 286080: the register's UI tick, a melody rebuild included

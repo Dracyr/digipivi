@@ -3,6 +3,10 @@
 Everything here stays on the Mac: nothing is flashed. You need an Apple
 silicon Mac (M1 or later) and the stock Digitone OS file.
 
+**Note (2026-10-15):** this guide was written for the 0.11 build on core-dn1 3.0, and its
+files and hashes are that build's. The mods now build on elekloader's core-dn1 4.0 and need
+its seq-events mod too (AGENTS.md, "Targets"); `make release` writes the current image.
+
 ## 1. The files
 
 | file | what | where from |

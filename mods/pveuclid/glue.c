@@ -80,7 +80,7 @@ static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC
 
 static void init(void)
 {
-    euc_init(pv_clocks);
+    euc_init(PV_CLOCKS);
     euc_set_reg(reg_now());
     pdb_defaults(&pd);
     inited = 1;
@@ -105,7 +105,7 @@ static int have_pattern;                /* the last tick had one: the LED hook r
 
 void euc_ev_tick(void *ctrl)
 {
-    struct pv_track_info info;
+    struct sq_track info;
     int t;
     (void)ctrl;
     if (!inited)
@@ -117,14 +117,14 @@ void euc_ev_tick(void *ctrl)
     }
     have_pattern = 0;
     for (t = 0; t < PV_SYNTH; t++) {
-        if (pv_track_info(t, &info, sizeof info))
+        if (sq_track_info(t, &info, sizeof info))
             return;                     /* no pattern yet */
         lens[t] = info.len;
     }
     have_pattern = 1;
     for (t = 0; t < PV_SYNTH; t++)      /* a TRK source: only a change rebuilds */
-        euc_set_stored(t, pv_stored(t));
-    pv_rearm(euc_tick(lens));
+        euc_set_stored(t, sq_stored(t));
+    sq_rearm(euc_tick(lens));
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
@@ -132,9 +132,9 @@ void euc_ev_trig(int t, int step, int first, unsigned *trig)
 {
     int fires;
     (void)first;
-    if (!inited || (fires = euc_gate(t, step, pv_clocks[t].parity)) < 0)
+    if (!inited || (fires = euc_gate(t, step, sq_clock[t].parity)) < 0)
         return;                         /* EUCL off: the stored step */
-    *trig = fires ? *trig | PV_TRIG : *trig & ~PV_TRIG;
+    *trig = fires ? *trig | SQ_TRIG : *trig & ~SQ_TRIG;
 }
 
 /* ---- the rhythm, for the register's PTCH (pv_rhythm) --------------------- */
@@ -212,7 +212,7 @@ static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
 
 int euc_freeze(int t)
 {
-    unsigned char *pat = *(unsigned char **)PATDATA_PP_AT, *proj = *(unsigned char **)PROJECT_PP_AT, *trk, *tobj;
+    unsigned char *pat = fw_pattern, *proj = fw_project, *trk, *tobj;
     const struct pv_register *r = pv_register[0];
     gen_mask m, next;
     unsigned par;
@@ -229,7 +229,7 @@ int euc_freeze(int t)
     len = euc_snapshot(t, &m, &next);
     if (len != lens[t])
         return -1;                      /* built for another length: the next tick fixes it */
-    par = pv_clocks[t].parity & 1;
+    par = sq_clock[t].parity & 1;
     repl = r && tur_pitch_all(r->pitch(t));
     for (s = 0; s < len; s++) {
         int has = trk[DN_TR_STEPS + 2 * s + 1] & DN_STEP_TRIG, want = (int)(m >> s & 1), i;

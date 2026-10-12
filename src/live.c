@@ -6,6 +6,7 @@
 #include "live.h"
 
 struct live_clock live_clocks[LIVE_TRACKS];
+static int clock_len[LIVE_TRACKS];     /* the clocks' lengths (live_tick) */
 unsigned live_gen;
 
 static int clampi(int v, int lo, int hi)
@@ -37,8 +38,10 @@ void live_init(void)
 {
     int t;
     live_gen++;
-    for (t = 0; t < LIVE_TRACKS; t++)
+    for (t = 0; t < LIVE_TRACKS; t++) {
         clock_reset(&live_clocks[t]);
+        clock_len[t] = 16;
+    }
     tur_init(live_clocks);
     euc_init(live_clocks);
     euc_set_reg(&reg_ops);
@@ -114,7 +117,7 @@ unsigned live_tick(const int *track_len, int master)
     unsigned changed;
     int t;
     for (t = 0; t < LIVE_TRACKS; t++)
-        live_clocks[t].len = clampi(track_len[t], 1, GEN_MAX_STEPS);
+        clock_len[t] = clampi(track_len[t], 1, GEN_MAX_STEPS);
     changed = tur_tick(track_len, master);      /* the register before the rhythm that reads it */
     return changed | euc_tick(track_len);
 }
@@ -218,6 +221,6 @@ int live_gate(int t, int step, int first)
     unsigned par;
     if ((unsigned)t >= LIVE_TRACKS || (unsigned)step >= GEN_MAX_STEPS || !euc_tracks[t].on)
         return -1;
-    par = first ? clock_step(&live_clocks[t], step) : live_clocks[t].parity;
+    par = first ? clock_step(&live_clocks[t], step, clock_len[t]) : live_clocks[t].parity;
     return euc_gate(t, step, par);
 }

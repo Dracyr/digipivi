@@ -1,6 +1,10 @@
 # Plan: upstreaming to elekloader
 
-Status: draft, 2026-10-10. Upstream is elekloader `main` 3acac10 (core-dn1 3.2, a pre-release);
+Status: **landed** (2026-10-15). Upstream merged seq-events 0.1 (#85) and folded the key-LED,
+audio-block and export branches into core-dn1 3.3 (#87, from #83 and #84); `core_menu_show` was
+not proposed (PV: not needed). digipivi builds on core-dn1 4.0 and seq-events 0.1 (elekloader
+f0b008a): pvbase keeps only the SEQUENCER page, the transport and `ev_hold`. The rest of this
+plan is how it got there. Drafted 2026-10-10, when upstream was elekloader `main` 3acac10 (core-dn1 3.2, a pre-release);
 our fork is github.com/Dracyr/elekloader. Replaces the "Upstream" section of
 docs/plans/split.md. The firmware routines' exports are in docs/plans/fwlib.md.
 

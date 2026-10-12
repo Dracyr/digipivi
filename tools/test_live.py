@@ -545,12 +545,13 @@ def check_seed_note(g, fails):
 PD_STUB = r"""
 #include "pv.h"
 extern const struct pv_register tur_register;
-struct live_clock pv_clocks[PV_TRACKS];
+struct sq_clock sq_clock[SQ_TRACKS];
+uint8_t *volatile fw_pattern, *volatile fw_project;
 int pv_playing(void) { return 0; }
 int pv_stopped(void) { return 1; }
-int pv_track_info(int t, struct pv_track_info *out, unsigned size) { (void)t; (void)out; (void)size; return -1; }
-gen_mask pv_stored(int t) { (void)t; return 0; }
-void pv_rearm(unsigned tracks) { (void)tracks; }
+int32_t sq_track_info(int32_t t, struct sq_track *out, uint32_t size) { (void)t; (void)out; (void)size; return -1; }
+uint64_t sq_stored(int32_t t) { (void)t; return 0; }
+void sq_rearm(uint32_t tracks) { (void)tracks; }
 const struct pv_register *const pv_register[2] = { &tur_register, 0 };
 extern const struct pv_rhythm euc_rhythm;
 const struct pv_rhythm *const pv_rhythm[2] = { &euc_rhythm, 0 };
@@ -575,7 +576,7 @@ def check_pd_split(fails):
     open(stub, 'w').write(PD_STUB)
     out = os.path.join(d, 'pd.so')
     mods = os.path.join(here, '..', 'mods')
-    defs = ['-D%s=0x40000000' % n for n in ('LEDMGR_AT', 'PATDATA_PP_AT', 'PROJECT_PP_AT', 'TRANSPORT_AT')]
+    defs = ['-D%s=0x40000000' % n for n in ('LEDMGR_AT',)]
     # the glue's firmware pointers are 32-bit casts: fine on the ColdFire, not compiled for a 64-bit host
     defs += ['-Wno-unknown-warning-option', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast',
              '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']

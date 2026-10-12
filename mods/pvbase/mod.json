@@ -5,158 +5,22 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys; pvperform: scenes and macros). It owns the step fires of the synth and MIDI tracks and offers them as events: two decisions (does a synth track's step fire; which notes it plays) and filters over what every fire plays (the step it reads, the trig, its condition, notes, velocity and locks); and each audio block's sound parameters, before the stock controllers and LFOs; keeps a step clock per track, and draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 3.0.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys; pvperform: scenes and macros), on seq-events' step fire and core-dn1's key LEDs and audio-block parameters: draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu (hold a track key); the section keys pick a section, NO closes. On its own it changes nothing (and adds no menu entry). Needs core-dn1 3.3 or later and seq-events.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
-  "pvbase.s",
   "pvbase.c",
-  "seqpage.c",
-  "clock.c",
-  "shift64.c"
+  "seqpage.c"
  ],
  "cflags": [
-  "-Os",
-  "-DPATDATA_PP_AT=0x4138f214",
-  "-DTRANSPORT_AT=0x4138f208",
-  "-DREARM_AT=0x40094be2",
-  "-DTEXTBOX_AT=0x400de32c",
-  "-DACTIVE_TRACK_AT=0x41368ce0"
- ],
- "defsym": {
-  "VIEWLEDS": "0x400e5f96",
-  "CONTROLLERS": "0x4009c078"
- },
- "sites": [
-  {
-   "addr": "0x40094532",
-   "stock": "282f0060262f006c",
-   "op": "jsr",
-   "target": "pv_site_sread"
-  },
-  {
-   "addr": "0x40094580",
-   "stock": "30330a00c280",
-   "op": "jsr",
-   "target": "pv_site_gate"
-  },
-  {
-   "addr": "0x400945d4",
-   "stock": "4fef00104a80",
-   "op": "jsr",
-   "target": "pv_site_scond"
-  },
-  {
-   "addr": "0x400945de",
-   "stock": "732803c82f01",
-   "op": "jsr",
-   "target": "pv_site_sprob"
-  },
-  {
-   "addr": "0x400945f2",
-   "stock": "d48334332a00",
-   "op": "jsr",
-   "target": "pv_site_word"
-  },
-  {
-   "addr": "0x4009461e",
-   "stock": "43f308004280",
-   "op": "jsr",
-   "target": "pv_site_notes"
-  },
-  {
-   "addr": "0x400947ce",
-   "stock": "203c000005dc",
-   "op": "jsr",
-   "target": "pv_site_slocks"
-  },
-  {
-   "addr": "0x4009480a",
-   "stock": "202f00307201",
-   "op": "jsr",
-   "target": "pv_site_svel"
-  },
-  {
-   "addr": "0x400948d4",
-   "stock": "282f0060242f006c",
-   "op": "jsr",
-   "target": "pv_site_mread"
-  },
-  {
-   "addr": "0x40094926",
-   "stock": "30320a00c280",
-   "op": "jsr",
-   "target": "pv_site_mgate"
-  },
-  {
-   "addr": "0x4009497a",
-   "stock": "4fef00104a80",
-   "op": "jsr",
-   "target": "pv_site_mcond"
-  },
-  {
-   "addr": "0x40094984",
-   "stock": "712803c82f00",
-   "op": "jsr",
-   "target": "pv_site_mprob"
-  },
-  {
-   "addr": "0x4009499c",
-   "stock": "d08230320a00",
-   "op": "jsr",
-   "target": "pv_site_mword"
-  },
-  {
-   "addr": "0x400949c4",
-   "stock": "49f208004280",
-   "op": "jsr",
-   "target": "pv_site_mnotes"
-  },
-  {
-   "addr": "0x40094bc2",
-   "stock": "222f0034200b",
-   "op": "jsr",
-   "target": "pv_site_mvel"
-  },
-  {
-   "addr": "0x40018332",
-   "stock": "4eb9400e5f96",
-   "op": "jsr",
-   "target": "pv_site_leds"
-  },
-  {
-   "addr": "0x4009dba0",
-   "stock": "4eb94009c078",
-   "op": "jsr",
-   "target": "pv_site_block"
-  }
+  "-Os"
  ],
  "collections": {
-  "ev_fire_step": 4,
-  "ev_gen_trig": 4,
-  "ev_fire_trig": 4,
-  "ev_fire_cond": 4,
-  "ev_gen_notes": 4,
-  "ev_fire_notes": 4,
-  "ev_fire_vel": 4,
-  "ev_fire_locks": 4,
-  "ev_render_params": 4,
-  "ev_key_leds": 4,
   "pv_sections": 4,
   "pv_register": 4,
   "pv_rhythm": 4
  },
  "subscribe": [
-  {
-   "event": "ev_tick",
-   "fn": "pv_tick",
-   "order": 10
-  },
-  {
-   "event": "ev_tick",
-   "fn": "pv_tick_end",
-   "order": 50
-  },
   {
    "event": "ev_key",
    "fn": "seqp_key",
@@ -181,12 +45,18 @@
    "event": "ev_hold",
    "fn": "pv_hold",
    "order": 40
+  },
+  {
+   "event": "ev_key_leds",
+   "fn": "seqp_leds",
+   "order": 10
   }
  ],
  "requires": [
-  "core"
+  "core",
+  "seq-events"
  ],
  "resources": {
-  "core": "3.0"
+  "core": "3.3"
  }
 }

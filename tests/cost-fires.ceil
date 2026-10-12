@@ -1,18 +1,22 @@
 # Ceilings for tools/costprobe.py on tests/cost-fires.keys (make emu): the step fires' entry
 # points (interrupt level) with pvpunch's effects latched, and pvpunch's UI entries. Executed
 # bytes of our own code per call, max over the run, ~20% above the first build (2026-10-07, -Os).
-# Raise one only for a deliberate change, in its commit, with the reason.
-pv_step      820    # 682: the step load, every step of every track: the clock, the step read (repeat etc.)
-pv_gate      705    # 588: both reads of the step word: the rhythm's gate, then the density row
-pv_cond      225    # 186 (was 152): after a trig condition; the outcome changed in place and checked
+# Raise one only for a deliberate change, in its commit, with the reason. sq_on_* are seq-events'
+# stages: its dispatch and checks with our handlers. Core's dispatchers (core_key_leds,
+# core_render_params) tail-jump into the firmware, so a call to them never returns through mod
+# code and the probe would charge them whatever mod code runs next: their handlers are ceiled.
+sq_on_step      820    # 682: the step load, every step of every track: the clock, the step read (repeat etc.)
+sq_on_trig      705    # 588: both reads of the step word: the rhythm's gate, then the density row
+sq_on_cond      225    # 186 (was 152): after a trig condition; the outcome changed in place and checked
                     # after each handler (the upstream API, docs/plans/upstream.md)
-pv_prob      220    # 182 (was 128): before a probability; as pv_cond
-pv_notes    2100    # 1754 (was 1016): a fired note trig's notes: the register's, then the pitch row;
-                    # now in pvbase's buffer, copied in and compared out (no handler gets a pointer
+sq_on_prob      220    # 182 (was 128): before a probability; as pv_cond
+sq_on_notes    2100    # 1754 (was 1016): a fired note trig's notes: the register's, then the pitch row;
+                    # now in seq-events' buffer, copied in and compared out (no handler gets a pointer
                     # into the pattern or returns one), and the key read when a pitch effect runs
-pv_vel       210    # 176: its velocity (the ramp)
-pv_locks     635    # 528: its locks (dub throw, FM shock)
-pv_leds     2150    # 1794: the key-LED frame (UI): the page's keys, FX mode's trig keys, T1-T4, MIDI
+sq_on_vel       210    # 176: its velocity (the ramp)
+sq_on_locks     635    # 528: its locks (dub throw, FM shock)
+punch_leds     1980    # 1648 (1794 the whole frame, pvbase's dispatch included): the key LEDs (UI): FX mode's
+                    # trig keys, T1-T4, MIDI
 punch_key   5800    # 4824: a key in FX mode; FUNC + T1-T4 packs the 128 patterns' masks
 punch_tick   250    # 206 (was 132): the UI tick (a pattern change, the screen's state; +the quantize's
                     # flash countdown, the quantize and the hint in the screen word: UX review)

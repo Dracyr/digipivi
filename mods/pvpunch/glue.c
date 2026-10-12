@@ -133,11 +133,11 @@ void punch_ev_cond(int t, int step, int *pass)
 
 void punch_ev_notes(int t, int step, signed char notes[8])
 {
-    struct pv_track_info info;
+    struct sq_track info;
     const signed char *n;
     int i;
     (void)step;
-    if (!ready || !punch_notes_active(t) || pv_track_info(t, &info, sizeof info))
+    if (!ready || !punch_notes_active(t) || sq_track_info(t, &info, sizeof info))
         return;                         /* the key only when an effect will read it */
     if ((n = punch_notes(t, notes, info.root)) != 0)
         for (i = 0; i < 8; i++)
@@ -151,7 +151,7 @@ void punch_ev_vel(int t, int step, int *v)
         *v = punch_velocity(t, *v);
 }
 
-int punch_ev_locks(int t, int step, struct pv_lock *out, int room)
+int punch_ev_locks(int t, int step, struct sq_lock *out, int room)
 {
     int n = 0, v;
     (void)step;
@@ -548,7 +548,7 @@ void punch_leds(void *mgr)
     punch_frames++;
     if (!punch_mode || !IN_DDR(mgr))
         return;
-    dark = playing() && (pv_clocks[pv_track()].last & 1);  /* a blink as the steps go */
+    dark = playing() && (sq_clock[pv_track()].last & 1);  /* a blink as the steps go */
     for (k = 0; k < 16; k++) {
         bit = 1u << k;
         if (punch_held & bit) {

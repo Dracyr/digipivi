@@ -29,18 +29,14 @@
  *     full(); docs/findings/seqpage.md, "The parameter popup").
  * The stock view underneath (the SOUND menu) stays where it was.
  * Nothing is drawn and no redraw is forced before the first key event.
- * Addresses per OS come from mod.json cflags (FILLRECT_AT, TEXTF_AT,
- * TEXTBOX_AT, FONT5_AT). */
+ * The firmware's drawing, fonts and active track are core-dn1's exports
+ * (src/pv.h). */
 
 #include "pv.h"
 #include "pvassert.h"
 #include "dn1_144.h"
 
-#define FONT_MSG ((const void *)DN_FONT_MSG)   /* stock's top-bar message font */
-
-#ifndef ACTIVE_TRACK_AT
-#error ACTIVE_TRACK_AT (s32 active track 0..7) comes from mod.json
-#endif
+#define FONT_MSG ((const void *)fw_font_title)   /* stock's top-bar message font */
 
 #define KEY_PLAY_ 11
 #define KEY_STOP_ 12
@@ -97,7 +93,7 @@ void pv_redraw(void)
 
 int pv_track(void)
 {
-    int t = *(volatile int *)ACTIVE_TRACK_AT;
+    int t = fw_active_track;
     return (t >= 0 && t < 4) ? t : 0;      /* synth tracks only */
 }
 
@@ -199,7 +195,7 @@ int seqp_key(void *brain, void *ev)
     return 1;
 }
 
-/* The key-LED frame (pvbase.s pv_site_leds), before the stock views: while
+/* The key-LED frame (core-dn1's ev_key_leds), before the stock views: while
  * the page is open, its section keys show what the page holds: the open
  * section's green, the other installed ones blue, a key no mod fills dark
  * (the stock page underneath cannot light them: the first setter wins). */
@@ -269,7 +265,7 @@ void seqp_tick(void *ctrl)
     }
     sec = open_ ? sec_of(section) : 0;
     if (sec && sec->per_step) {
-        const struct live_clock *ck = &pv_clocks[pv_track()];
+        const struct live_clock *ck = &PV_CLOCKS[pv_track()];
         unsigned at = pv_playing() ? ck->last ^ ck->parity << 8 : ~0u;
         if (at != shown_step) {         /* a step played: redraw (only while open) */
             shown_step = at;

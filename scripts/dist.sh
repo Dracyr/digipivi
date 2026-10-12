@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ver=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["version"])')
-read -r _ commit core coresum < <(grep -E '^core [0-9a-f]{40} ' scripts/fetch-refs.sh)
+read -r _ commit core coresum < <(grep -E '^core [0-9a-f]{40} [0-9.]+ [0-9a-f]{64}$' scripts/fetch-refs.sh)
+read -r _ _ _ seqsum _ seqver < <(grep -E '^core [0-9a-f]{40} .* seq-events ' scripts/fetch-refs.sh)
 os=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["os"])')
 rm -rf out/dist && mkdir -p out/dist
 for m in pvbase pvturing pveuclid pvpunch pvperform; do cp "out/$m-$ver.elemod" out/dist/; done
@@ -18,11 +19,10 @@ pv $ver: pvbase, pveuclid (EUCLID SEQ), pvturing (TURING MACHINE), pvpunch (PUNC
 pvperform (PERFORM)
 for the Digitone mk1 and Digitone Keys, OS $os only (elekloader refuses another OS).
 
-Built against **core-dn1 $core**, from elekloader commit
-[\`${commit:0:7}\`](https://github.com/irpina/elekloader/tree/$commit) (not in an elekloader
-release): build it with elekloader's SDK at that commit (\`mods/core-dn1\`); its sha256 is
-\`$coresum\`. Install core, then pvbase, then any of pveuclid, pvturing, pvpunch and
-pvperform.
+Built and tested against **core-dn1 $core** and **seq-events $seqver**, elekloader's, from
+commit [\`${commit:0:7}\`](https://github.com/irpina/elekloader/tree/$commit) (their sha256
+\`$coresum\` and \`$seqsum\`); they need core-dn1 3.3 or later. Install core and seq-events,
+then pvbase, then any of pveuclid, pvturing, pvpunch and pvperform.
 
 \`\`\`
 $(cat out/dist/SHA256SUMS)

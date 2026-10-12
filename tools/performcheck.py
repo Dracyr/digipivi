@@ -210,7 +210,7 @@ def main():
                 'armed': g8('perform_armed1') - 1, 'mode': g8('perform_mode'), 'scope': g8('perform_scope'),
                 'knobs': list(raw['perform_knob']), 'scenes': scenes, 'dests': dests,
                 'fires': u32(sym['perform_fires']),
-                'step': u32(sym['pv_clocks'] + 4),
+                'step': u32(sym['sq_clock'] + 4),
                 'blocks': st['checked'], 'writes': st['writes']}
         if watch and 'last' in st:      # the track's voices: the word in and out
             inp, got, vt = st['last']

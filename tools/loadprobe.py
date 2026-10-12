@@ -21,13 +21,13 @@ from emu.session import run_script
 from unicorn import UC_HOOK_BLOCK
 import glob
 
-RUN = 0x47be0000
-MODS = ('core-3.0-os1.44', 'pvbase', 'pveuclid', 'pvperform', 'pvpunch', 'pvturing')   # link order (build-release.sh)
+MODS = ('core-4.0-os1.44', 'pvbase', 'pveuclid', 'pvperform', 'pvpunch', 'pvturing', 'seq-events')   # link order (build-release.sh)
 
 
-def ranges(out):
-    """[(name, lo, hi)] of each mod's .run, placed as the linker does: in order, aligned."""
-    at, r = RUN, []
+def ranges(out, run):
+    """[(name, lo, hi)] of each mod's .run from run (__run_start), placed as the linker does: in
+    order, aligned."""
+    at, r = run, []
     for n in MODS:
         f = glob.glob(os.path.join(out, n + '*.elemod'))
         if not f:
@@ -49,7 +49,8 @@ if __name__ == '__main__':
         del sys.argv[i:i + 2]
     folder, script = sys.argv[1:3]
     sym = symbols(folder)
-    mods = ranges(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out'))
+    RUN = sym['__run_start']
+    mods = ranges(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out'), RUN)
     for name, lo, _ in mods:                       # the placement must agree with the link
         first = min((v for k, v in sym.items() if k.startswith(name + ':') and RUN <= v < sym['__bss_start']),
                     default=lo)

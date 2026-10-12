@@ -49,7 +49,7 @@ not delivered, or more than one arriving at once, fails the run
 (docs/findings/quality.md). And a script starts with the counter just past
 the guard (panel_clock_start), so no story meets a wrap, whatever the build.
 set/setpart are real calls on the emulated CPU: at the mods' next UI tick
-(pvbase's pv_tick entry) the tool pushes the arguments and a return there,
+(seq-events' sq_tick entry, ev_tick order 10, before the engines) the tool pushes the arguments and a return there,
 jumps to the setter and, back at the tick, restores the stack. So the
 engine's derived state (parts, register, quantizer, rebuilds) follows as for
 a knob. Names: src/euc.h's EP_ / EPP_ and src/tur.h's TP_ without the
@@ -145,12 +145,15 @@ def split(text):
     return out
 
 
+TICK = 'sq_tick'                        # the mods' first UI tick: seq-events', order 10
+
+
 class Calls:
-    """Calls into the mods at pv_tick's entry (see the module's doc)."""
+    """Calls into the mods at sq_tick's entry (see the module's doc)."""
 
     def __init__(self, s, sym):
         self.s, self.sym, self.queue, self.sp0, self.done = s, sym, [], None, 0
-        self.at = sym['pv_tick']
+        self.at = sym[TICK]
         self.p = params()
         s.m.uc.hook_add(UC_HOOK_CODE, self.hook, begin=self.at, end=self.at)
 
@@ -189,7 +192,7 @@ class Calls:
             if self.done >= want:
                 return
             self.s.run_ms(5)
-        raise RuntimeError('engine calls not run (pv_tick never reached?)')
+        raise RuntimeError('engine calls not run (sq_tick never reached?)')
 
 
 ENC_DISPATCH = 0x40019de4   # 1.44: the UI's encoder event (core-dn1's ev_enc site), once per event
@@ -344,8 +347,8 @@ class Watch:
         uc.hook_add(UC_HOOK_CODE, gate, begin=GATE, end=GATE)
         uc.hook_add(UC_HOOK_CODE, passed, begin=PASSED, end=PASSED)
         uc.hook_add(UC_HOOK_CODE, key, begin=KEY_SITE, end=KEY_SITE)
-        if 'pv_tick' in sym:
-            uc.hook_add(UC_HOOK_CODE, tick, begin=sym['pv_tick'], end=sym['pv_tick'])
+        if TICK in sym:
+            uc.hook_add(UC_HOOK_CODE, tick, begin=sym[TICK], end=sym[TICK])
         collect, feed = s._collect, s._feed
 
         def collect_leds():

@@ -2,13 +2,16 @@
 # pushes on the way to the C, return addresses included). default: every other
 # entry (core's events, menu and project data; the UI task, whose smallest stack is 0x800).
 default                 1024
-pvbase:pv_step           256    # the sequencer interrupt: pv_site_sread, pv_site_mread (+ the stub's 36)
-pvbase:pv_gate           256    # the sequencer interrupt: pv_site_gate, _word, _mgate, _mword (+ the stubs' 48-56)
-pvbase:pv_cond           256    # the sequencer interrupt: pv_site_scond, pv_site_mcond (+ the stub's 44)
-pvbase:pv_prob           256    # the sequencer interrupt: pv_site_sprob, pv_site_mprob (+ the stub's 48)
-pvbase:pv_notes          256    # the sequencer interrupt: pv_site_notes, pv_site_mnotes (+ the stubs' 24-28)
-pvbase:pv_vel            256    # the sequencer interrupt: pv_site_svel, pv_site_mvel (+ the stub's 28)
-pvbase:pv_locks          256    # the sequencer interrupt: pv_site_slocks (+ the stub's 32)
-pvbase:pv_leds          1024    # the key-LED frame site (pv_site_leds)
-pvbase:pv_block          256    # the audio interrupt: pv_site_block (+ the stub's 8)
+# seq-events' fire handlers (the sequencer interrupt): 256 for what seq-events runs at the site,
+# less its own frame and the call (sq_on_*'s, gcc 16 -Os: step 32, trig 36, cond 16 + cond_of 32,
+# prob 12 + cond_of 32, notes 44, vel 24, locks 84), so a fire stays within pvbase's old 256
+pveuclid:euc_ev_trig     216    # ev_gen_trig (sq_on_trig)
+pvturing:tur_ev_notes    208    # ev_gen_notes (sq_on_notes)
+pvpunch:punch_ev_step    220    # ev_fire_step (sq_on_step)
+pvpunch:punch_ev_trig    216    # ev_fire_trig (sq_on_trig)
+pvpunch:punch_ev_cond    200    # ev_fire_cond (sq_on_cond, sq_on_prob: cond_of)
+pvpunch:punch_ev_notes   208    # ev_fire_notes (sq_on_notes)
+pvpunch:punch_ev_vel     228    # ev_fire_vel (sq_on_vel)
+pvpunch:punch_ev_locks   168    # ev_fire_locks (sq_on_locks)
+pvperform:perform_block  240    # core-dn1's ev_render_params (the audio interrupt)
 pveuclid:euc_led_trig   1024    # the trig-LED site

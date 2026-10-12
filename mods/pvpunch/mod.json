@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "16 performance effects on the trig keys, a fixed pipeline over what each step fire reads and plays, never the clock (needs pvbase): 1-4 position (beat repeat, fragment, reverse, half-time), 5-8 density (gate, thin, thicken, force conditions), 9-12 pitch (octave up, octave down, Camelot, scale swap), 13-16 expression (harmonize, velocity ramp, dub throw: delay send, FM shock: feedback). Synth and MIDI tracks; with pveuclid and pvturing the effects replay and change what they play. Mod Menu (hold a track key) > PUNCH FX turns FX mode on, its screen the 8 tracks, the quantize and a legend of the trig keys' effects (the running ones inverted): hold a trig key for an effect while held, FUNC + trig latches it; it plays on the tracks in the mask (FUNC + T1-T4; MIDI switches T1-T4 to the MIDI tracks), or while T1-T4 are held on those inverted. YES quantizes to step, beat or bar. A page key (TRIG ... LFO) shows its stock page, the trig keys still FX; NO goes back from it, then releases everything, then leaves. A track key held alone opens the Mod Menu, the latches playing on (an FX tag in the header). The mask is one per project, saved with it. Needs core-dn1 3.0.",
+ "description": "16 performance effects on the trig keys, a fixed pipeline over what each step fire reads and plays, never the clock (needs pvbase): 1-4 position (beat repeat, fragment, reverse, half-time), 5-8 density (gate, thin, thicken, force conditions), 9-12 pitch (octave up, octave down, Camelot, scale swap), 13-16 expression (harmonize, velocity ramp, dub throw: delay send, FM shock: feedback). Synth and MIDI tracks; with pveuclid and pvturing the effects replay and change what they play. Mod Menu (hold a track key) > PUNCH FX turns FX mode on, its screen the 8 tracks, the quantize and a legend of the trig keys' effects (the running ones inverted): hold a trig key for an effect while held, FUNC + trig latches it; it plays on the tracks in the mask (FUNC + T1-T4; MIDI switches T1-T4 to the MIDI tracks), or while T1-T4 are held on those inverted. YES quantizes to step, beat or bar. A page key (TRIG ... LFO) shows its stock page, the trig keys still FX; NO goes back from it, then releases everything, then leaves. A track key held alone opens the Mod Menu, the latches playing on (an FX tag in the header). The mask is one per project, saved with it. Needs core-dn1 3.3 or later and seq-events.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -13,8 +13,7 @@
   "punch.c"
  ],
  "cflags": [
-  "-Os",
-  "-DTEXTBOX_AT=0x400de32c"
+  "-Os"
  ],
  "subscribe": [
   {
@@ -103,12 +102,13 @@
  ],
  "requires": [
   "core",
+  "seq-events",
   "pvbase"
  ],
  "resources": {
   "names": [
    "projdata:PVPU"
   ],
-  "core": "3.0"
+  "core": "3.3"
  }
 }

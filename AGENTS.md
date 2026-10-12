@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **`core-dn1-3.0-os1.44.elemod`** (elekloader 69707b3: `out/core-3.0-os1.44.elemod`; not in an elekloader release, whose latest core-dn1 is the 2.3 pre-release). 3.0 is 2.3 (the Mod Menu as a grid of icons) plus the firmware's locations as exports (`fw_fillrect`, `fw_textf`, `fw_font5`, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); the mods say `"resources": {"core": "3.0"}` (docs/findings/core30.md). `scripts/fetch-refs.sh` builds it into `out/` from a worktree of `ref/elekloader` and checks its hash |
+| Digitone mk1 | 1.44 | **core-dn1 4.0 and seq-events 0.1**, elekloader's (f0b008a: `out/core-4.0-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`). core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3, where those landed (`"resources": {"core": "3.3"}`), and seq-events; we build and test on 4.0. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -43,14 +43,10 @@ The sequencer: five mods, 0.11 (continuing leuclid 0.9's numbering; split
 from it: docs/plans/split.md, docs/findings/split.md), each working without
 the others, each with its Mod Menu entry:
 
-- `mods/pvbase`: the step fires as events, each changing in place what the
-  one before left: generators for the synth tracks (`ev_gen_trig`,
-  `ev_gen_notes`), then effects for every track, MIDI too (`ev_fire_step`,
-  `_trig`, `_cond`, `_notes`, `_vel`, `_locks`); each audio block's sound
-  parameters (`ev_render_params`); the key-LED frame (`ev_key_leds`); a step
-  clock per track, the pattern's per-track data read when asked
-  (`pv_track_info`, `pv_stored`; docs/plans/upstream.md),
-  the SEQUENCER page frame (section keys: open one green, installed ones blue;
+- `mods/pvbase`: on seq-events' step fire (its events: generators, then
+  effects, every track; its step clocks `sq_clock` and the pattern's facts
+  `sq_track_info`, `sq_stored`: docs/plans/upstream.md) and core-dn1's key
+  LEDs and audio-block parameters, the SEQUENCER page frame (section keys: open one green, installed ones blue;
   a turned knob's full name and value in the title bar, as stock's
   `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup").
 - `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/euc.c`: pv.wtf-style

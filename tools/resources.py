@@ -18,7 +18,7 @@ LOAD_CONDITIONS = ('digiemu 0.3 cycle model (MCF5441x manual timings, 250 MHz, z
 # a mod whose cost-s1 run does not exercise it: its own script (make load), its own conditions
 LOAD_OWN = {'pvperform': ('load-perform.json', 'tests/cost-perform-voices.keys: the factory pattern playing '
                           'on Sounds that hold every note (all 8 voices sounding), pvperform at the worst '
-                          'case its project block allows (32 macro destinations, 23 scene locks, every '
+                          'case (32 macro destinations, two scenes setting every macro, every '
                           'knob up), its page open, knobs and the fader turned')}
 
 
@@ -63,7 +63,7 @@ def main(out):
         mods[m] = row
     json.dump(mods, open(os.path.join(out, 'resources.json'), 'w'), indent=1)
     lines = ['Resources per mod (tools/resources.py). memoryBytes: .run + .bss + table entries, of the',
-             '128 KiB the core and every mod share. Stack: the deepest entry point, frames and return',
+             '1.25 MiB the core and every mod share (core-dn1 4.0). Stack: the deepest entry point, frames and return',
              'addresses (firmware callees not included). Load: share of the main CPU\'s core cycles.', '',
              '| mod | memoryBytes | fastBytes | stack (entry) | load playing | load peak |',
              '|---|---|---|---|---|---|']

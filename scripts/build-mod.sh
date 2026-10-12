@@ -3,15 +3,16 @@
 # Usage: [TARGET=dt1|dn1|dn143] [SYX=0] scripts/build-mod.sh <name> [extra .elemod ...]
 #   SYX=0: the .elemod only, no .syx (a mod a later build's image includes).
 #   dt1 (default): Digitakt mk1 1.54, core 2.1; dn1: Digitone mk1 1.44; dn143: Digitone mk1 1.43.
-#   The Digitone's core is core-dn1 3.0 (parameter slots, mod pages, project data, the Mod Menu's
-#   grid and the firmware's locations as exports): out/core-3.0-os1.44.elemod, which
-#   scripts/fetch-refs.sh builds (elekloader 69707b3).
+#   The Digitone's core is core-dn1 4.0 and its step fire seq-events 0.1, linked into every
+#   Digitone build: out/core-4.0-os1.44.elemod and out/seq-events-0.1-os1.44.elemod, which
+#   scripts/fetch-refs.sh builds (elekloader f0b008a, ref/elekloader).
 # Writes out/<id>-<ver>[-osX].elemod and out/<dt154|dn144|dn143>-<name>.syx, and prints
 # their sha256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=$1; shift
-CORE=3.0
+CORE=4.0
+SEQ=$PWD/out/seq-events-0.1-os1.44.elemod
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in
   dt1) stock=$PWD/firmware/Digitakt_OS1.54.syx coredir=mods/core corename=core-2.1-os1.54.elemod tag=dt154 ;;
@@ -27,6 +28,7 @@ if [[ ! -f $core ]]; then
     echo "out/$corename is missing and ref/elekloader/$coredir is core $srcver: scripts/fetch-refs.sh builds it" >&2; exit 2; }
   (cd "$el" && python3 -m elekloader.sdk.build $coredir --stock "$stock"); cp "$el/$coredir/out/$corename" out/
 fi
+[[ $tag == dt154 || -f $SEQ ]] || { echo "$SEQ is missing: scripts/fetch-refs.sh builds it" >&2; exit 2; }
 work=out/build/$name
 rm -rf "$work" && mkdir -p "$work" && cp -rL "mods/$name/." "$work/" && cp src/*.h src/*.c "$work/"  # shared sources: list e.g. "gen.c" in mod.json
 # every mod: no warnings; frames and calls for tools/stackcheck.py (the code is unchanged by these)
@@ -53,9 +55,9 @@ fi
 mod=$(ls -t "$work"/out/*.elemod | head -1)
 cp "$mod" out/
 mod=out/$(basename "$mod")
-withs=(--with "$core"); for w in "$@"; do withs+=(--with "$w"); done
+withs=(--with "$core"); [[ $tag == dt154 ]] || withs+=(--with "$SEQ"); for w in "$@"; do withs+=(--with "$w"); done
 (cd "$el" && python3 -m elekloader.lint "$root/$mod" --stock "$stock" "${withs[@]/#out/$root/out}")
 [[ ${SYX:-1} == 0 ]] && { sha256sum "$mod"; exit 0; }
-mods=(--mod "$core" --mod "$root/$mod"); for w in "$@"; do mods+=(--mod "$(realpath "$w")"); done
+mods=(--mod "$core" --mod "$root/$mod"); [[ $tag == dt154 ]] || mods+=(--mod "$SEQ"); for w in "$@"; do mods+=(--mod "$(realpath "$w")"); done
 (cd "$el" && python3 -m elekloader.patch --stock "$stock" "${mods[@]}" --out "$root/out/$tag-$name.syx" --version ${tag:2:1}.${tag:3:2})
 sha256sum "$mod" "out/$tag-$name.syx"

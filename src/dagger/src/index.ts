@@ -27,15 +27,15 @@ const ALL_SETS = "pv,base,rhythm,pitch,punch,perform"
 @object()
 export class Digipivi {
   /**
-   * Host tests (generators, parts, live engine, pitch) with the ColdFire size checks.
+   * Host tests (generators, parts, live engine, pitch) with the ColdFire size checks. On the
+   * refs: src/pv.h includes elekloader's core3.h.
    */
   @func()
   async test(
     @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
-    return await this.base(platform)
-      .withDirectory("/src", src)
+    return await this.emulator(src, platform)
       .withExec(["make", "test"])
       .stdout()
   }

@@ -1,8 +1,8 @@
 # Ceilings for tools/costprobe.py on tests/cost-perform.keys (make emu): pvperform's entry points
 # at their worst case (32 destinations, two scenes setting every macro, every knob up). Executed
 # bytes of our own code per call, max over the run, ~20% above the build that set them (-Os).
-# Raise one only for a deliberate change, in its commit, with the reason.
-pv_block      11000    # 9160 (13992 with scenes of locks): the audio block, ~1500 a second: pvperform's handler
+# Raise one only for a deliberate change, in its commit, with the reason. Core's dispatchers
+# (core_render_params, core_key_leds) are not ceiled: tests/cost-fires.ceil says why.
 perform_block 10950    # 9122 with all 8 voices sounding when the plan is redone (a compile); steady ~3140 on the
                        # pattern's voices, ~4960 with all 8 (tests/cost-perform-voices.keys, the costvoices check)
 perform_key    9860    # 8216 (21206 with scenes of locks): a key on the PERFORM page; a scene jumped to compiles
@@ -11,4 +11,3 @@ perform_enc   10700    # 8908 (208 before a turn could compile): a turn; one tha
 perform_tick    245    # 202: the UI tick (a pattern change, DROP on the switch step)
 perform_draw   3830    # 3194: the page (firmware draws not counted)
 perform_leds   2070    # 1408 (1724 with RECORD): the trig keys (scenes)
-pv_leds        2230    # 1548: the key-LED frame with the page open

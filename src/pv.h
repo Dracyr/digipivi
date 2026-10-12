@@ -6,34 +6,15 @@
  * sorted by order, ending in 0), so a mod that is not installed is simply
  * not in them.
  *
- * The step fire (interrupt level, every track: synth 0-3 and MIDI 4-7), a
- * stage at a time. A stage with two phases runs every generator (ev_gen_:
- * what the step is; synth tracks) before every effect (ev_fire_: what is done
- * to it), whatever their order. Each handler changes in place what the one
- * before it left, the first what the stock step made; pvbase checks after
- * each (docs/plans/upstream.md, docs/findings/punch.md):
- *   ev_fire_step  the step the fire reads (before anything reads it).
- *   ev_gen_trig, ev_fire_trig   the step's trig bits (note trig, lock trig).
- *   ev_fire_cond  a trig condition's or probability's outcome.
- *   ev_gen_notes, ev_fire_notes the notes a fired note trig plays; a
- *                 generated trig (no stored note trig) starts at the NOTE.
- *   ev_fire_vel   its velocity.
- *   ev_fire_locks parameter locks added to the step (synth tracks).
- * Audio interrupt (once per audio block, ~1500 a second):
- *   ev_render_params the block's sound parameter words, every voice and the
- *                 global FX, before the stock controllers and LFOs: each
- *                 handler in order changes what the one before it left
- *                 (pvperform; docs/findings/perform.md).
- * UI task:
- *   ev_key_leds   the key-LED frame, after the page's keys, before the views.
+ * The step fire is seq-events' (elekloader's mods/seq-events-dn1: its tables,
+ * ev_fire_step ... ev_fire_locks, the step clocks sq_clock, sq_track_info,
+ * sq_stored, sq_rearm; seq-events.h through digitone-mk1/seq.h); each audio
+ * block's sound parameters (ev_render_params) and the key-LED frame
+ * (ev_key_leds) are core-dn1's. pvbase adds, in the UI task:
  *   pv_sections   the SEQUENCER page's sections (struct pv_section), by key.
  *   pv_register   a shift register (pvturing): struct pv_register.
  *   pv_rhythm     a rhythm (pveuclid): struct pv_rhythm.
- *
- * pvbase also keeps the step clocks (advanced at every step of every track,
- * by the real step, whatever is installed) and reads per track what the
- * firmware's pattern says (length, NOTE, keyboard, stored note trigs) when
- * asked: no copy, so a fire never sees an older pattern's key. */
+ */
 #ifndef PV_H
 #define PV_H
 
@@ -41,93 +22,22 @@
 #include "clock.h"
 #include "euc.h"
 
-#define PV_TRACKS 8                     /* clocks, lengths, effects; the generators run for 0-3 */
-#define PV_SYNTH 4
+/* core-dn1 (elekloader's SDK, on the include path): core's descriptors (struct
+ * core_menu_item, core_projdata), its events and the firmware as exports the linker
+ * resolves; seq-events' API */
+#include "digitone-mk1/core3.h"
+#include "digitone-mk1/seq.h"
 
-/* ---- the step fire (interrupt level: lookups only, no firmware calls) ---- */
-
-#define PV_TRIG 1u                      /* *trig bit 0: a note trig */
-#define PV_LOCK 2u                      /* bit 1: a lock trig; pvbase keeps only these two */
-
-/* step: the step to read so far (the first handler gets the real one,
- * pv_clocks[t].last); len: the track's length, 1..64. -> the step to read
- * (outside 0..len-1: step). */
-typedef int (*pv_fire_step_fn)(int t, int step, int len);
-/* step: the step the fire reads; *trig: its bits so far (the first
- * generator gets the stored step's); first: the trig test's read (the clock
- * has just seen the real step), 0: the fire path's second read. Both reads
- * of a step must get the same answer. */
-typedef void (*pv_gen_trig_fn)(int t, int step, int first, unsigned *trig);
-typedef void (*pv_fire_trig_fn)(int t, int step, int first, unsigned *trig);
-/* *pass: 1 the step's trig condition passed, 0 it failed, -1 a probability
- * not asked yet; leave -1 and the probability decides. */
-typedef void (*pv_fire_cond_fn)(int t, int step, int *pass);
-/* notes: pvbase's buffer, the 8 notes the step plays so far (byte 0 the
- * note, -1 none; bytes 1-7 not 0 add intervals to it: a chord); the first
- * generator gets the stored notes, or the track's NOTE alone for a
- * generated trig (it fires with no stored note trig). */
-typedef void (*pv_gen_notes_fn)(int t, int step, int generated, signed char notes[8]);
-typedef void (*pv_fire_notes_fn)(int t, int step, signed char notes[8]);
-/* *velocity: 0..127 (pvbase clamps after each handler) */
-typedef void (*pv_fire_vel_fn)(int t, int step, int *velocity);
-/* a parameter lock: the synth's parameter slot and its 8.8 value */
-struct pv_lock { unsigned short slot; short value; };
-#define PV_LOCKS 8                      /* added per step, by all handlers */
-/* out: room free entries. -> the entries written (a later one wins a slot; one outside
- * 0..PV_SLOTS-1 is dropped) */
-typedef int (*pv_fire_locks_fn)(int t, int step, struct pv_lock *out, int room);
-extern const pv_fire_step_fn ev_fire_step[];
-extern const pv_gen_trig_fn ev_gen_trig[];
-extern const pv_fire_trig_fn ev_fire_trig[];
-extern const pv_fire_cond_fn ev_fire_cond[];
-extern const pv_gen_notes_fn ev_gen_notes[];
-extern const pv_fire_notes_fn ev_fire_notes[];
-extern const pv_fire_vel_fn ev_fire_vel[];
-extern const pv_fire_locks_fn ev_fire_locks[];
-
-/* ---- the audio block (audio interrupt: lookups and arithmetic, no firmware calls) ---- */
-
+#define PV_TRACKS SQ_TRACKS             /* synth 0-3, MIDI 4-7 */
+#define PV_SYNTH SQ_AUDIO
 #define PV_VOICES 8
-#define PV_SLOTS 79                     /* a voice's parameter words (the synth's PARAMS slots) */
-#define PV_FX_RECORD PV_VOICES          /* the global FX (chorus, delay, reverb, master): record 8 */
-/* words: the block's parameter words (8.8 fixed point), voice v's slot s at
- * words[PV_SLOTS * v + s], the global FX's slot s at words[PV_SLOTS *
- * PV_FX_RECORD + s]. The firmware refills them from its smoothing every
- * block, so a change lasts one block and never accumulates; the kit is not
- * touched. The track voice v plays: DN_VOICE_TRACK (core-dn1 3.1's
- * fw_voice_track). */
-typedef void (*pv_render_params_fn)(short *words);
-extern const pv_render_params_fn ev_render_params[];
+#define PV_SLOTS CORE_PARAMS_VOICE      /* a voice's parameter words (ev_render_params) */
+#define PV_FX_RECORD CORE_PARAMS_FX     /* the global FX's */
 
-/* ---- the key LEDs (UI task) ---- */
+/* seq-events' step clocks as the engines read them (clock.h: the same layout) */
+typedef char pv_clock_layout[sizeof(struct live_clock) == sizeof(struct sq_clock) ? 1 : -1];
+#define PV_CLOCKS ((const struct live_clock *)sq_clock)
 
-/* mgr: the LedManager, before the stock views set theirs (the first setter wins) */
-typedef void (*pv_leds_fn)(void *mgr);
-extern const pv_leds_fn ev_key_leds[];
-
-/* ---- the clock and the pattern (UI task; the clock also at interrupt level) ---- */
-
-extern struct live_clock pv_clocks[PV_TRACKS];
-/* the active pattern's track t (0..7), read when called: UI task or
- * interrupt level, a few loads. Fills at most size bytes of out (a mod built
- * against a shorter struct gets its fields). -> 0, or -1: no pattern yet (out
- * untouched). */
-struct pv_track_info {
-    int len;                            /* 1..64, as it plays now */
-    int master;                         /* the steps after which the pattern restarts (normal
-                                         * mode: the length), 0 never (per-track mode INF) */
-    unsigned char note;                 /* NOTE (track_t + 0x3c0) */
-    unsigned char root;                 /* keyboard ROOT (+0x3cb), a MIDI note */
-    signed char scale;                  /* keyboard SCALE (+0x3ce): -1 chromatic, 0..34 */
-    unsigned char pad;
-};
-int pv_track_info(int t, struct pv_track_info *out, unsigned size);
-/* track t's stored note trigs, bit s = step s; 0 with no pattern. UI task:
- * a loop over the steps, not for a fire. */
-gen_mask pv_stored(int t);
-/* UI task: a mod's engine changed these tracks' next steps: while stopped,
- * the sequencer prepares the first step again (not on the first tick). */
-void pv_rearm(unsigned tracks);
 int pv_playing(void);
 int pv_stopped(void);                   /* STOP (a pause is neither) */
 
@@ -223,15 +133,9 @@ void pv_redraw(void);
 
 typedef void (*fillrect_t)(void *bmp, int x0, int y0, int x1, int y1, int colour);
 typedef void (*textf_t)(void *bmp, const void *font, int x, int y, int maxlen, const char *fmt, ...);
-/* (bmp, font, x, y, align 0 left / 1 centre / 2 right, deco, template, fmt, ...):
- * clears a box as wide as template (or a default) and draws aligned text */
-typedef void (*textbox_t)(void *bmp, const void *font, int x, int y, int align, int deco,
-                          const char *tmpl, const char *fmt, ...);
-#define TEXTBOX  ((textbox_t)TEXTBOX_AT)
-
-/* core-dn1 3.0 (elekloader's SDK, on the include path): core's descriptors (struct
- * core_menu_item, core_projdata) and the firmware's drawing as exports the linker resolves */
-#include "digitone-mk1/core3.h"
+#define TEXTBOX  fw_textbox             /* (bmp, font, x, y, align 0 left / 1 centre / 2 right, deco,
+                                         * template, fmt, ...): clears a box as wide as template (or a
+                                         * default) and draws aligned text */
 #define FILLRECT fw_fillrect
 #define TEXTF    fw_textf
 #define FONT5    ((const void *)fw_font5)

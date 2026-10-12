@@ -71,7 +71,7 @@
 #define PATTERNS 128
 #define FADE_MAX 64                     /* DROP's fade, steps */
 
-#define PARAMS_N 182                    /* DN_PARAM_DESC_TABLE: 182 records of 60 bytes */
+#define PARAMS_N 182                    /* fw_params: 182 records of 60 bytes */
 #define PR_SIZE 60
 #define PR_GROUP 0                      /* s32 */
 #define PR_SLOT 4                       /* s32 */
@@ -133,7 +133,7 @@ static const char *text_at(const unsigned char *rec, int off)
 
 static const unsigned char *record(int id)
 {
-    return (const unsigned char *)DN_PARAM_DESC_TABLE + PR_SIZE * id;
+    return fw_params + PR_SIZE * id;
 }
 
 static int list_slot(int e)
@@ -250,7 +250,7 @@ static unsigned sounding(const short *words, const int *voice_track, unsigned bu
 {
     const int *env = (const int *)DN_AMP_ENV;
     unsigned mask = *(const unsigned *)((const char *)words - 2 * DN_BLOCK_VOICE0 + DN_BLOCK_STARTED) |
-                    *(const unsigned *)DN_VOICE_STARTED_LAST;
+                    fw_gate_on;
     unsigned bit, t;
     for (bit = 1; bit < 1u << PV_VOICES; bit <<= 1, env += DN_AMP_ENV_SIZE / 4) {
         t = (unsigned)*voice_track++;
@@ -263,7 +263,7 @@ static unsigned sounding(const short *words, const int *voice_track, unsigned bu
 
 void perform_block(short *words)
 {
-    const int *voice_track = (const int *)DN_VOICE_TRACK;
+    const int *voice_track = (const int *)fw_voice_track;
     unsigned busy;
     if (ready && (busy = perform_plan()) != 0)
         perform_write(words, voice_track, sounding(words, voice_track, busy));
@@ -889,7 +889,7 @@ void perform_leds(void *mgr)
     int k, mode, colour, dark;
     if (!IN_DDR(mgr) || !perform_on)
         return;
-    dark = pv_playing() && (pv_clocks[pv_track()].last & 1);  /* a blink as the steps go */
+    dark = pv_playing() && (sq_clock[pv_track()].last & 1);  /* a blink as the steps go */
     for (k = 0; k < 16; k++) {
         mode = DN_LED_MODE_ON;
         if (k + 1 == held1)

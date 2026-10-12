@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "A live, Turing-style shift register per synth track and a melody from it in the track's key (needs pvbase). The register ticks once per step as the step plays (LEN, PROB: 256 locked .. 128 random .. 0 inverting, SEED). PTCH: ABS, the bits are the note; WALK, they move it by intervals (SPRD how far, DIR which way, WIN at the range's edges; a ladder on the page shows each interval's chance and the last step's move), back to the centre as the pattern restarts (the master length; INF never); with a rhythm on the track (pveuclid) its generated trigs play the melody, without one every trig; ABS+ and WALK+: every trig that fires, stored ones too (their locks kept). The key is the track's keyboard (SCALE, ROOT), the octave its NOTE, RNGE the range in octaves. Mod Menu (hold a track key) > TURING MACHINE opens the SEQUENCER page on SYN2 = SHIFT REG (the register's bits; PROB's push held writes 0s: KILL); a turned knob shows its full name and value in the title bar. With pveuclid a part's source can be the register, and a freeze writes the melody into the trigs. Saved with the project. Needs core-dn1 3.0.",
+ "description": "A live, Turing-style shift register per synth track and a melody from it in the track's key (needs pvbase). The register ticks once per step as the step plays (LEN, PROB: 256 locked .. 128 random .. 0 inverting, SEED). PTCH: ABS, the bits are the note; WALK, they move it by intervals (SPRD how far, DIR which way, WIN at the range's edges; a ladder on the page shows each interval's chance and the last step's move), back to the centre as the pattern restarts (the master length; INF never); with a rhythm on the track (pveuclid) its generated trigs play the melody, without one every trig; ABS+ and WALK+: every trig that fires, stored ones too (their locks kept). The key is the track's keyboard (SCALE, ROOT), the octave its NOTE, RNGE the range in octaves. Mod Menu (hold a track key) > TURING MACHINE opens the SEQUENCER page on SYN2 = SHIFT REG (the register's bits; PROB's push held writes 0s: KILL); a turned knob shows its full name and value in the title bar. With pveuclid a part's source can be the register, and a freeze writes the melody into the trigs. Saved with the project. Needs core-dn1 3.3 or later and seq-events.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -17,9 +17,7 @@
   "gensr.c"
  ],
  "cflags": [
-  "-Os",
-  "-DTRANSPORT_AT=0x4138f208",
-  "-DTEXTBOX_AT=0x400de32c"
+  "-Os"
  ],
  "subscribe": [
   {
@@ -89,12 +87,13 @@
  ],
  "requires": [
   "core",
+  "seq-events",
   "pvbase"
  ],
  "resources": {
   "names": [
    "projdata:PVTU"
   ],
-  "core": "3.0"
+  "core": "3.3"
  }
 }
