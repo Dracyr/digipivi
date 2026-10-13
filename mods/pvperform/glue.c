@@ -10,9 +10,10 @@
  *   page; both are closed while it is open: docs/findings/perform.md).
  *   On the page:
  *     A-H             8 macros, 0..127
- *     A-H push        that macro's SETUP: A-D destinations (a push or a turn
- *                     opens the LIST), E-H their depths (-128..127 parameter
- *                     units at the knob's top, as the stock controller pages)
+ *     A-H push        that macro's SETUP, as the stock MODULATION SETUP: A-D
+ *                     destinations (a push or a turn opens the LIST), E-H
+ *                     their depths (-128..127 parameter units at the knob's
+ *                     top, as the stock controller pages), LEVEL the macro
  *     LIST            the stock controller destinations by name (PARAMS flag
  *                     0x200: SYN, FILTER, AMP, LFO1, LFO2), the global FX
  *                     (CHORUS, DELAY, REVERB, MASTER), and NONE; LEVEL or the
@@ -29,7 +30,7 @@
  *     trig n + NO     clear scene n
  *     trig n + LEVEL push   scene n's locks; LEVEL scrolls, A turns a lock's
  *                     interpolation (LIN, START, MID, END); YES or NO back
- *     LEVEL           the A/B crossfader; FUNC + LEVEL the DROP fade (steps)
+ *     LEVEL           the A/B crossfader (in SETUP: the macro); FUNC + LEVEL the DROP fade (steps)
  *     YES             JUMP / DROP;  LEVEL push: scope GLOBAL / PATTERN
  *     NO              back (list > setup > page); then the fader to 0 (and
  *                     DROP disarmed); then leaves the page
@@ -637,9 +638,12 @@ int perform_enc(void *brain, void *ev)
     else if (perform_view == VIEW_LIST && (n == ENC_LEVEL || n == perform_slot + 1)) {
         if ((k = detents(n, d)) != 0)
             list_scroll(pv_func_held ? k * LIST_ROWS : k);
-    } else if (n == ENC_LEVEL)
+    } else if (n == ENC_LEVEL && perform_view != VIEW_SETUP)
         level_turn(d);
-    else if (perform_view == VIEW_MACRO) {    /* a macro: a count a step, as the stock knobs feel */
+    else if (perform_view == VIEW_MACRO || n == ENC_LEVEL) {  /* a macro (in its SETUP, LEVEL): a count a
+                                                               * step, as the stock knobs feel */
+        if (n == ENC_LEVEL)
+            n = perform_setup + 1;
         f = perform_knob[n - 1] + d;
         perform_knob[n - 1] = (unsigned char)(f < 0 ? 0 : f > PERFORM_KNOB_MAX ? PERFORM_KNOB_MAX : f);
     } else if (perform_view == VIEW_SETUP && n > PERFORM_DESTS) {
@@ -884,16 +888,54 @@ static void draw_macros(void *bmp)
     }
 }
 
+/* a group's name over a destination: SYN, FLTR, ... (PARAMS' group id) */
+static const char *group_short(int fx, int slot)
+{
+    static const char *const names[15] = { "SYN", "AMP", "FLTR", "", "REV", "DEL", "CHO", "MST",
+                                           "", "", "", "", "", "LFO1", "LFO2" };
+    const unsigned char *r = slot_rec(fx, slot);
+    unsigned g = r ? (unsigned)s32_at(r + PR_GROUP) : 15;
+    return g < 15 && *names[g] ? names[g] : text_at(r, PR_GNAME);
+}
+
+/* The stock MODULATION SETUP's sprites, which the firmware builds at boot:
+ * vectors of 28-byte sprites (a std::vector's first word: its start) */
+#define SPRITE(vec, i) ((const void *)(*(const char *const *)(vec) + 28 * (i)))
+
+/* a dial, centred on (x, y): stock's frames 12..84, -135 to +135 degrees,
+ * from a value 0..0x7f00 (docs/findings/perform.md, "The setup page") */
+static void dial(void *bmp, int x, int y, int v)
+{
+    v = v < 0 ? 0 : v > 0x7f00 ? 0x7f00 : v;
+    fw_blit(bmp, SPRITE(DIALS_AT, (72 * v + 0x3f80) / 0x7f00 + 12), x, y, 1);
+}
+
+/* the macro's SETUP, laid out as the stock MODULATION SETUP: the macro's
+ * level (LEVEL turns it) on the left, then destinations 1-4 in columns
+ * (A-D pick one, E-H its depth): the track and group, the parameter, a
+ * dial, the depth */
 static void draw_setup(void *bmp)
 {
-    int i, x;
-    TEXTF(bmp, FONT5, 74, 46, -1, "M%d SETUP", perform_setup + 1);
+    int i, x, y, v = perform_knob[perform_setup];
+    TEXTBOX(bmp, FONT5, 64, 57, 1, 0, "XXXXXXXXXXXXXXXXX", "MACRO %d SETUP", perform_setup + 1);
+    fw_blit(bmp, SPRITE(METERS_AT, 15 * v / PERFORM_KNOB_MAX), 1, 7, 0);    /* stock's level meter */
+    TEXTBOX(bmp, FONT5, 8, 0, 1, 0, "XXX", "%d", v);
     for (i = 0; i < PERFORM_DESTS; i++) {
-        x = 2 + 32 * i;
-        dest_name(bmp, x, 33, perform_setup, i);
-        TEXTF(bmp, FONT5, x, 25, -1, "DST%d", i + 1);
-        TEXTF(bmp, FONT5, x, 11, -1, "%+d", perform_dests[perform_setup][i].depth);
-        TEXTF(bmp, FONT5, x, 3, -1, "DEP%d", i + 1);
+        const struct perform_dest *e = &perform_dests[perform_setup][i];
+        x = 31 + 28 * i;                /* stock's columns */
+        for (y = 1; y < 50; y += 2)     /* a dotted rule */
+            FILLRECT(bmp, x - 14, y, x - 14, y, 1);
+        if (!e->slot1)
+            TEXTBOX(bmp, FONT5, x, 34, 1, 0, "XXXXX", "---");
+        else if (e->track == PERFORM_FX) {
+            TEXTBOX(bmp, FONT5, x, 34, 1, 0, "XXXXX", "FX %s", group_short(1, e->slot1 - 1));
+            TEXTBOX(bmp, FONT5, x, 26, 1, 0, "XXXXX", "%s", slot_short(1, e->slot1 - 1));
+        } else {
+            TEXTBOX(bmp, FONT5, x, 34, 1, 0, "XXXXX", "%d %s", e->track + 1, group_short(0, e->slot1 - 1));
+            TEXTBOX(bmp, FONT5, x, 26, 1, 0, "XXXXX", "%s", slot_short(0, e->slot1 - 1));
+        }
+        dial(bmp, x, 15, e->depth * 128 + 0x3f80);
+        TEXTBOX(bmp, FONT5, x, 0, 1, 0, "XXXXX", e->depth > 0 ? "+%d" : "%d", e->depth);
     }
 }
 
@@ -928,7 +970,8 @@ void perform_draw(void *bmp, void *ctrl)
         return;
     }
     FILLRECT(bmp, 0, 0, 127, 63, 0);    /* the page is ours */
-    strip(bmp);
+    if (perform_view != VIEW_SETUP)     /* the setup is the stock MODULATION SETUP's, whole */
+        strip(bmp);
     if (perform_view == VIEW_LIST)
         draw_list(bmp);
     else if (perform_view == VIEW_SCENE)

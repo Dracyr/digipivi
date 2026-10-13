@@ -14,7 +14,9 @@
  ],
  "cflags": [
   "-Os",
-  "-DTEXTBOX_AT=0x400de32c"
+  "-DTEXTBOX_AT=0x400de32c",
+  "-DDIALS_AT=0x419ef410",
+  "-DMETERS_AT=0x419eeab4"
  ],
  "subscribe": [
   {

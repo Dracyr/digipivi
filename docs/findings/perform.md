@@ -139,6 +139,25 @@ the same parameter replaces them (absolute), a macro adds on top (clamped). Veri
 | macro + DUB | 32512 -> 32512 (clamped at 0x7f00) | 13650 -> 23890 |
 | + scene on B at 0x2000, fader full | 32512 -> 18432 | 13650 -> 18432 |
 
+### The setup page: stock's MODULATION SETUP (OS 1.44)
+
+A macro's SETUP is laid out as the stock MODULATION SETUP (breath controller): the
+macro's level on the left (LEVEL turns it there), then destinations 1-4 at stock's
+column centres (x 31, 59, 87, 115), each its track and group, its parameter, a dial and
+its depth. The dial and the meter are stock's sprites, not drawn by us:
+
+- [D] The page's draw is `0x400c79b0` (the one reference to "MODULATION SETUP"). Its dials
+  are 96 sprites of 19x17 (a full turn, 3.75 degrees a frame) in a `std::vector` the
+  firmware builds at boot at **0x419ef410** (1.43: 0x419ee410); a sprite is 28 bytes, so
+  frame i is `*(char **)0x419ef410 + 28 i`. A value 0..0x7f00 picks frame
+  `(72 v + 0x3f80) / 0x7f00 + 12`: 12 at -135 degrees, 48 up, 84 at +135 (the helper
+  `0x400859da` does the same). [V] called on the emulated CPU, the frames compared with
+  the data; drawn through `fw_blit` (centred) in golden `performmacro`. Its mask is all
+  ones: the blit clears the 19x17 box.
+- [D] The level meter: 16 sprites of 15x17 at **0x419eeab4** (a bipolar set of 15 at
+  0x419ef17c), blitted top-left at (1, 7), the number under it at (8, 0).
+- Both addresses are cflags (`DIALS_AT`, `METERS_AT`); core3.h does not export them.
+
 ### DROP and the pattern switch (OS 1.44)
 
 PV: DROP lands where a queued pattern change would, the moment a performer already knows.
