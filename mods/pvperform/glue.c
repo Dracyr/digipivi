@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pvperform: scenes and macros (src/perform.c) on pvbase's audio-block
+/* pvperform: macros and scenes (src/perform.c) on pvbase's audio-block
  * event (src/pv.h; docs/findings/perform.md), and the PERFORM page.
  *
  * Audio interrupt: perform_block, ev_render_params' handler: the engine on
@@ -9,7 +9,7 @@
  *   mod takes keys (ev_key, after pvpunch's FX mode, before the SEQUENCER
  *   page; both are closed while it is open: docs/findings/perform.md).
  *   On the page:
- *     A-H             8 macros, 0..127
+ *     A-H             8 macros, 0..127: the base the scenes morph from
  *     A-H push        that macro's SETUP, as the stock MODULATION SETUP: A-D
  *                     destinations (a push or a turn opens the LIST), E-H
  *                     their depths (-128..127 parameter units at the knob's
@@ -22,15 +22,13 @@
  *                     old one back
  *     trig n          scene n to B (JUMP), or armed (DROP): it lands where a
  *                     queued pattern change would (step_tick)
- *     FUNC + trig n   scene n to A
- *     trig n + YES    RECORD scene n: the sounds and the FX are remembered;
- *                     tweak on the stock pages (it plays as you go); back on
- *                     the page, trig n stores what changed as scene n's
- *                     locks and the sounds go back; NO cancels (they go back)
+ *     trig n held     the macros as scene n sets them ("--" not set): A-H
+ *                     turned set scene n's value (from the knob's), pushed
+ *                     clear it; let go, the trig does nothing more
  *     trig n + NO     clear scene n
- *     trig n + LEVEL push   scene n's locks; LEVEL scrolls, A turns a lock's
- *                     interpolation (LIN, START, MID, END); YES or NO back
- *     LEVEL           the A/B crossfader (in SETUP: the macro); FUNC + LEVEL the DROP fade (steps)
+ *     LEVEL           the fader, the base to B (in SETUP: the macro);
+ *                     FUNC + LEVEL the DROP fade (steps): from the scene it
+ *                     leaves (on A while it fades) to the new one
  *     YES             JUMP / DROP;  LEVEL push: scope GLOBAL / PATTERN
  *     NO              back (list > setup > page); then the fader to 0 (and
  *                     DROP disarmed); then leaves the page
@@ -40,19 +38,19 @@
  *   Menu over it); a page key or any other key leaves it and goes to the
  *   firmware. The scenes and macros
  *   sound on after it closes.
- *   GLOBAL: A, B and the fader stay over pattern changes. PATTERN: each
+ *   GLOBAL: B and the fader stay over pattern changes. PATTERN: each
  *   pattern recalls its own.
  *   perform_leds (ev_key_leds, after pvpunch's: FX mode's keys first): on
- *   the page the trig keys show the scenes: B red, A green, the DROP armed
- *   red blinking with the active track's steps, a scene with locks grey;
- *   RECORD's scene yellow blinking, off the page too, and a REC badge on
- *   the stock pages (rec_badge).
- * Project data 'PVPF': the scenes, the macros' destinations, A, B, the
- *   fader, the fade, mode and scope, per-pattern assignments; the knobs are
- *   live, not saved. */
+ *   the page the trig keys show the scenes: B red, the DROP armed red
+ *   blinking with the active track's steps, a scene that sets a macro grey,
+ *   the scene held yellow.
+ * Project data 'PVPF': the scenes, the macros' destinations, B, the fader,
+ *   the fade, mode and scope, per-pattern assignments; the knobs are live,
+ *   not saved (the kit saves the sound). */
 #include "dn1_144.h"
 #include "pv.h"
 #include "perform.h"
+#include "pvassert.h"
 
 #define KEY_PTN 4                       /* PTN, BANK: held, the trig keys pick a pattern */
 #define KEY_BANK 5
@@ -85,10 +83,7 @@
 #define PR_SHORT 48                     /* "FREQ" */
 #define LIST_MAX 112                    /* NONE, 66 synth entries, the FX's */
 #define LIST_ROWS 5
-#define SCENE_ROWS 4
-#define SOUND_PARAMS 0x14               /* sound_struct: s16 slots 0..78 */
 
-typedef void (*engine_set_fn)(int value, int track, int slot);
 typedef void (*ledset_fn)(void *, int, int, int);
 typedef int (*ledid_fn)(int);
 
@@ -96,14 +91,13 @@ typedef int (*ledid_fn)(int);
 
 enum { MODE_JUMP, MODE_DROP };
 enum { SCOPE_GLOBAL, SCOPE_PATTERN };
-enum { VIEW_MACRO, VIEW_SETUP, VIEW_LIST, VIEW_SCENE };
+enum { VIEW_MACRO, VIEW_SETUP, VIEW_LIST };
 
 unsigned char perform_on;               /* the page is open (it takes the keys) */
 unsigned char perform_view, perform_setup, perform_slot;   /* VIEW_*, the macro set up, its destination */
 unsigned char perform_mode, perform_scope, perform_fade;   /* fade: steps */
 unsigned char perform_armed1;           /* DROP: the scene that fires on the next bar + 1 */
-unsigned char perform_rec1;             /* RECORD: the scene recorded + 1 */
-unsigned perform_fires, perform_captures, perform_refused;  /* evidence */
+unsigned perform_fires;                 /* evidence */
 static int ready, selecting, swallow_no_release;
 static int dirty;                       /* the page changed: a redraw while it is shown */
 static int wipe;                        /* the page closed: one redraw */
@@ -112,8 +106,7 @@ static int last_pattern1, last_step1;   /* + 1; 0 none (the step: the master cou
 static unsigned last_pattern_ptr;
 static int glide_from, glide_steps, glide_left;     /* DROP's fade, in steps */
 static signed char acc[ENC_LEVEL + 1];  /* encoder counts toward a detent (|acc| < COUNTS) */
-static short rec_snap[PERFORM_RECORDS][PERFORM_SLOTS];  /* RECORD: the sounds and the FX as it began */
-static unsigned char pattern_ab[PATTERNS][3];           /* scope PATTERN: A + 1, B + 1, fader >> 4 */
+static unsigned char pattern_b[PATTERNS][2];            /* scope PATTERN: B + 1, fader >> 4 */
 
 /* PARAMS records are kept by id (0..PARAMS_N - 1, a byte), not by address.
  * The LIST: entry 0 NONE, then record ids; from list_fx on, the global FX */
@@ -123,7 +116,6 @@ static unsigned char slot_id1[2][PERFORM_SLOTS];        /* slot -> its record id
 static unsigned short_dup[(PERFORM_SLOTS + 31) / 32];   /* bit s: its short name is in another group too */
 static unsigned char list_old_track, list_old_slot1;
 static signed char list_old_depth;
-static int scene_shown, scene_pos, scene_top;           /* the SCENE view */
 
 static void pd_pack(void);
 static void pd_header(void);
@@ -230,11 +222,12 @@ static void reset(void)
     int p;
     perform_clear();
     for (p = 0; p < PATTERNS; p++)
-        pattern_ab[p][0] = pattern_ab[p][1] = pattern_ab[p][2] = 0;
+        pattern_b[p][0] = pattern_b[p][1] = 0;
     perform_mode = MODE_JUMP;
     perform_scope = SCOPE_GLOBAL;
     perform_fade = 0;
-    perform_armed1 = perform_rec1 = 0;
+    perform_armed1 = 0;
+    glide_left = 0;
 }
 
 static void init(void)
@@ -276,83 +269,29 @@ void perform_block(short *words)
         perform_write(words, voice_track, sounding(words, voice_track, busy));
 }
 
-/* ---- the kit's words (RECORD) --------------------------------------------- */
-
-/* the 79 words of record r (0-3: the Sound's, PERFORM_FX: the kit's FX), or 0 */
-static unsigned char *words_of(int r)
-{
-    unsigned proj, sound, kit;
-    if (r == PERFORM_FX) {
-        kit = *(volatile unsigned *)DN_ENGINE_KIT;
-        return IN_DDR(kit) ? (unsigned char *)kit + DN_ENGINE_KIT_FX : 0;
-    }
-    proj = *(volatile unsigned *)DN_PROJECT_PP;
-    if (!IN_DDR(proj))
-        return 0;
-    sound = *(unsigned *)(proj + DN_PROJ_KITACTIVE_OFF + DN_KIT_SOUND0_OFF + DN_SOUND_OBJ_SIZE * r + DN_OBJ_DATA_OFF);
-    return IN_DDR(sound) ? (unsigned char *)sound + SOUND_PARAMS : 0;
-}
-
-static void rec_begin(int n)
-{
-    unsigned char *w;
-    int r, s;
-    for (r = 0; r < PERFORM_RECORDS; r++) {
-        w = words_of(r);
-        for (s = 0; s < PERFORM_SLOTS; s++)
-            rec_snap[r][s] = w ? (short)(w[2 * s] << 8 | w[2 * s + 1]) : 0;
-    }
-    perform_rec1 = (unsigned char)(n + 1);
-}
-
-/* RECORD ends: store what changed (store), and the sounds go back, in the
- * kit and in the engine (the stock setter a knob turn calls) */
-static void rec_end(int store)
-{
-    unsigned char *w;
-    int r, s, v, scene = perform_rec1 - 1;
-    if (!perform_rec1)
-        return;
-    if (store)
-        perform_lock_clear_scene(scene);
-    for (r = 0; r < PERFORM_RECORDS; r++) {
-        if (!(w = words_of(r)))
-            continue;
-        for (s = 0; s < PERFORM_SLOTS; s++) {
-            v = (short)(w[2 * s] << 8 | w[2 * s + 1]);
-            if (v == rec_snap[r][s])
-                continue;
-            if (store && slot_rec(r == PERFORM_FX, s)) {
-                if (perform_lock_set(scene, r, s, v))
-                    perform_captures++;
-                else
-                    perform_refused++;
-            }
-            w[2 * s] = (unsigned char)(rec_snap[r][s] >> 8);
-            w[2 * s + 1] = (unsigned char)rec_snap[r][s];
-            ((engine_set_fn)DN_ENGINE_SET)(rec_snap[r][s], r == PERFORM_FX ? 8 : r, s);
-        }
-    }
-    perform_rec1 = 0;
-    dirty = 1;
-    wipe = !perform_on;                 /* off the page: the badge goes */
-    perform_compile();
-    pd_pack();
-}
-
 /* ---- the scenes ------------------------------------------------------------ */
 
+/* A and B: B is the header's (A, a fade's, is not saved) */
 static void assign(int a1, int b1)
 {
     perform_assign(a1 - 1, b1 - 1);
     perform_compile();
-    pd_pack();
+    pd_header();
 }
 
-/* DROP's scene on the bar, or a JUMP: A takes B, B the scene */
+/* the fade's end (or a hand on the fader): A, the scene it left, goes */
+static void fade_end(void)
+{
+    glide_left = 0;
+    if (perform_a1)
+        assign(0, perform_b1);
+}
+
+/* DROP's scene on the bar, or a JUMP: B the scene; with a fade, from the
+ * scene it leaves (on A meanwhile) */
 static void fire(int n)
 {
-    assign(perform_b1, n + 1);
+    assign(perform_fade ? perform_b1 : 0, n + 1);
     if (perform_fade) {
         perform_fader = 0;
         glide_from = 0;
@@ -383,9 +322,9 @@ static void list_apply(void)
     int depth = d->slot1 && d->depth ? d->depth : 32;
     if (list_pos <= 0)
         perform_dest_set(perform_setup, perform_slot, 0, -1, 0);
-    else if (!perform_dest_set(perform_setup, perform_slot, list_pos >= list_fx ? PERFORM_FX : list_track,
-                               list_slot(list_pos), depth))
-        perform_refused++;
+    else
+        perform_dest_set(perform_setup, perform_slot, list_pos >= list_fx ? PERFORM_FX : list_track,
+                         list_slot(list_pos), depth);
     perform_compile();
 }
 
@@ -405,7 +344,7 @@ static void list_open(int d)
 static void list_close(int keep)
 {
     struct perform_dest *e = &perform_dests[perform_setup][perform_slot];
-    if (!keep) {                        /* as it was: it fitted then, so it fits */
+    if (!keep) {                        /* as it was */
         e->track = list_old_track;
         e->depth = list_old_depth;
         e->slot1 = list_old_slot1;
@@ -449,36 +388,37 @@ static int stock_stays(int id, unsigned flags)
 
 static void trig_key(int n, int press, int func)
 {
-    if (press && func)
-        assign(n + 1, perform_b1);
-    else if (press) {
+    if (press && !func) {
         held1 = n + 1;
         held_used = 0;
-        if (perform_rec1 == n + 1) {    /* RECORD: store */
-            rec_end(1);
-            held_used = 1;
-        }
-    } else if (held1 == n + 1) {
+    } else if (!press && held1 == n + 1) {
         held1 = 0;
-        if (!held_used && !func) {
-            if (perform_mode == MODE_DROP)
-                perform_armed1 = (unsigned char)(n + 1);
-            else
-                assign(perform_a1, n + 1);
+        if (held_used)
+            pd_pack();                  /* scene n edited */
+        else if (!func && perform_mode == MODE_DROP)
+            perform_armed1 = (unsigned char)(n + 1);
+        else if (!func) {               /* JUMP: B the scene, the fader where it is */
+            glide_left = 0;
+            assign(0, n + 1);
         }
     }
 }
 
+/* trig n held: macro m's value in scene n (value -1: cleared); it plays at
+ * once when the scene is on a side */
+static void scene_edit(int m, int value)
+{
+    perform_scene_value(held1 - 1, m, value);
+    perform_compile();
+    held_used = 1;
+}
+
 static void yes_key(void)
 {
-    if (held1) {                        /* trig n + YES: RECORD scene n */
-        rec_end(0);
-        rec_begin(held1 - 1);
-        held_used = 1;
-    } else if (perform_view == VIEW_LIST)
+    if (held1)
+        held_used = 1;                  /* nothing with a trig held */
+    else if (perform_view == VIEW_LIST)
         list_close(1);
-    else if (perform_view == VIEW_SCENE)
-        perform_view = VIEW_MACRO;
     else {
         perform_mode = (unsigned char)!perform_mode;
         pd_pack();
@@ -488,19 +428,16 @@ static void yes_key(void)
 static void no_key(void)
 {
     if (held1) {                        /* trig n + NO: clear scene n */
-        perform_lock_clear_scene(held1 - 1);
+        perform_scene_clear(held1 - 1);
         perform_compile();
-        pd_pack();
         held_used = 1;
     } else if (perform_view == VIEW_LIST)
         list_close(0);
     else if (perform_view != VIEW_MACRO)
         perform_view = VIEW_MACRO;
-    else if (perform_rec1)
-        rec_end(0);                     /* RECORD cancelled: the sounds go back */
     else if (perform_fader > 0 || perform_armed1) {
+        fade_end();
         perform_fader = 0;
-        glide_left = 0;
         perform_armed1 = 0;
         pd_pack();
     } else {
@@ -512,16 +449,15 @@ static void no_key(void)
 static void push_key(int n)
 {
     if (n == KEY_PUSH_LEVEL - KEY_PUSH_A) {
-        if (held1) {                    /* trig n + LEVEL push: scene n's locks */
-            scene_shown = held1 - 1;
-            scene_pos = scene_top = 0;
-            held_used = 1;
-            perform_view = VIEW_SCENE;
-        } else {
+        if (held1)
+            held_used = 1;              /* nothing with a trig held */
+        else {
             perform_scope = (unsigned char)!perform_scope;
             pd_pack();
         }
-    } else if (perform_view == VIEW_MACRO) {
+    } else if (perform_view == VIEW_MACRO && held1)
+        scene_edit(n, -1);              /* trig n held: the macro cleared from scene n */
+    else if (perform_view == VIEW_MACRO) {
         perform_setup = (unsigned char)n;
         perform_view = VIEW_SETUP;
     } else if (perform_view == VIEW_SETUP && n < PERFORM_DESTS)
@@ -589,25 +525,6 @@ static int detents(int n, int d)
     return k;
 }
 
-static void scene_turn(int n, int d)
-{
-    int count = perform_lock_count(scene_shown), i, k = detents(n, d);
-    if (!k)
-        return;
-    if (n == ENC_LEVEL && count) {
-        scene_pos += k;
-        scene_pos = scene_pos < 0 ? 0 : scene_pos >= count ? count - 1 : scene_pos;
-        if (scene_pos < scene_top)
-            scene_top = scene_pos;
-        if (scene_pos > scene_top + SCENE_ROWS - 1)
-            scene_top = scene_pos - (SCENE_ROWS - 1);
-    } else if (n == 1 && (i = perform_lock_index(scene_shown, scene_pos)) >= 0) {
-        perform_lock_mode(i, perform_locks[i].mode + k);
-        perform_compile();
-        pd_pack();
-    }
-}
-
 static void level_turn(int d)
 {
     int f, k;
@@ -619,7 +536,7 @@ static void level_turn(int d)
     } else {                            /* the fader: 1/256 a count */
         f = perform_fader + d * (PERFORM_FULL / 256);
         perform_fader = f < 0 ? 0 : f > PERFORM_FULL ? PERFORM_FULL : f;
-        glide_left = 0;                 /* a hand on the fader wins */
+        fade_end();                     /* a hand on the fader wins */
     }
     pd_header();
 }
@@ -633,14 +550,16 @@ int perform_enc(void *brain, void *ev)
     if (!perform_on || n < 1 || n > ENC_LEVEL)
         return 0;
     dirty = 1;
-    if (perform_view == VIEW_SCENE)
-        scene_turn(n, d);
-    else if (perform_view == VIEW_LIST && (n == ENC_LEVEL || n == perform_slot + 1)) {
+    if (perform_view == VIEW_LIST && (n == ENC_LEVEL || n == perform_slot + 1)) {
         if ((k = detents(n, d)) != 0)
             list_scroll(pv_func_held ? k * LIST_ROWS : k);
     } else if (n == ENC_LEVEL && perform_view != VIEW_SETUP)
         level_turn(d);
-    else if (perform_view == VIEW_MACRO || n == ENC_LEVEL) {  /* a macro (in its SETUP, LEVEL): a count a
+    else if (perform_view == VIEW_MACRO && held1) {   /* trig n held: scene n's value, from the knob's */
+        const unsigned char *v = perform_scene[held1 - 1];
+        f = (perform_scene_set[held1 - 1] >> (n - 1) & 1 ? v[n - 1] : perform_knob[n - 1]) + d;
+        scene_edit(n - 1, f < 0 ? 0 : f);
+    } else if (perform_view == VIEW_MACRO || n == ENC_LEVEL) {  /* a macro (in its SETUP, LEVEL): a count a
                                                                * step, as the stock knobs feel */
         if (n == ENC_LEVEL)
             n = perform_setup + 1;
@@ -660,23 +579,21 @@ int perform_enc(void *brain, void *ev)
 
 /* ---- the tick (UI task) ----------------------------------------------------- */
 
-/* a pattern change: scope PATTERN recalls the pattern's A, B and fader;
- * RECORD cancelled (the sounds changed under it). DROP stays armed: queued
- * with a pattern change, it lands on the same step, over the new pattern's
- * A and B (step_tick runs after) */
+/* a pattern change: scope PATTERN recalls the pattern's B and fader (a
+ * fade ends). DROP stays armed: queued with a pattern change, it lands on
+ * the same step, over the new pattern's B (step_tick runs after) */
 static void pattern_change(int n)
 {
     if (perform_scope == SCOPE_PATTERN) {
         if (last_pattern1) {
-            pattern_ab[last_pattern1 - 1][0] = perform_a1;
-            pattern_ab[last_pattern1 - 1][1] = perform_b1;
-            pattern_ab[last_pattern1 - 1][2] = (unsigned char)(perform_fader >> 4);
+            pattern_b[last_pattern1 - 1][0] = perform_b1;
+            pattern_b[last_pattern1 - 1][1] = (unsigned char)(perform_fader >> 4);
         }
-        perform_assign(pattern_ab[n][0] - 1, pattern_ab[n][1] - 1);
-        perform_fader = pattern_ab[n][2] << 4;
+        glide_left = 0;
+        perform_assign(-1, pattern_b[n][0] - 1);
+        perform_fader = pattern_b[n][1] << 4;
         perform_compile();
     }
-    rec_end(0);
     dirty = 1;
     pd_pack();
 }
@@ -742,6 +659,8 @@ static void step_tick(void)
     } else if (glide_left > 0) {
         glide_left--;
         perform_fader = glide_from + (PERFORM_FULL - glide_from) * (glide_steps - glide_left) / glide_steps;
+        if (!glide_left)
+            fade_end();                 /* at B: the scene it left goes from A */
         pd_header();
         dirty = 1;
     }
@@ -777,12 +696,15 @@ static void scene_name(void *bmp, int x, char side, int scene1)
         TEXTF(bmp, FONT5, x, 57, -1, "%c--", side);
 }
 
-/* the top: A, the fader, B */
+/* the top: the base (or a fade's A), the fader, B */
 static void strip(void *bmp)
 {
     FILLRECT(bmp, 0, 54, 127, 63, 1);
     FILLRECT(bmp, 1, 55, 126, 62, 0);
-    scene_name(bmp, 2, 'A', perform_a1);
+    if (perform_a1)
+        scene_name(bmp, 2, 'A', perform_a1);
+    else
+        TEXTF(bmp, FONT5, 2, 57, -1, "BASE");
     scene_name(bmp, 104, 'B', perform_b1);
     FILLRECT(bmp, 20, 57, 100, 60, 1);
     FILLRECT(bmp, 21, 58, 99, 59, 0);
@@ -845,24 +767,6 @@ static void draw_list(void *bmp)
     }
 }
 
-static void draw_scene(void *bmp)
-{
-    static const char *const mode_names[4] = { "LIN", "START", "MID", "END" };
-    int count = perform_lock_count(scene_shown), k, y;
-    TEXTF(bmp, FONT5, 2, 46, -1, "SCENE %d  %d LOCK%s   A: MODE", scene_shown + 1, count, count == 1 ? "" : "S");
-    for (k = 0; k < SCENE_ROWS && scene_top + k < count; k++) {
-        const struct perform_lock *e = &perform_locks[perform_lock_index(scene_shown, scene_top + k)];
-        y = 37 - 9 * k;
-        if (scene_top + k == scene_pos)
-            frame_row(bmp, y);
-        param_name(bmp, 4, y, e->track, e->slot);
-        TEXTF(bmp, FONT5, 60, y, -1, "%d", e->value >> 8);
-        TEXTF(bmp, FONT5, 92, y, -1, "%s", mode_names[e->mode & 3]);
-    }
-    if (!count)
-        TEXTF(bmp, FONT5, 4, 30, -1, "EMPTY: TRIG + YES RECORDS");
-}
-
 static int dests(int m)
 {
     int d, n = 0;
@@ -871,16 +775,24 @@ static int dests(int m)
     return n;
 }
 
+/* the macros: the knobs, or (a trig held) the values of its scene, "--"
+ * where it sets none */
 static void draw_macros(void *bmp)
 {
-    int i, x, y;
+    int i, x, y, v, set;
     for (i = 0; i < PERFORM_MACROS; i++) {
         x = 2 + 32 * (i & 3);
         y = i < 4 ? 33 : 11;
-        TEXTF(bmp, FONT5, x, y + 6, -1, "M%d %d", i + 1, perform_knob[i]);
+        set = !held1 || perform_scene_set[held1 - 1] >> i & 1;
+        v = held1 ? perform_scene[held1 - 1][i] : perform_knob[i];
+        if (set)
+            TEXTF(bmp, FONT5, x, y + 6, -1, "M%d %d", i + 1, v);
+        else
+            TEXTF(bmp, FONT5, x, y + 6, -1, "M%d --", i + 1);
         FILLRECT(bmp, x, y + 2, x + 28, y + 4, 1);
         FILLRECT(bmp, x + 1, y + 3, x + 27, y + 3, 0);
-        FILLRECT(bmp, x + 1, y + 3, x + 1 + 26 * perform_knob[i] / PERFORM_KNOB_MAX, y + 3, 1);
+        if (set)
+            FILLRECT(bmp, x + 1, y + 3, x + 1 + 26 * v / PERFORM_KNOB_MAX, y + 3, 1);
         if (dests(i) > 1)
             TEXTF(bmp, FONT5, x, y - 6, -1, "%d DEST", dests(i));
         else
@@ -939,43 +851,30 @@ static void draw_setup(void *bmp)
     }
 }
 
-/* the mode line: JUMP/DROP, the scope, the fade, what is armed or recorded */
+/* the mode line: JUMP/DROP, the scope, the fade, what is armed; a trig
+ * held: its scene */
 static void status(void *bmp)
 {
+    if (held1) {
+        TEXTF(bmp, FONT5, 2, 46, -1, "SCENE %d", held1);
+        return;
+    }
     TEXTF(bmp, FONT5, 2, 46, -1, "%s %s F%d", perform_mode == MODE_DROP ? "DROP" : "JUMP",
           perform_scope == SCOPE_PATTERN ? "PTN" : "GLB", perform_fade);
     if (perform_armed1)
         TEXTF(bmp, FONT5, 56, 46, -1, ">%d", perform_armed1);
-    if (perform_rec1)
-        TEXTF(bmp, FONT5, 72, 46, -1, "REC%d", perform_rec1);
-}
-
-/* RECORD off the page: a badge over the stock pages' track box ("SYN 1",
- * left of the parameters; the title row above is drawn after ev_draw and
- * would hide it): "REC" and the scene, black on white */
-static void rec_badge(void *bmp)
-{
-    FILLRECT(bmp, 0, 26, 17, 50, 0);
-    TEXTF(bmp, FONT5, 3, 41, -1, "REC");
-    TEXTF(bmp, FONT5, perform_rec1 < 10 ? 7 : 5, 31, -1, "%d", perform_rec1);
-    FILLRECT(bmp, 1, 27, 16, 49, -1);
 }
 
 void perform_draw(void *bmp, void *ctrl)
 {
     (void)ctrl;
-    if (!perform_on) {
-        if (perform_rec1)
-            rec_badge(bmp);
+    if (!perform_on)
         return;
-    }
     FILLRECT(bmp, 0, 0, 127, 63, 0);    /* the page is ours */
     if (perform_view != VIEW_SETUP)     /* the setup is the stock MODULATION SETUP's, whole */
         strip(bmp);
     if (perform_view == VIEW_LIST)
         draw_list(bmp);
-    else if (perform_view == VIEW_SCENE)
-        draw_scene(bmp);
     else if (perform_view == VIEW_SETUP)
         draw_setup(bmp);
     else {
@@ -988,22 +887,18 @@ void perform_draw(void *bmp, void *ctrl)
 void perform_leds(void *mgr)
 {
     int k, mode, colour, dark;
-    if (!IN_DDR(mgr) || (!perform_on && !perform_rec1))
+    if (!IN_DDR(mgr) || !perform_on)
         return;
     dark = pv_playing() && (pv_clocks[pv_track()].last & 1);  /* a blink as the steps go */
     for (k = 0; k < 16; k++) {
         mode = DN_LED_MODE_ON;
-        if (k + 1 == perform_rec1)
-            mode = dark ? DN_LED_MODE_OFF : DN_LED_MODE_ON, colour = DN_LED_YELLOW;
-        else if (!perform_on)
-            continue;                   /* off the page: only RECORD's key */
+        if (k + 1 == held1)
+            colour = DN_LED_YELLOW;     /* the scene edited */
         else if (k + 1 == perform_armed1)
             mode = dark ? DN_LED_MODE_OFF : DN_LED_MODE_ON, colour = DN_LED_RED;
         else if (k + 1 == perform_b1)
             colour = DN_LED_RED;
-        else if (k + 1 == perform_a1)
-            colour = DN_LED_GREEN;
-        else if (perform_locked >> k & 1)
+        else if (perform_used >> k & 1)
             colour = LED_GREY;
         else
             mode = DN_LED_MODE_OFF, colour = DN_LED_OFF;
@@ -1035,130 +930,143 @@ static const unsigned short perform_icon[16] = {
 const struct core_menu_item perform_menu = { "PERFORM", menu_open, CORE_MENU_ICON, perform_icon };
 
 /* ---- project data 'PVPF' (core_projdata) ------------------------------------
- * 200 bytes, the room core leaves after pveuclid's, pvturing's and pvpunch's
- * blocks (docs/findings/perform.md). +0 version 1, +1 A + 1, +2 B + 1, +3 the
- * fader >> 4, +4 the fade, +5 mode | scope << 1, +6 locks n, +7 destinations
- * d, +8 patterns p, +9..11 0; then n locks of 4 bytes {scene << 4 | mode << 2
- * | track >> 1, (track & 1) << 7 | slot, value (2)}; d destinations of 3
- * {macro << 5 | dest << 3 | track, slot, depth}; p patterns of 4 {pattern, A
- * + 1, B + 1, fader >> 4} (scope PATTERN), as many as the room left holds.
- * Packed whenever something saved changes; a save copies it as it is. */
-#define PD_SIZE 200
-#define PD_HEADER 12
+ * 208 bytes of core's room after pveuclid's, pvturing's and pvpunch's blocks
+ * (docs/findings/perform.md), a bit stream, most significant bit first:
+ * version 2 (8 bits); B + 1 (5), the fader >> 4 (8), the fade (7), mode (1),
+ * scope (1); patterns p (8); the 32 destinations, macro by macro, each its
+ * slot + 1 (7) and, routed, its track (3) and depth (8); the 16 scenes, each
+ * the macros it sets (8) and their values (7 each); then p patterns {pattern
+ * (7), B + 1 (5), fader >> 4 (8)} (scope PATTERN), as many as the room left
+ * holds. All the rest fits whatever is set: 205 bytes at most. Packed
+ * whenever something saved changes; a save copies it as it is. A block of
+ * version 1 (scenes of parameter locks) loads as a new project's. */
+#define PD_SIZE 208
+#define PD_BITS (8 * PD_SIZE)
+#define PD_VERSION 2
+#define PD_AT_HEADER 8                  /* the bits pd_header rewrites */
+#define PD_AT_PATTERNS 30
+#define PD_AT_DESTS 38
+#define PD_PATTERN_BITS 20
 unsigned perform_pd_data[PD_SIZE / 4]; /* core copies this to/from the project */
 unsigned perform_pd_loads, perform_pd_found;   /* evidence */
 
-static int pack_locks(unsigned char *b, int o)
+/* n bits (n <= 16) of v at bit *at, moved on: a byte's worth at a time */
+static void put(unsigned v, int n, int *at)
 {
-    int i;
-    for (i = 0; i < PERFORM_LOCKS; i++) {
-        const struct perform_lock *k = &perform_locks[i];
-        if (!k->scene1)
-            continue;
-        b[o++] = (unsigned char)((k->scene1 - 1) << 4 | (k->mode & 3) << 2 | k->track >> 1);
-        b[o++] = (unsigned char)((k->track & 1) << 7 | k->slot);
-        b[o++] = (unsigned char)(k->value >> 8);
-        b[o++] = (unsigned char)k->value;
+    unsigned char *b = (unsigned char *)perform_pd_data;
+    int k, shift;
+    unsigned mask;
+    while (n > 0) {                     /* at most 3 bytes */
+        k = 8 - (*at & 7);
+        k = k < n ? k : n;
+        shift = 8 - (*at & 7) - k;
+        mask = ((1u << k) - 1) << shift;
+        b[*at >> 3] = (unsigned char)((b[*at >> 3] & ~mask) | ((v >> (n - k)) << shift & mask));
+        *at += k;
+        n -= k;
     }
-    return o;
 }
 
-static int pack_dests(unsigned char *b, int o)
+static unsigned get(int n, int *at)
 {
-    int m, d;
-    for (m = 0; m < PERFORM_MACROS; m++)
-        for (d = 0; d < PERFORM_DESTS; d++) {
-            const struct perform_dest *e = &perform_dests[m][d];
-            if (!e->slot1)
-                continue;
-            b[o++] = (unsigned char)(m << 5 | d << 3 | e->track);
-            b[o++] = (unsigned char)(e->slot1 - 1);
-            b[o++] = (unsigned char)e->depth;
-        }
-    return o;
+    const unsigned char *b = (const unsigned char *)perform_pd_data;
+    unsigned v = 0;
+    int k;
+    while (n > 0 && *at < PD_BITS) {    /* at most 3 bytes */
+        k = 8 - (*at & 7);
+        k = k < n ? k : n;
+        v = v << k | (b[*at >> 3] >> (8 - (*at & 7) - k) & ((1u << k) - 1));
+        *at += k;
+        n -= k;
+    }
+    return v;
 }
 
 /* the header's settings: what a fader turn changes */
 static void pd_header(void)
 {
-    unsigned char *b = (unsigned char *)perform_pd_data;
-    b[0] = 1;
-    b[1] = perform_a1;
-    b[2] = perform_b1;
-    b[3] = (unsigned char)(perform_fader >> 4);
-    b[4] = perform_fade;
-    b[5] = (unsigned char)(perform_mode | perform_scope << 1);
+    int at = PD_AT_HEADER;
+    put(perform_b1, 5, &at);
+    put((unsigned)perform_fader >> 4, 8, &at);
+    put(perform_fade, 7, &at);
+    put(perform_mode, 1, &at);
+    put(perform_scope, 1, &at);
 }
 
 static void pd_pack(void)
 {
     unsigned char *b = (unsigned char *)perform_pd_data;
-    int o, p, locks, n = 0;
-    o = pack_locks(b, PD_HEADER);
-    locks = (o - PD_HEADER) / PERFORM_LOCK_BYTES;
-    o = pack_dests(b, o);
-    b[6] = (unsigned char)locks;
-    b[7] = (unsigned char)((o - PD_HEADER - locks * PERFORM_LOCK_BYTES) / PERFORM_DEST_BYTES);
-    for (p = 0; p < PATTERNS && o + 4 <= PD_SIZE; p++)
-        if (pattern_ab[p][0] || pattern_ab[p][1]) {
-            b[o++] = (unsigned char)p;
-            b[o++] = pattern_ab[p][0];
-            b[o++] = pattern_ab[p][1];
-            b[o++] = pattern_ab[p][2];
+    int at = PD_AT_DESTS, m, d, n, p, i;
+    for (i = 0; i < PD_SIZE; i++)
+        b[i] = 0;
+    b[0] = PD_VERSION;
+    for (m = 0; m < PERFORM_MACROS; m++)
+        for (d = 0; d < PERFORM_DESTS; d++) {
+            const struct perform_dest *e = &perform_dests[m][d];
+            put(e->slot1, 7, &at);
+            if (e->slot1) {
+                put(e->track, 3, &at);
+                put((unsigned char)e->depth, 8, &at);
+            }
+        }
+    for (n = 0; n < PERFORM_SCENES; n++) {
+        put(perform_scene_set[n], 8, &at);
+        for (m = 0; m < PERFORM_MACROS; m++)
+            if (perform_scene_set[n] >> m & 1)
+                put(perform_scene[n][m], 7, &at);
+    }
+    PV_ASSERT(at <= PD_BITS);
+    for (p = n = 0; p < PATTERNS && at + PD_PATTERN_BITS <= PD_BITS; p++)
+        if (pattern_b[p][0] || pattern_b[p][1]) {
+            put((unsigned)p, 7, &at);
+            put(pattern_b[p][0], 5, &at);
+            put(pattern_b[p][1], 8, &at);
             n++;
         }
+    at = PD_AT_PATTERNS;
+    put((unsigned)n, 8, &at);
     pd_header();
-    b[8] = (unsigned char)n;
-    b[9] = b[10] = b[11] = 0;
-    for (; o < PD_SIZE; o++)
-        b[o] = 0;
-}
-
-static int unpack_locks(const unsigned char *b, int o, int n)
-{
-    int i, scene, track;
-    for (i = 0; i < n && o + PERFORM_LOCK_BYTES <= PD_SIZE; i++, o += PERFORM_LOCK_BYTES) {
-        scene = b[o] >> 4;
-        track = (b[o] & 1) << 1 | b[o + 1] >> 7;
-        if (perform_lock_set(scene, track, b[o + 1] & 0x7f, (short)(b[o + 2] << 8 | b[o + 3])))
-            perform_lock_mode(perform_lock_find(scene, track, b[o + 1] & 0x7f), b[o] >> 2 & 3);
-    }
-    return o;
-}
-
-static int unpack_dests(const unsigned char *b, int o, int n)
-{
-    int i;
-    for (i = 0; i < n && o + PERFORM_DEST_BYTES <= PD_SIZE; i++, o += PERFORM_DEST_BYTES)
-        perform_dest_set(b[o] >> 5, b[o] >> 3 & 3, b[o] & 7, b[o + 1], (signed char)b[o + 2]);
-    return o;
 }
 
 /* core: after a project's data is in RAM, or a new project (found 0) */
 static void pd_loaded(int found)
 {
     const unsigned char *b = (const unsigned char *)perform_pd_data;
-    int i, o;
+    int at = PD_AT_HEADER, m, d, n, p, i, slot1, track, b1, fader, patterns;
     if (!ready)
         init();
     else
         reset();
     perform_pd_loads++;
     perform_pd_found = (unsigned)found;
-    if (found && b[0] == 1) {
-        o = unpack_locks(b, PD_HEADER, b[6]);
-        o = unpack_dests(b, o, b[7]);
-        for (i = 0; i < b[8] && o + 4 <= PD_SIZE; i++, o += 4)
-            if (b[o] < PATTERNS && b[o + 1] <= PERFORM_SCENES && b[o + 2] <= PERFORM_SCENES) {
-                pattern_ab[b[o]][0] = b[o + 1];
-                pattern_ab[b[o]][1] = b[o + 2];
-                pattern_ab[b[o]][2] = b[o + 3];
-            }
-        perform_assign(b[1] - 1, b[2] - 1);
-        perform_fader = b[3] << 4;
-        perform_fade = b[4] > FADE_MAX ? FADE_MAX : b[4];
-        perform_mode = b[5] & 1;
-        perform_scope = b[5] >> 1 & 1;
+    if (found && b[0] == PD_VERSION) {
+        b1 = (int)get(5, &at);
+        fader = (int)get(8, &at) << 4;
+        n = (int)get(7, &at);
+        perform_fade = (unsigned char)(n > FADE_MAX ? FADE_MAX : n);
+        perform_mode = (unsigned char)get(1, &at);
+        perform_scope = (unsigned char)get(1, &at);
+        patterns = (int)get(8, &at);
+        for (m = 0; m < PERFORM_MACROS; m++)
+            for (d = 0; d < PERFORM_DESTS; d++)
+                if ((slot1 = (int)get(7, &at)) != 0) {
+                    track = (int)get(3, &at);
+                    perform_dest_set(m, d, track, slot1 - 1, (signed char)get(8, &at));
+                }
+        for (n = 0; n < PERFORM_SCENES; n++) {
+            i = (int)get(8, &at);
+            for (m = 0; m < PERFORM_MACROS; m++)
+                if (i >> m & 1)
+                    perform_scene_value(n, m, (int)get(7, &at));
+        }
+        for (i = 0; i < patterns && at + PD_PATTERN_BITS <= PD_BITS; i++) {
+            p = (int)get(7, &at);
+            n = (int)get(5, &at);
+            pattern_b[p][0] = (unsigned char)(n <= PERFORM_SCENES ? n : 0);
+            pattern_b[p][1] = (unsigned char)get(8, &at);
+        }
+        perform_assign(-1, b1 <= PERFORM_SCENES ? b1 - 1 : -1);
+        perform_fader = fader;
     }
     perform_compile();
     last_pattern1 = 0;                  /* perform_tick takes the current pattern as it is */

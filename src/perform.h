@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* perform: scenes and macros over the Digitone's sound parameters, applied
+/* perform: macros and scenes over the Digitone's sound parameters, applied
  * once per audio block to every voice's parameter words and the global FX
  * (pvperform on pvbase's ev_render_params, src/pv.h; docs/findings/perform.md).
  *
- * Scenes follow loeper's model (git.pv.wtf/pv/loeper), the Octatrack's
- * rule: 16 scenes share a pool of locks {scene, track, slot, mode, value};
- * a scene on side A, one on side B, and a fader between them. A parameter
- * plays interp(A's lock or the pattern's own value, B's lock or the
- * pattern's, fader, mode), so a lock on one side only fades to or from what
- * the pattern plays. Macros: 8 knobs, each adding depth * knob / 127
- * parameter units to up to 4 destinations, after the scenes. Values are
- * clamped to each parameter's range. The kit is never written.
+ * Macros: 8 knobs, each adding depth * value / 127 parameter units to up
+ * to 4 destinations, clamped to each parameter's range. Scenes: 16 sets of
+ * macro values, a value per macro or none. The base is the knobs as set; a
+ * scene on B and the fader morph each macro from it to B's value (a macro
+ * B does not set stays at its knob). A is a fade's way out of the last
+ * scene: a DROP with a fade puts the scene it leaves on A, the fader goes
+ * from A to B, and A is cleared at its end (the glue). The kit is never
+ * written.
  *
  * No firmware calls: perform_apply (the audio interrupt) reads its
  * arguments and the list perform_compile built; everything else runs in the
@@ -21,7 +21,6 @@
 #define PERFORM_H
 
 #define PERFORM_SCENES 16
-#define PERFORM_LOCKS 32                /* the pool, shared by the scenes (as the Rytm's) */
 #define PERFORM_MACROS 8                /* knobs A-H */
 #define PERFORM_DESTS 4                 /* destinations a macro (as the stock controller pages) */
 #define PERFORM_TRACKS 4                /* the synth tracks */
@@ -32,25 +31,7 @@
 #define PERFORM_FULL 4096               /* the fader's scale: 0..PERFORM_FULL */
 #define PERFORM_KNOB_MAX 127
 
-/* What is kept is what the project saves (pvperform's block, 200 bytes:
- * the room core leaves after pveuclid's, pvturing's and pvpunch's): a lock
- * takes 4 bytes there, a destination 3, out of PERFORM_ROOM. A new one
- * that would not fit is refused, so whatever plays is saved. */
-#define PERFORM_ROOM 188
-#define PERFORM_LOCK_BYTES 4
-#define PERFORM_DEST_BYTES 3
-
-enum { PERFORM_LINEAR, PERFORM_START, PERFORM_MID, PERFORM_END };   /* loeper's, plus mid */
-
-/* The layouts are read by tools/performcheck.py: change both. */
-struct perform_lock {
-    unsigned char scene1;               /* scene + 1; 0: a free entry */
-    unsigned char track;                /* 0-3, or PERFORM_FX */
-    unsigned char slot;                 /* 0..78 */
-    unsigned char mode;                 /* PERFORM_LINEAR .. PERFORM_END */
-    short value;                        /* 8.8, as the kit holds it */
-};
-
+/* The layout is read by tools/performcheck.py: change both. */
 struct perform_dest {
     unsigned char track;                /* 0-3, or PERFORM_FX */
     unsigned char slot1;                /* slot + 1; 0: empty */
@@ -59,11 +40,12 @@ struct perform_dest {
 };
 
 /* UI task: the settings */
-extern struct perform_lock perform_locks[PERFORM_LOCKS];
 extern struct perform_dest perform_dests[PERFORM_MACROS][PERFORM_DESTS];
+extern unsigned char perform_scene[PERFORM_SCENES][PERFORM_MACROS];    /* 0..PERFORM_KNOB_MAX */
+extern unsigned char perform_scene_set[PERFORM_SCENES];                 /* bit m: the scene sets macro m */
 extern unsigned char perform_a1, perform_b1;            /* the scenes on A and B + 1; 0 none */
 extern volatile int perform_fader;                      /* 0..PERFORM_FULL */
-extern volatile unsigned char perform_knob[PERFORM_MACROS];     /* 0..PERFORM_KNOB_MAX */
+extern volatile unsigned char perform_knob[PERFORM_MACROS];     /* 0..PERFORM_KNOB_MAX: the base */
 /* the parameters' ranges, [0] a voice's slots, [1] the FX record's (UI task,
  * from PARAMS, before the first compile: the interrupt reads them as it plans) */
 extern short perform_low[2][PERFORM_SLOTS], perform_high[2][PERFORM_SLOTS];
@@ -73,38 +55,26 @@ extern int perform_knob_glide[PERFORM_MACROS];          /* knob << 8 */
 
 /* UI task. Every range 0..0x7f00, then perform_clear. */
 void perform_init(void);
-/* UI task: nothing locked, assigned or routed, the knobs and fader at 0;
- * the ranges kept (a project load) */
+/* UI task: no scene, nothing routed, the knobs and fader at 0; the ranges
+ * kept (a project load) */
 void perform_clear(void);
-/* scene 0..15, track 0-3 or PERFORM_FX: set the lock (a new one takes
- * mode perform_default_mode). -> 0 when it does not fit (pool, room) */
-int perform_lock_set(int scene, int track, int slot, int value);
-void perform_lock_clear_scene(int scene);
-int perform_lock_count(int scene);
-/* the pool index of the lock, or -1 */
-int perform_lock_find(int scene, int track, int slot);
-/* the pool index of scene's k-th lock (pool order), or -1 */
-int perform_lock_index(int scene, int k);
-void perform_lock_mode(int index, int mode);
+/* scene 0..15, macro 0..7: its value 0..127, or -1 none */
+void perform_scene_value(int scene, int macro, int value);
+void perform_scene_clear(int scene);
 /* -1: none */
 void perform_assign(int a, int b);
-/* macro m's destination d: slot -1 empties it. -> 0 when a new one does
- * not fit (room) */
-int perform_dest_set(int m, int d, int track, int slot, int depth);
-/* bytes of PERFORM_ROOM the locks and destinations leave */
-int perform_room(void);
+/* macro m's destination d: slot -1 empties it */
+void perform_dest_set(int m, int d, int track, int slot, int depth);
 /* the list the interrupt reads, after any change but the fader and knobs */
 void perform_compile(void);
-extern unsigned short perform_locked;   /* bit n: scene n holds a lock (as compiled; the LEDs) */
-int perform_interp(int a, int b, int x, int mode);
-int perform_default_mode(int track, int slot);
+extern unsigned short perform_used;     /* bit n: scene n sets a macro (as compiled; the LEDs) */
 
 /* the audio interrupt, once per block: glide and plan -> bit r, record r
  * (0-3 the tracks, PERFORM_FX) has ops this block (0: nothing to write) */
 unsigned perform_plan(void);
 /* then the ops on the words (words and voice_track as src/pv.h's
- * pv_block_fn); sounding: bit v, voice v can be heard from these words (a
- * voice not in it keeps the firmware's words; the FX record is always
+ * ev_render_params); sounding: bit v, voice v can be heard from these words
+ * (a voice not in it keeps the firmware's words; the FX record is always
  * written) */
 void perform_write(short *words, const int *voice_track, unsigned sounding);
 /* both (the host tests) */

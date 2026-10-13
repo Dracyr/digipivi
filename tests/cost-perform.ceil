@@ -1,13 +1,14 @@
 # Ceilings for tools/costprobe.py on tests/cost-perform.keys (make emu): pvperform's entry points
-# at the worst case its project block allows (32 destinations, 23 locks, every knob up). Executed
-# bytes of our own code per call, max over the run, ~20% above the first build (2026-10-08, -Os).
+# at their worst case (32 destinations, two scenes setting every macro, every knob up). Executed
+# bytes of our own code per call, max over the run, ~20% above the build that set them (-Os).
 # Raise one only for a deliberate change, in its commit, with the reason.
-pv_block      15400    # 13992 (14544 before silent voices were skipped): the audio block, ~1500 a second: pvperform's handler
-perform_block 15360    # 13954 with all 8 voices sounding when the plan is redone (a compile); steady ~4340 on the
-                       # pattern's voices, ~7030 with all 8 (tests/cost-perform-voices.keys, the costvoices check)
-perform_key   25450    # 21206 (23020 before the lean pass): a key on the PERFORM page; a scene jumped to compiles and packs
-perform_enc     250    # 208: a turn (a macro, the fader)
-perform_tick    245    # 202 (238 before the lean pass): the UI tick (a pattern change, DROP on the switch step)
-perform_draw   3700    # 3080: the page (firmware draws not counted)
-perform_leds   2070    # 1724: the trig keys (scenes)
-pv_leds        2230    # 1860: the key-LED frame with the page open
+pv_block      11000    # 9160 (13992 with scenes of locks): the audio block, ~1500 a second: pvperform's handler
+perform_block 10950    # 9122 with all 8 voices sounding when the plan is redone (a compile); steady ~3140 on the
+                       # pattern's voices, ~4960 with all 8 (tests/cost-perform-voices.keys, the costvoices check)
+perform_key    9860    # 8216 (21206 with scenes of locks): a key on the PERFORM page; a scene jumped to compiles
+perform_enc   10700    # 8908 (208 before a turn could compile): a turn; one that edits a scene (a trig held) or
+                       # ends a fade (the fader, A cleared) compiles
+perform_tick    245    # 202: the UI tick (a pattern change, DROP on the switch step)
+perform_draw   3830    # 3194: the page (firmware draws not counted)
+perform_leds   2070    # 1408 (1724 with RECORD): the trig keys (scenes)
+pv_leds        2230    # 1548: the key-LED frame with the page open

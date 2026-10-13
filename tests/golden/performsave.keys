@@ -1,8 +1,9 @@
-# pvperform's project data ('PVPF', the last 200 bytes core has: with
+# pvperform's project data ('PVPF', 208 bytes of core's room: with
 # pveuclid's, pvturing's and pvpunch's blocks it must still fit). Macro 1 to
-# a destination, scene 3 recorded (FREQ) and put on B; then GLOBAL > SAVE
-# PROJECT AS 002, LOAD 001 (no block: the page empty), LOAD 002: the macro's
-# destination, scene 3 on B and its lock (trig 3 red) are back. Navigation
+# a destination, scene 3 setting macro 1 (trig 3 held, A) and put on B, the
+# fader up; then GLOBAL > SAVE PROJECT AS 002, LOAD 001 (no block: the page
+# empty), LOAD 002: the macro's destination, scene 3 on B with its value and
+# the fader are back. Navigation
 # as the scenes spike's perform-save.keys.
 include tests/fixed-seed.keys
 include tests/golden/_perform.keys
@@ -17,18 +18,13 @@ await still
 tap NO
 await still
 press 3
-tap YES
+turn A +8
 await still
 release 3
 await still
-tap FLTR
-await still
-turn E -4
-await still
-include tests/golden/_perform.keys
 tap 3
 await still
-tap 3
+turn 9 +8
 await still
 snap before-save
 tap NO

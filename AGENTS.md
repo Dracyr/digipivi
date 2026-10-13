@@ -75,12 +75,14 @@ the others, each with its Mod Menu entry:
   key peeks at its stock page, a track key held alone opens the Mod Menu
   with the latches playing on (an FX tag).
   Wraps the rhythm and the register: docs/findings/punch.md.
-- `mods/pvperform` (PERFORM): scenes and 8 macros over the synth tracks'
+- `mods/pvperform` (PERFORM): 8 macros and scenes over the synth tracks'
   sound parameters and the global FX, `src/perform.c`, applied every audio
-  block (never written to the kit); its own page: macros A-H with setup (a
-  destination list by name), 16 scenes on the trig keys (A/B, LEVEL the
-  crossfader, JUMP/DROP, RECORD by tweaking the stock pages), project data
-  'PVPF' (200 bytes of core's project data). docs/findings/perform.md.
+  block (never written to the kit); its own page: macros A-H with setup
+  (stock's MODULATION SETUP layout, a destination list by name), 16 scenes
+  on the trig keys, each a value for any macro (hold a trig, turn A-H;
+  LEVEL fades from the knobs, the base, to the scene on B; JUMP/DROP),
+  project data 'PVPF' (208 bytes of core's project data, bit-packed: all
+  of it always fits). docs/findings/perform.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The

@@ -1,10 +1,40 @@
-# pvperform: scenes and macros on pvbase's audio-block event (pv 0.11, DN OS 1.44)
+# pvperform: macros and scenes on pvbase's audio-block event (pv 0.11, DN OS 1.44)
 
 Status: **works in digiemu on 1.44**, in the release image (pvbase + pveuclid + pvturing +
 pvpunch + pvperform) and with pvbase alone underneath. Not on hardware. From the scenes spike
 (shelves-spikes `ccr-8a9d42e6-q5zc37`, `spikes/digi-euclid`, mod `scenes` 0.3; its findings:
 `docs/findings/scenes.md` and `macros-options.md` there). Tags: **[V]** two independent
 checks, **[D]** read once, **[O]** open.
+
+## Scenes as macro values (2026-10-13)
+
+PV: recording a scene by leaving for the stock pages felt strange (arm on our page, tweak on
+theirs, store back on ours, the sound jumping back), and held trig keys should edit the macros
+on screen. So a scene is now a set of macro values, not of parameter locks:
+
+- **The model**: 16 scenes, each a value 0..127 for any of the 8 macros. The base is the
+  knobs as set; the fader morphs each macro from its knob to the value of the scene on B (a
+  macro B does not set stays at its knob), and the macros drive their destinations as before.
+  A is only a fade's: a DROP with a fade puts the scene it leaves on A and fades from it to the
+  new one; at the fade's end, or when a hand takes the fader, A is cleared (fader 0 is the base
+  again). Linear only: no per-lock modes.
+- **Keys**: hold trig n (yellow): the macro grid shows scene n ("--" where it sets nothing);
+  A-H turned set its value (starting from the knob's), pushed clear it; let go, nothing more.
+  Trig n alone: B (JUMP, the fader where it is) or armed (DROP). Trig n + NO clears it.
+  FUNC + trig (A), trig + YES (RECORD) and trig + LEVEL push (the lock list) are gone.
+- **Gone with RECORD**: the sound snapshots (790 bytes of RAM), writing the kit back through
+  the stock setter, the REC badge, the lock pool and its room accounting, the scene view.
+  pvperform's RAM: 59548 -> 55552 bytes in the release link.
+- **What it costs a performer**: a scene moves only what a macro is routed to (32
+  destinations at most); the knobs (the base) are live, not saved (the kit saves the sound).
+- **Cost** (tests/cost-perform.ceil, executed bytes): the audio block's worst 13954 -> 9122
+  (one fade instead of sets and fades per entry); a key 21206 -> 8216; a turn that edits a
+  scene compiles (8908; a plain turn ~120).
+- **Project data**: version 2, bit-packed, 208 bytes ("Project data" below); a version 1 block
+  (scenes of locks) loads as a new project's. Nothing was released with version 1.
+
+The sections below are the history up to this change; where they speak of locks, RECORD or
+A as a side, that is the old model.
 
 ## Why pvbase grew again
 
@@ -91,7 +121,20 @@ pv_clocks), with fixes:
   LFO1 8, LFO2 8) [V: spike], then every parameter of the CHORUS, DELAY, REVERB and MASTER
   groups (the FX's record 8) [V: the golden `fx-list`].
 
-### Project data 'PVPF': the last 200 bytes
+### Project data 'PVPF'
+
+**Since 2026-10-13: 208 bytes, a bit stream** (glue.c): version 2 (8 bits); B + 1 (5), the
+fader >> 4 (8), the fade (7), mode and scope (1 each); the count of patterns (8); the 32
+destinations, each its slot + 1 (7) and, routed, its track (3) and depth (8); the 16 scenes,
+each the macros it sets (8) and their values (7 each); then per-pattern B and fader (scope
+PATTERN: pattern 7, B + 1 5, fader 8 bits) while room is left. Everything but the per-pattern
+recall fits at its most: 1638 bits, 205 bytes, so nothing is ever refused. With pvpunch's block
+at 4 bytes the gap holds it: 104 + 56 + 12 + 216 = 388 of 472 [V: golden `performsave` with
+all five mods, the scene's value, B and the fader back after a reload]. A fader turn rewrites
+the header's bits only (`pd_header`); a change of B too.
+
+Before (version 1):
+
 
 core's gap holds 476 bytes after 'ELKP'; a block takes its size + 8 and must leave 4 for the
 end tag (projdata.s `stamp`, which leaves a block that does not fit out **silently**). pveuclid
@@ -126,18 +169,22 @@ LEDs (`ev_key_leds`, the first setter wins): the SEQUENCER page's section keys, 
 (50), then pvperform (55). On its page pvperform lights the trig keys: B red, A green, DROP's
 armed scene red blinking with the active track's steps, a scene with locks grey, the others
 dark. Off the page only RECORD's key (yellow, blinking); in FX mode pvpunch's trig keys win.
+Since 2026-10-13: B red, DROP's armed scene red blinking, the scene held yellow, a scene with
+values grey; nothing off the page.
 
 **The sound**: pvpunch acts on the step fires (notes, velocity, locks per step), pvperform on
 the parameter words per block, after the smoothing of what those fires set. So pvpunch's dub
-throw and FM shock locks are part of the "pattern's value" a scene fades from: a scene lock on
-the same parameter replaces them (absolute), a macro adds on top (clamped). Verified on track
+throw and FM shock locks are part of the value a macro adds to (clamped). Verified on track
 1's delay send (slot 74, tests/perform-punch.keys, performcheck `--watch 0:74`) [V]:
 
 | setup | a dub-throw voice, in -> out | the other voices |
 |---|---|---|
 | macro +40 | - | 13650 -> 23890 (+40 units) |
 | macro + DUB | 32512 -> 32512 (clamped at 0x7f00) | 13650 -> 23890 |
-| + scene on B at 0x2000, fader full | 32512 -> 18432 | 13650 -> 18432 |
+| + scene on B with the macro at 32, fader full | 32512 -> 32512 | 13650 -> 16230 (+10 units) |
+
+(Before 2026-10-13 a scene lock was absolute: at 0x2000 it replaced the dub's value, 32512 ->
+18432.)
 
 ### The setup page: stock's MODULATION SETUP (OS 1.44)
 
@@ -521,14 +568,9 @@ not, ~1500 times a second. The other mods run per step or per tick (pveuclid 0.0
   sounding (tests/cost-perform-voices.keys); silent voices are skipped ("Silent voices").
 - [O] Writing the voices' targets once a change instead of the words every block (survey (a)):
   steady blocks near free, at the price of a hook on the knob path and a per-voice base.
-- [O] RECORD of a global FX parameter (the kit's FX record at 0x80003f54 + 0x530, the engine's
-  track 8): written as the spike's, not exercised (an FX macro is: golden `fx-list`, and
-  record 8's words in performcheck).
-- [O] A RECORD that changes more than fits stores what fits (`perform_refused` counts the
-  rest); the page does not say so.
-- [O] The project block takes the last of core's room: a sixth mod with project data needs
-  pvperform's to shrink (or core's area to grow).
-- [O] Interpolation modes are set per lock in the scene view; no fade curve per macro (min/max,
-  invert: macros-options.md's Drop model) yet.
-- [O] PATTERN scope: per-pattern A/B beyond the room are kept in RAM but not saved.
+- [O] No fade curve per macro (min/max, invert: macros-options.md's Drop model).
+- [O] PATTERN scope: per-pattern B and fader beyond the room are kept in RAM but not saved
+  (about 60 patterns fit with 2 scenes and 4 destinations set; none in the worst case).
+- [O] The macro grid shows the knobs, not what plays while the fader is up (a scene's values
+  show while its trig key is held).
 - [O] Digitakt: not built.

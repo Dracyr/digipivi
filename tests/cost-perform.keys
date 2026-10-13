@@ -1,8 +1,7 @@
 # pvperform's cost (tools/costprobe.py, tests/cost-perform.ceil) and load (tools/loadprobe.py):
-# the worst case the project block allows, preset with call lines (the engine's own setters,
-# in the UI task): all 32 macro destinations routed (8 a synth track, depth 20) and the 23
-# locks the room leaves (scene 1 on A: 12, scene 2 on B: 11, every one its own parameter,
-# spread over the tracks), the fader halfway, every knob at 100. Then the factory pattern
+# the worst case, preset with call lines (the engine's own setters, in the UI task): all 32
+# macro destinations routed (8 a synth track, depth 20), scene 1 on A and scene 2 on B
+# setting every macro (A only as a fade's), the fader halfway, every knob at 100. Then the factory pattern
 # plays (every block walks every voice's entries), the page opens, a macro and the fader are
 # turned, a scene is jumped to. Segments: setup, playing, page, knobs, fader, jump.
 include tests/fixed-seed.keys
@@ -38,29 +37,22 @@ call perform_dest_set 7 0 0 37 20
 call perform_dest_set 7 1 1 37 20
 call perform_dest_set 7 2 2 37 20
 call perform_dest_set 7 3 3 37 20
-call perform_lock_set 0 0 40 12288
-call perform_lock_set 0 1 40 12544
-call perform_lock_set 0 2 40 12800
-call perform_lock_set 0 3 40 13056
-call perform_lock_set 0 0 41 13312
-call perform_lock_set 0 1 41 13568
-call perform_lock_set 0 2 41 13824
-call perform_lock_set 0 3 41 14080
-call perform_lock_set 0 0 42 14336
-call perform_lock_set 0 1 42 14592
-call perform_lock_set 0 2 42 14848
-call perform_lock_set 0 3 42 15104
-call perform_lock_set 1 0 49 15360
-call perform_lock_set 1 1 49 15616
-call perform_lock_set 1 2 49 15872
-call perform_lock_set 1 3 49 16128
-call perform_lock_set 1 0 50 16384
-call perform_lock_set 1 1 50 16640
-call perform_lock_set 1 2 50 16896
-call perform_lock_set 1 3 50 17152
-call perform_lock_set 1 0 51 17408
-call perform_lock_set 1 1 51 17664
-call perform_lock_set 1 2 51 17920
+call perform_scene_value 0 0 20
+call perform_scene_value 0 1 28
+call perform_scene_value 0 2 36
+call perform_scene_value 0 3 44
+call perform_scene_value 0 4 52
+call perform_scene_value 0 5 60
+call perform_scene_value 0 6 68
+call perform_scene_value 0 7 76
+call perform_scene_value 1 0 60
+call perform_scene_value 1 1 68
+call perform_scene_value 1 2 76
+call perform_scene_value 1 3 84
+call perform_scene_value 1 4 92
+call perform_scene_value 1 5 100
+call perform_scene_value 1 6 108
+call perform_scene_value 1 7 116
 call perform_assign 0 1
 mem perform_fader 0 4 2048
 mem perform_knob 0 1 100

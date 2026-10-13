@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pvperform's scenes and macros in digiemu (DN mk1 1.44), audio block by audio block, against
+"""pvperform's macros and scenes in digiemu (DN mk1 1.44), audio block by audio block, against
 the engine (src/perform.c).
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/performcheck.py FOLDER SCRIPT [--png DIR]
@@ -13,7 +13,7 @@ block's words as the firmware smoothed them (8 voices and the FX record, 79 each
 stage the site's tail jump enters (0x4009c078), the words as pvperform left them; and which
 voices sound (the glue's rule, worked out here from the amp envelopes and the started masks:
 a voice that does not keeps the firmware's words, so the model skips it too). The
-settings the list is compiled from (the locks, the macros' destinations, A, B, the ranges)
+settings the list is compiled from (the macros' destinations, the scenes, A, B, the ranges)
 are taken when perform_compile flips the list the interrupt reads. The model is the host
 build of perform.c (tools/test_perform.py) set to the same settings, compiled, and applied
 to the same words: every word of the block, and the glide state after it, must match. At
@@ -26,12 +26,12 @@ second CPU's render two), stays below -90 dB of full scale.
 So the check holds the mod's integration to the engine: the words pvbase passes, the voice
 -> track table, the FX record's place, a compiled list in step with the settings (a stale
 one plays other values), and no other code touching the words between. Per snap it prints
-the page's state, track 1's first voice's words where something is locked or routed, and
+the page's state, track 1's first voice's words where something is routed, and
 the count of blocks so far that changed a word; --watch T:SLOT adds that word of track T's
 voices (T 4: the FX) in the last block checked, as the firmware made it and as left (e.g.
 0:74, track 1's delay send). --expect-writes: fail if no block changed
 a word. --kit-back: fail unless the four Sounds' and the FX's kit words at the end are
-those at the start (RECORD puts every tweak back; the engine never writes the kit).
+those at the start (the engine never writes the kit).
 --png DIR: every snap as a panel PNG. Exit 1 on any difference.
 Ported from the scenes spike's scncheck.py (which printed; this compares).
 """
@@ -82,7 +82,8 @@ def main():
     leds = Leds(s) if png else None
     st = {'blocks': 0, 'checked': 0, 'writes': 0, 'bad': [], 'pending': None, 'skipped': 0, 'quiet': []}
 
-    COMPILED = (('perform_locks', T.LOCKS * 6), ('perform_dests', T.MACROS * T.DESTS * 4),
+    COMPILED = (('perform_scene', T.SCENES * T.MACROS), ('perform_scene_set', T.SCENES),
+                ('perform_dests', T.MACROS * T.DESTS * 4),
                 ('perform_a1', 1), ('perform_b1', 1), ('perform_low', 2 * 2 * T.SLOTS),
                 ('perform_high', 2 * 2 * T.SLOTS))
     LIVE = (('perform_fader', 4), ('perform_knob', T.MACROS), ('perform_glide', 4),
@@ -159,9 +160,10 @@ def main():
             for k in range(2):
                 for i in range(T.SLOTS):
                     arr[k][i] = v[k * T.SLOTS + i]
-        for i in range(T.LOCKS):
-            sc1, tr, sl, md, val = struct.unpack('>4Bh', raw['perform_locks'][6 * i:6 * i + 6])
-            g.locks[i].scene1, g.locks[i].track, g.locks[i].slot, g.locks[i].mode, g.locks[i].value = sc1, tr, sl, md, val
+        for n in range(T.SCENES):
+            g.scene_set[n] = raw['perform_scene_set'][n]
+            for m in range(T.MACROS):
+                g.scene[n][m] = raw['perform_scene'][T.MACROS * n + m]
         for m in range(T.MACROS):
             for d in range(T.DESTS):
                 tr, sl1, dep, _ = struct.unpack('>BBbB', raw['perform_dests'][4 * (4 * m + d):4 * (4 * m + d) + 4])
@@ -197,17 +199,17 @@ def main():
         if stale:
             st['bad'].append('%s: %s changed and not compiled' % (label, stale))
         g8 = lambda k: rd(sym[k], 1)[0]
-        locks = [struct.unpack('>4Bh', raw['perform_locks'][6 * i:6 * i + 6]) for i in range(T.LOCKS)]
-        locks = [(x[0] - 1, x[1], x[2], x[3], x[4]) for x in locks if x[0]]
+        scenes = {n: {m: raw['perform_scene'][T.MACROS * n + m] for m in range(T.MACROS)
+                      if raw['perform_scene_set'][n] >> m & 1} for n in range(T.SCENES) if raw['perform_scene_set'][n]}
         dests = [(m, d) + struct.unpack('>BBb', raw['perform_dests'][4 * (4 * m + d):4 * (4 * m + d) + 3])
                  for m in range(T.MACROS) for d in range(T.DESTS)]
         dests = [(m, d, tr, sl1 - 1, dep) for m, d, tr, sl1, dep in dests if sl1]
         info = {'on': g8('perform_on'), 'view': g8('perform_view'), 'a': g8('perform_a1') - 1,
                 'b': g8('perform_b1') - 1, 'fader': struct.unpack('>i', raw['perform_fader'])[0],
-                'glide': struct.unpack('>i', raw['perform_glide'])[0], 'rec': g8('perform_rec1') - 1,
+                'glide': struct.unpack('>i', raw['perform_glide'])[0],
                 'armed': g8('perform_armed1') - 1, 'mode': g8('perform_mode'), 'scope': g8('perform_scope'),
-                'knobs': list(raw['perform_knob']), 'locks': locks, 'dests': dests,
-                'captures': u32(sym['perform_captures']), 'fires': u32(sym['perform_fires']),
+                'knobs': list(raw['perform_knob']), 'scenes': scenes, 'dests': dests,
+                'fires': u32(sym['perform_fires']),
                 'step': u32(sym['pv_clocks'] + 4),
                 'blocks': st['checked'], 'writes': st['writes']}
         if watch and 'last' in st:      # the track's voices: the word in and out
