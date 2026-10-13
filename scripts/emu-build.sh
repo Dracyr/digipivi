@@ -12,10 +12,10 @@ ver=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["ve
 case $mset in                           # pv: the release image (scripts/build-release.sh)
   pv)      scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok=; built=pv-$ver ;;
   base)    built=pvbase; b pvbase 2>&1 | logto out/emu-build.log || ok= ;;
-  rhythm)  built=pveuclid; { b pvbase && b pveuclid out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
-  pitch)   built=pvturing; { b pvbase && b pvturing out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
-  punch)   built=pvpunch; { b pvbase && b pvpunch out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
-  perform) built=pvperform; { b pvbase && b pvperform out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  rhythm)  built=pveuclid; { SYX=0 b pvbase && b pveuclid out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  pitch)   built=pvturing; { SYX=0 b pvbase && b pvturing out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  punch)   built=pvpunch; { SYX=0 b pvbase && b pvpunch out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
+  perform) built=pvperform; { SYX=0 b pvbase && b pvperform out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
   *)       echo "EMU_SET: pv, base, rhythm, pitch, punch or perform" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }

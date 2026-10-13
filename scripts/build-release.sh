@@ -15,10 +15,11 @@ log=out/release-build.log
 mkdir -p out
 # VERBOSE (the Dagger module sets it): the build's log as it runs, not only its tail on failure
 logto() { if [[ -n ${VERBOSE:-} ]]; then tee "$1"; else cat > "$1"; fi; }
-{ scripts/build-mod.sh pvbase &&
-  scripts/build-mod.sh pvturing out/pvbase-$ver.elemod &&
-  scripts/build-mod.sh pvpunch out/pvbase-$ver.elemod &&
-  scripts/build-mod.sh pvperform out/pvbase-$ver.elemod &&
+# one image: the last build's, with every mod; the others only their .elemod
+{ SYX=0 scripts/build-mod.sh pvbase &&
+  SYX=0 scripts/build-mod.sh pvturing out/pvbase-$ver.elemod &&
+  SYX=0 scripts/build-mod.sh pvpunch out/pvbase-$ver.elemod &&
+  SYX=0 scripts/build-mod.sh pvperform out/pvbase-$ver.elemod &&
   scripts/build-mod.sh pveuclid out/pvbase-$ver.elemod out/pvturing-$ver.elemod out/pvpunch-$ver.elemod \
     out/pvperform-$ver.elemod; } 2>&1 | logto $log ||
   { [[ -n ${VERBOSE:-} ]] || tail -20 $log; exit 1; }

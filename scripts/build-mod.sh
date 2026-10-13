@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build and lint one mod from mods/<name>, then patch a test .syx with core.
-# Usage: [TARGET=dt1|dn1|dn143] scripts/build-mod.sh <name> [extra .elemod ...]
+# Usage: [TARGET=dt1|dn1|dn143] [SYX=0] scripts/build-mod.sh <name> [extra .elemod ...]
+#   SYX=0: the .elemod only, no .syx (a mod a later build's image includes).
 #   dt1 (default): Digitakt mk1 1.54, core 2.1; dn1: Digitone mk1 1.44; dn143: Digitone mk1 1.43.
 #   The Digitone's core is core-dn1 3.0 (parameter slots, mod pages, project data, the Mod Menu's
 #   grid and the firmware's locations as exports): out/core-3.0-os1.44.elemod, which
@@ -54,6 +55,7 @@ cp "$mod" out/
 mod=out/$(basename "$mod")
 withs=(--with "$core"); for w in "$@"; do withs+=(--with "$w"); done
 (cd "$el" && python3 -m elekloader.lint "$root/$mod" --stock "$stock" "${withs[@]/#out/$root/out}")
+[[ ${SYX:-1} == 0 ]] && { sha256sum "$mod"; exit 0; }
 mods=(--mod "$core" --mod "$root/$mod"); for w in "$@"; do mods+=(--mod "$(realpath "$w")"); done
 (cd "$el" && python3 -m elekloader.patch --stock "$stock" "${mods[@]}" --out "$root/out/$tag-$name.syx" --version ${tag:2:1}.${tag:3:2})
 sha256sum "$mod" "out/$tag-$name.syx"
