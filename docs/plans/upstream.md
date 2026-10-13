@@ -230,6 +230,9 @@ after every handler: `pv_notes` 1016 -> 1754 executed bytes a fired note trig, `
 - [O] `ev_pattern_change(tracks)`, UI task: the owner compares once a tick and tells the
   mods, which compare themselves today. Not until a third mod needs it; a new table then.
 - [O] The 1.43 addresses (step 3).
+- [O] The firmware's sprite vectors as `fw_` exports (core3.h), for mods' pages: the dial and
+  meter pvperform uses (`DIALS_AT`, `METERS_AT` today), and the switches, faders and LFO waves
+  docs/findings/sprites.md lists; 1.43 is RAM -0x1000. With the `fw-exports` branch.
 
 ## Evidence
 

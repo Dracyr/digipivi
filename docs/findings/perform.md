@@ -203,7 +203,8 @@ its depth. The dial and the meter are stock's sprites, not drawn by us:
   ones: the blit clears the 19x17 box.
 - [D] The level meter: 16 sprites of 15x17 at **0x419eeab4** (a bipolar set of 15 at
   0x419ef17c), blitted top-left at (1, 7), the number under it at (8, 0).
-- Both addresses are cflags (`DIALS_AT`, `METERS_AT`); core3.h does not export them.
+- Both addresses are cflags (`DIALS_AT`, `METERS_AT`); core3.h does not export them. The
+  firmware's other sprites: docs/findings/sprites.md.
 
 ### DROP and the pattern switch (OS 1.44)
 
