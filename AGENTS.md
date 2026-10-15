@@ -39,7 +39,7 @@ many times; one source of truth per value.
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-The sequencer: five mods, 0.11 (continuing leuclid 0.9's numbering; split
+The sequencer: five mods, 0.12 (continuing leuclid 0.9's numbering; split
 from it: docs/plans/split.md, docs/findings/split.md), each working without
 the others, each with its Mod Menu entry:
 
@@ -103,7 +103,7 @@ python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch, punch, perform), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # the release image: core + pvbase + pvturing + pvpunch + pvperform + pveuclid -> out/dn144-pv-0.11.syx
+make release  # the release image: core + pvbase + pvturing + pvpunch + pvperform + pveuclid -> out/dn144-pv-0.12.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)

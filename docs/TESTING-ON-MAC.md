@@ -3,43 +3,49 @@
 Everything here stays on the Mac: nothing is flashed. You need an Apple
 silicon Mac (M1 or later) and the stock Digitone OS file.
 
-**Note (2026-10-15):** this guide was written for the 0.11 build on core-dn1 3.0, and its
-files and hashes are that build's. The mods now build on elekloader's core-dn1 4.0 and need
-its seq-events mod too (AGENTS.md, "Targets"); `make release` writes the current image.
+**Note (2026-10-15):** section 4 covers pveuclid and pvturing only; pvpunch and pvperform:
+docs/findings/punch.md, perform.md.
 
 ## 1. The files
 
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.11.syx` | **the easy way**: stock 1.44 + core-dn1 3.0 + pvbase + pvturing + pveuclid 0.11, already built (`make release`) | sent with this guide |
-| `pvbase-0.11.elemod`, `pveuclid-0.11.elemod`, `pvturing-0.11.elemod` | the mods, for OS 1.44 (need core-dn1 3.0; pveuclid and pvturing each need pvbase, not each other) | sent with this guide (or built: section 6) |
-| `core-dn1-3.0-os1.44.elemod` | core-dn1 3.0 for OS 1.44, built from elekloader 69707b3 (`out/core-3.0-os1.44.elemod`, renamed) | sent with this guide |
+| `dn144-pv-0.12.syx` | **the easy way**: stock 1.44 + core-dn1 4.0 + seq-events + the five mods 0.12, already built (`make release`) | sent with this guide |
+| `pvbase-0.12.elemod`, `pveuclid-0.12.elemod`, `pvturing-0.12.elemod`, `pvpunch-0.12.elemod`, `pvperform-0.12.elemod` | the mods, for OS 1.44 (need core-dn1 4.0 and seq-events; the other four each need pvbase, not each other) | sent with this guide (or built: section 6) |
+| `core-dn1-4.0-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 4.0 and seq-events 0.1 for OS 1.44, built from elekloader f0b008a (`out/core-4.0-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`) | sent with this guide |
 
-The three mods:
+The mods:
 
 - **pvbase**: what the others share. On its own it changes nothing (and
   adds no Mod Menu entry).
 - **pveuclid** (EUCLID SEQ in the Mod Menu): a live Euclidean rhythm per synth track.
 - **pvturing** (TURING MACHINE): a live shift register per track and a
   melody from it in the track's key.
+- **pvpunch** (PUNCH FX): 16 performance effects on the trig keys.
+- **pvperform** (PERFORM): 8 macros and 16 scenes over the synth tracks'
+  sound parameters and the FX.
 
-**Why the core matters.** The mods are built for **core-dn1 3.0** (project
-data, the Mod Menu's grid, the firmware's locations as exports). elekloader
-0.4.0 (the current release, Mac app and web) has core-dn1 2.0a built in, and
-the mods do not link on it. Until an elekloader release carries 3.0, use the
-prebuilt `dn144-pv-0.11.syx` (recommended: go to section 2), or elekloader
-with core 3.0 installed from file (section 3).
+**Why the core matters.** The mods are built for **core-dn1 4.0** (project
+data, the Mod Menu's grid, the firmware's locations as exports) and
+**seq-events** (the step fire as events). elekloader 0.4.0 (the current
+release, Mac app and web) has core-dn1 2.0a built in, and the mods do not
+link on it. Until an elekloader release carries 4.0, use the prebuilt
+`dn144-pv-0.12.syx` (recommended: go to section 2), or elekloader with core
+4.0 and seq-events installed from file (section 3).
 
 Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
-dc10a9b0cab92f8057825fe7759272692b6b669a60c1c8c5c782d388e4b84e2b  pvbase-0.11.elemod
-8d5c2d2ce4510ae3bcc3ec62a2c62feac88410b4b7a87963e1db4ba9fa7158e7  pvturing-0.11.elemod
-4c3765ed37f6034eba04e9140e0cfa6c9d6e9c54e3873cafa182eef0d751d8ea  pveuclid-0.11.elemod
-db36b221608ec9b1389590ea046a8e1e3f0055e426bb114d1261db202e37c0fc  dn144-pv-0.11.syx
-fc5210f8921bd477f4b0711fddc7be3244b3bf8db1b89f9acdb303f7ffa9d77e  core-dn1-3.0-os1.44.elemod (out/core-3.0-os1.44.elemod, renamed)
+bc2c35ffd09708e129ce57cc78b33225fa16fa2fdbb9a0cd27471a43db391897  pvbase-0.12.elemod
+6244c9276724dc3fabd9677d10187ca5aeabfa0855a8f4e71abe26ee257a2712  pvturing-0.12.elemod
+7d6bfd788667f4faf3bcc966476fda7cc43d01a35f1d526b0f11d037255535c8  pveuclid-0.12.elemod
+6e8f401e36ecfbc050e06d7e311614c6481b4990ae2edae81d579c5e862c6a7a  pvpunch-0.12.elemod
+147aaea98138d458a5d576fd90ecbcb508ae20db69c9734f517882dd3aeff5f1  pvperform-0.12.elemod
+6a0dda209475d9183c3535eecfbf1f6ed8d43ed0b614d87f957a1b4ed8dabe77  dn144-pv-0.12.syx
+05bd7c0a505188380fcd2ccfd41ab03bbc77640c7186644862aed2db2a2bf13e  core-dn1-4.0-os1.44.elemod (out/core-4.0-os1.44.elemod, renamed)
+bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68  seq-events-0.1-os1.44.elemod
 ```
 
 ## 2. digiemu (the emulator)
@@ -67,12 +73,11 @@ detents loses some in the firmware's own encoder handling.
    the browser version, <https://irpina.github.io/elekloader/>.
 2. The first time, give it the stock OS 1.44 file. **core** is built in and
    ticked: in 0.4.0 that is core-dn1 2.0a.
-3. **+ Install from file…** -> `core-dn1-3.0-os1.44.elemod`. It is listed as
-   a second **core**. **Untick the built-in core 2.0a and tick core 3.0**: a
-   build links exactly one core.
-4. **+ Install from file…** -> each of `pvbase-0.11.elemod`,
-   `pveuclid-0.11.elemod`, `pvturing-0.11.elemod`; tick pvbase and either or
-   both of the others.
+3. **+ Install from file…** -> `core-dn1-4.0-os1.44.elemod`. It is listed as
+   a second **core**. **Untick the built-in core 2.0a and tick core 4.0**: a
+   build links exactly one core. Then `seq-events-0.1-os1.44.elemod`; tick it.
+4. **+ Install from file…** -> each of the five `*-0.12.elemod`; tick pvbase
+   and any of the others.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
 [D, not tried in the app] elekloader 0.4.0 lists an installed core like any
@@ -164,7 +169,7 @@ title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
    play the register's melody.
 7. **Freeze** a loop you like (FUNC + EUCL off, YES).
 8. **Saving**: SETTINGS > PROJECT > SAVE, reload: the settings and seeds
-   come back (blocks PVEU and PVTU in the project; a 0.11 PVEU loads with
+   come back (blocks PVEU, PVTU, PVPU and PVPF in the project; a 0.11 PVEU loads with
    0.11's defaults, SPLT4; an older PVTU is not read, nor leuclid 0.6-0.9's
    saves).
 
@@ -187,8 +192,8 @@ Needs Python 3.9+, the ColdFire cross compiler (devenv on a Mac), and the
 stock OS files:
 
 ```bash
-scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 3.0
-make release            # out/dn144-pv-0.11.syx and the three .elemod files, sha256 printed
+scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 4.0, seq-events
+make release            # out/dn144-pv-0.12.syx and the five .elemod files, sha256 printed
 make test               # host tests (no firmware needed)
 make emu                # the emulator suite on the release image
 ```
