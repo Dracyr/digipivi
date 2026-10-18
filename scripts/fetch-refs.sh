@@ -14,9 +14,9 @@ clone() {  # github-repo dir commit: that commit alone; an existing clone elsewh
   [[ $(git -C "$d" rev-parse HEAD) == "$3" ]] || echo "warning: $d is not at $3" >&2
 }
 clone irpina/elekloader elekloader f0b008a1dc661e2d70d6f516cc9789e4932eac98
-# digiemu: irpina/digiemu (0.3.0+: Digitone OS 1.44, MIDI). It is cloned as ref/digiemumac,
+# digiemu: irpina/digiemu (0.4.1). It is cloned as ref/digiemumac,
 # the name the tools use (it replaced the orwell68/digiemumac fork, which stops at 0.2).
-clone irpina/digiemu digiemumac c1b5735835923e328f8b4950d6ba927875e5b669
+clone irpina/digiemu digiemumac f57c2f237e84b8ff91bc3adb2a2931bccf9928e9
 fetch() {  # zip-name syx-name sha256 [upload month]
   [[ -f firmware/$2 ]] || {
     curl -sSfL -A 'Mozilla/5.0' "https://www.elektron.se/wp-content/uploads/${4:-2026/10}/$1.zip" -o firmware/$1.zip

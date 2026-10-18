@@ -92,7 +92,7 @@ apt install binutils-m68k-linux-gnu gcc-m68k-linux-gnu
 # references (not vendored) into ./ref, the stock OS from elektron.se into ./firmware,
 # the Digitone cores into ./out (needs the cross compiler)
 scripts/fetch-refs.sh
-# digiemu (irpina/digiemu >= 0.3.0, cloned as ref/digiemumac): its patched Unicorn, a few minutes
+# digiemu (irpina/digiemu >= 0.4.1, cloned as ref/digiemumac): its patched Unicorn, a few minutes
 (cd ref/digiemumac && uv sync && bash tools/install-patched-unicorn.sh)
 ```
 
