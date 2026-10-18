@@ -1,0 +1,55 @@
+{
+ "id": "pvremote",
+ "version": "0.1",
+ "title": "PV Remote",
+ "category": "Tools",
+ "author": "digipivi",
+ "license": "GPL-2.0-or-later",
+ "description": "The panel out of MIDI OUT, for an emulator (digiemu) to play: every key and encoder as the panel reports it, in a SysEx (F0 7D 50, the raw messages 8-in-7, F7) once a UI frame, turns summed. Mod Menu > REMOTE: OFF; MIRROR, the unit plays as ever and sends; REMOTE, it sends and ignores its keys and encoders (a box on its screen) until FUNC, YES and NO are down together. Never saved: a boot is OFF. It takes the panel link's receive callback (0x40528620) and passes every byte on to the stock parser. Needs core-dn1 3.3 or later.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "glue.c",
+  "remote.c"
+ ],
+ "cflags": [
+  "-Os"
+ ],
+ "subscribe": [
+  {
+   "event": "ev_tick",
+   "fn": "remote_tick",
+   "order": 90
+  },
+  {
+   "event": "ev_draw",
+   "fn": "remote_draw",
+   "order": 99
+  }
+ ],
+ "contribute": [
+  {
+   "to": "core_menu",
+   "order": 90,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:remote_menu",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "names": [
+   "sysex:0x7d",
+   "ui:FUNC+YES+NO"
+  ],
+  "core": "3.3"
+ }
+}

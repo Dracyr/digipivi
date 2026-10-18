@@ -8,7 +8,7 @@
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
 #        scripts/emu-check.sh --stories SET          the set's golden stories
 # SET (EMU_SET): pv the release image (all five mods), base pvbase alone, rhythm + pveuclid,
-# pitch + pvturing, punch + pvpunch, perform + pvperform.
+# pitch + pvturing, punch + pvpunch, perform + pvperform, remote pvremote alone (no pvbase).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 unset DEVELOPER_DIR SDKROOT              # the nix shell's Apple SDK hides the host gcc
@@ -16,8 +16,8 @@ export DNOS=1.44 PATH="/usr/bin:$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, base, rhythm, pitch, punch or perform" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform or remote" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
@@ -27,6 +27,7 @@ stories() {
     pitch)  echo page plain plainpitch ;;
     punch)  echo plain punch punchmask punchnav ;;
     perform) echo plain perform performmacro performscene performsave performswitch ;;
+    remote) ;;                           # no goldens: the remote check snaps its own
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI
@@ -34,6 +35,7 @@ models() {                               # the model checks: the rhythm's, the e
   case $1 in pv|punch) echo punch-pos punch-dens punch-pitch punch-expr ;; esac
   case $1 in pv|perform) echo perform-macro perform-scene perform-stress costperform costvoices ;; esac
   case $1 in pv) echo perform-punch sr pitch08 repl09 cost costfires abi ;; esac
+  case $1 in remote) echo remote ;; esac
 }
 
 case ${1:-} in
@@ -71,6 +73,7 @@ case $n in
   costvoices)  "$py" tools/costprobe.py "$folder" tests/cost-perform-voices.keys --ceil tests/cost-perform.ceil ;;
   cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
   costfires)   "$py" tools/costprobe.py "$folder" tests/cost-fires.keys --ceil tests/cost-fires.ceil ;;
+  remote)      "$py" tools/remotecheck.py "$folder" tests/remote.keys --png out/emu-png/remote ;;
   abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys tests/cost-fires.keys \
                  tests/cost-perform.keys ;;
   *)           echo "$n: not a check (scripts/emu-check.sh --list $mset)"; return 2 ;;

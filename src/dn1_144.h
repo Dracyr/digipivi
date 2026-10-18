@@ -243,4 +243,12 @@
 #define DN_LIVE_AT_SET         0x80004630u /* [V] */
 #define DN_LIVE_PB_SET         0x80004648u /* [D] bipolar                                */
 
+/* the panel link (UART8) and MIDI OUT (UART9), BSP code (docs/findings/remote.md) */
+#define DN_PANEL_RX_CB         0x40528620u /* [V] void (*)(int byte): UART8's receive callback, ISR 154 */
+#define DN_PANEL_PARSE         0x400e9076u /* [V] the stock panel parser, that callback's value */
+#define DN_PANEL_WANT_HDR      0x40240038u /* [D] u8: the parser waits for a header           */
+#define DN_PANEL_LEFT          0x419728dcu /* [D] s32: payload bytes to come, the next included */
+#define DN_MIDI_SEND           0x40002a3au /* [V] (int len, const void *buf): MIDI OUT, a 4 KB ring;
+                                            * waits while it is full: a task's, never an ISR's */
+
 #endif /* DN1_144_H */

@@ -80,6 +80,11 @@ the others, each with its Mod Menu entry:
   project data 'PVPF' (208 bytes of core's project data, bit-packed: all
   of it always fits). docs/findings/perform.md.
 
+Beside them, a tool: `mods/pvremote` (REMOTE): the panel's raw messages out of MIDI OUT
+as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or REMOTE: the
+unit ignores its own keys until FUNC+YES+NO), `src/remote.c`; digiemu's side is the
+`panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
+
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
 0.9 history: docs/findings/seqpage08.md, seqpage09.md, plocks.md.
@@ -108,7 +113,7 @@ make release  # the release image: core + pvbase + pvturing + pvpunch + pvperfor
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # perform (+pvperform), pv (all; default)
+                              # perform (+pvperform), pv (all; default), remote (pvremote alone)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only

@@ -1,0 +1,52 @@
+# pvremote, as a user drives it (tools/remotecheck.py checks the SysEx against what the
+# panel sent). OFF: a page key sends nothing. Mod Menu (hold T1) > REMOTE > MIRROR: the
+# unit plays as ever (AMP's page, A turned) and sends; an M tag. REMOTE (the submenu opens
+# on the mode in use): a box; SYN1 and A reach no page; FUNC, YES and NO together: OFF,
+# AMP's page as REMOTE left it, A as MIRROR left it.
+tap SYN2
+await screen
+snap off
+press T1
+await hold
+release T1
+await screen
+snap menu
+tap YES
+await screen
+tap RIGHT
+await still
+tap YES
+await mem pvremote:mode.l == 1
+await screen
+snap mirror
+tap AMP
+await screen
+turn A +3
+await screen
+snap mirror-amp
+press T1
+await hold
+release T1
+await screen
+tap YES
+await screen
+tap RIGHT
+await still
+tap YES
+await mem pvremote:mode.l == 2
+await screen
+snap remote
+tap SYN1
+await still
+turn A -2
+await still
+snap remote-keys
+press FUNC
+press YES
+press NO
+await mem pvremote:mode.l == 0
+release NO
+release YES
+release FUNC
+await screen
+snap back

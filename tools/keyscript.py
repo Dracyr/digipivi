@@ -274,6 +274,13 @@ def panel_clock_start(s):
         m.mem_write(addr, struct.pack('>%dI' % n, *((v + delta) & 0xffffffff for v in words)))
 
 
+def untaken(s, what):
+    """-> session s's untaken(what) says the UI is not to see this input (a mod swallowing it:
+    tools/remotecheck.py): it is fed, but neither waited for nor checked."""
+    f = getattr(s, 'untaken', None)
+    return bool(f and f(what))
+
+
 def turn(s, encoder, detents, after_ms):
     """Deliver detents one at a time (see the module docstring), then run after_ms."""
     events, step, code = dispatches(s), 1 if detents > 0 else -1, s.encoder(encoder)
@@ -283,6 +290,8 @@ def turn(s, encoder, detents, after_ms):
             s.run_ms(5)                 # ~640 ms at most, after a counter wrap
         n0, t0 = len(events), s.ms
         s.turn(code, step, after_ms=0)
+        if untaken(s, 'turn %s' % encoder):
+            continue
         while len(events) == n0 and s.ms - t0 < DETENT_WAIT_MS and not s.halted:
             s.run_ms(5)
         got = sum(d for _, d in events[n0:])
@@ -363,7 +372,7 @@ class Watch:
                 self.mark = (s.ms, len(s.frames), len(self.led_changes), len(self.keys))
             n0 = len(self.keys)
             feed(data, what)
-            if not what.startswith(('press', 'release')):
+            if not what.startswith(('press', 'release')) or untaken(s, what):
                 return
             t0 = s.ms
             while not any(f & 8 == 0 for _, _, f in self.keys[n0:]):
