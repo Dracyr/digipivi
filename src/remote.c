@@ -83,14 +83,12 @@ static void queue(int hdr, int payload)
 
 static unsigned chord_bits(int g)
 {
-    return (g == RM_FUNC_GROUP ? 1u << RM_FUNC_BIT : 0) | (g == RM_UP_GROUP ? 1u << RM_UP_BIT : 0) |
-           (g == RM_DOWN_GROUP ? 1u << RM_DOWN_BIT : 0);
+    return (g == RM_MIDI_GROUP ? 1u << RM_MIDI_BIT : 0) | (g == RM_BANK_GROUP ? 1u << RM_BANK_BIT : 0);
 }
 
 static int chord_down(void)
 {
-    return (masks[RM_FUNC_GROUP] >> RM_FUNC_BIT & 1) && (masks[RM_UP_GROUP] >> RM_UP_BIT & 1) &&
-           (masks[RM_DOWN_GROUP] >> RM_DOWN_BIT & 1);
+    return (masks[RM_MIDI_GROUP] >> RM_MIDI_BIT & 1) && (masks[RM_BANK_GROUP] >> RM_BANK_BIT & 1);
 }
 
 /* At a header (the stock parser waits for one too): a new request. Into
@@ -112,8 +110,9 @@ static void apply(void)
 }
 
 /* The chord, in REMOTE: OFF. The stock parser hears the other held keys
- * down, the emulator the chord's go up; the chord's keys themselves stay
- * up for the stock parser until pressed again. */
+ * down, the emulator the chord's go up (the first; the last it never heard);
+ * the chord's keys themselves stay up for the stock parser until pressed
+ * again. */
 static void leave(void)
 {
     int g;
@@ -134,9 +133,10 @@ static void complete(void)
         masks[g] = msg[1];
     if (!input || mode == RM_OFF)
         return;
-    queue(msg[0], msg[1]);
     if (mode == RM_REMOTE && tag == RM_TAG_BUTTONS && chord_down())
-        leave();
+        leave();                        /* the completing key: not sent */
+    else
+        queue(msg[0], msg[1]);
 }
 
 void rm_rx(int byte)

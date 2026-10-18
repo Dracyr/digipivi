@@ -22,7 +22,7 @@ from unicorn.m68k_const import UC_M68K_REG_A7
 
 MIDI_SEND = 0x40002a3a                  # src/dn1_144.h DN_MIDI_SEND
 OFF, MIRROR, REMOTE = range(3)
-CHORD_UP = bytes([0x20, 0, 0x23, 0, 0x24, 0])   # FUNC, UP, DOWN up (src/remote.h): the chord's groups
+CHORD_UP = bytes([0x20, 0, 0x25, 0])   # MIDI, BANK up (src/remote.h): the chord's groups
 
 
 def u32(s, a):
@@ -77,7 +77,7 @@ def main():
         """REMOTE swallows every key and turn; after it, the chord's keys go up unseen."""
         mode = u32(ses, mode_at)
         seen['remote'] |= mode == REMOTE
-        return mode == REMOTE or (seen['remote'] and what in ('release 1', 'release 15', 'release 16'))
+        return mode == REMOTE or (seen['remote'] and what in ('release 2', 'release 5'))
     ses.untaken = untaken
 
     def on_send(uc, addr, size, ud):
@@ -101,13 +101,13 @@ def main():
     fails = []
     # The mode is read as a message is fed, before the interrupt takes it; a pick (YES's press)
     # takes effect at the next message's header: YES going up. So what is sent runs from the
-    # message before the first fed out of OFF to the chord's last key, then the chord going up.
+    # message before the first fed out of OFF to the chord's first key, then the chord going up.
     on = [i for i, (m, _) in enumerate(fed) if m != OFF]
     got = [m for s in sent for m in messages(remote_sysex.decode(s))]
     if not on:
         fails.append('pvremote never left OFF')
     else:
-        start, end = on[0] - 1, on[-1] + 1
+        start, end = on[0] - 1, on[-1]   # the chord's last key is not sent
         if fed[start][1] != bytes([0x23, 0]):
             fails.append('the message before MIRROR is %s, not YES going up' % fed[start][1].hex())
         want = normal([m for _, m in fed[start:end]] + messages(CHORD_UP))

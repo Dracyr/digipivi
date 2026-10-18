@@ -47,8 +47,9 @@ in whole: the firmware's own sends cannot split a SysEx. The same address as 1.4
 - The ISR queues each input message (tags 2-4, 2 bytes) while not OFF; in REMOTE it passes
   none of them on (tags 5-7 always pass, never sent). A pick applies at the next header, the
   stock parser between messages too: into REMOTE it hears each held group go up.
-- **FUNC + UP + DOWN** down together in REMOTE: OFF. The stock parser hears the other held keys
-  down, the emulator the chord's go up; the chord's own releases then change nothing.
+- **MIDI + BANK** down together in REMOTE: OFF. The key that completes the chord is not sent;
+  the emulator hears the first, then both go up. The stock parser hears the other held keys
+  down; the chord's own releases then change nothing.
 - Each UI tick: the queue as one SysEx, `F0 7D 50 <raw messages, 8-in-7> F7` (Elektron's
   8-in-7: each 7 bytes after a byte of their high bits, the first's in bit 6); turns summed
   per encoder between buttons, a button flushing them first. Claims `sysex:0x7d`.
@@ -95,6 +96,7 @@ REMOTE > REMOTE (or MIRROR).
   **[O]**
 - Whether elekloader welcomes a mod writing a firmware pointer in place of a site; one writer,
   at the first tick, a 32-bit store. To ask upstream. **[O]**
-- The chord's keys reach the emulator as pressed: FUNC with the first arrow there does what it
-  does (FUNC+UP/DOWN shows nothing on a page; in grid record it may shift trigs). The first
-  chord, FUNC+YES+NO, made B show "Prj must be re-saved!" in remotepair.
+- The chord's first key reaches the emulator (remotepair, both orders): MIDI first leaves it on
+  the MIDI tracks' page (MIDI again goes back); BANK first, its SELECT BANK A..H popup, which
+  a trig key would answer. Navigation only. The chords before it leaked state: FUNC+YES+NO
+  ("Prj must be re-saved!"), FUNC+UP+DOWN (the keyboard's octave), both sending every key.

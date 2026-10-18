@@ -67,7 +67,7 @@ def unit_a(folder, sym, script):
         mode = u32(s, mode_at)
         asked = u32(s, sym['pvremote:want']) & 15 == REMOTE and mode != OFF
         seen['remote'] |= mode == REMOTE
-        return mode == REMOTE or asked or (seen['remote'] and what in ('release 1', 'release 15', 'release 16'))
+        return mode == REMOTE or asked or (seen['remote'] and what in ('release 2', 'release 5'))
     s.untaken = untaken
     t0 = s.ms
     r = fc.Run(s, keyscript.run(s, sym, open(script).read()))

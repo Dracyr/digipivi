@@ -82,7 +82,7 @@ the others, each with its Mod Menu entry:
 
 Beside them, a tool: `mods/pvremote` (REMOTE): the panel's raw messages out of MIDI OUT
 as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or REMOTE: the
-unit ignores its own keys until FUNC+UP+DOWN), `src/remote.c`; digiemu's side is the
+unit ignores its own keys until MIDI+BANK), `src/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
 Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a

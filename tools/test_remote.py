@@ -17,7 +17,7 @@ import remote_sysex  # noqa: E402
 SRC = os.path.join(here, '..', 'src', 'remote.c')
 OFF, MIRROR, REMOTE = range(3)
 STOCK = ctypes.CFUNCTYPE(None, ctypes.c_int)
-FUNC, UP, DOWN = (0, 2), (3, 5), (4, 4)  # [group, bit] (src/remote.h)
+MIDI, BANK = (0, 1), (5, 0)  # [group, bit] (src/remote.h)
 
 fails = []
 
@@ -109,16 +109,15 @@ def modes(r):
 def chord(r):
     r.reset()
     r.g.rm_want(REMOTE)
-    r.rx(press((2, 0)))                 # a trig key held through the chord
-    r.rx(press(FUNC) + press(FUNC, UP)[2:] + press(DOWN))
+    r.rx(press((2, 0)))                 # a key held through the chord
+    r.rx(press(MIDI) + press(BANK))
     check('chord: the other held key down for the stock parser', r.take(), btn(2, 1))
     sent = r.drain()
-    want = (press((2, 0)) + press(FUNC) + btn(3, 1 << 5) + btn(4, 1 << 4) +
-            btn(0, 0) + btn(3, 0) + btn(4, 0))
-    check('chord: the emulator hears it, then its keys go up', sent, want)
+    want = press((2, 0)) + press(MIDI) + btn(0, 0) + btn(5, 0)
+    check('chord: the emulator hears its first key, not the last, then both go up', sent, want)
     check('chord: OFF', r.g.rm_mode(), OFF)
-    r.rx(btn(0, 0) + btn(3, 0) + btn(4, 0))
-    check('chord: its releases to the stock parser', r.take(), btn(0, 0) + btn(3, 0) + btn(4, 0))
+    r.rx(btn(0, 0) + btn(5, 0))
+    check('chord: its releases to the stock parser', r.take(), btn(0, 0) + btn(5, 0))
     check('chord: OFF sends nothing', r.drain(), None)
     r.g.rm_want(REMOTE)                 # the same mode as the last request: still a request
     r.rx(enc(0, 1))

@@ -28,14 +28,13 @@ enum { RM_OFF, RM_MIRROR, RM_REMOTE, RM_MODES };
 #define RM_SYSEX_MAX (4 + RM_RAW_MAX + (RM_RAW_MAX + 6) / 7)
 
 /* The exit chord, as the Digitone's panel reports it ([group, bit]:
- * digiemu's devices/digitone.toml): FUNC, UP and DOWN down together (stock
- * FUNC+UP/DOWN shows nothing on a page: docs/findings/ui-combos.md). */
-#define RM_FUNC_GROUP 0
-#define RM_FUNC_BIT 2
-#define RM_UP_GROUP 3
-#define RM_UP_BIT 5
-#define RM_DOWN_GROUP 4
-#define RM_DOWN_BIT 4
+ * digiemu's devices/digitone.toml): MIDI and BANK down together. The key
+ * that completes it is not sent: the emulator sees only the first, which
+ * alone opens a menu (docs/findings/remote.md). */
+#define RM_MIDI_GROUP 0
+#define RM_MIDI_BIT 1
+#define RM_BANK_GROUP 5
+#define RM_BANK_BIT 0
 
 typedef void (*rm_stock_fn)(int byte);
 
