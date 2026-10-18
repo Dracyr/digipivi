@@ -84,6 +84,12 @@ On ref/digiemumac's branch `panel-remote` (local, not pushed): `HostMidi`'s sink
 anything else stays MIDI for the firmware. digiemu's tests pass (test_midi.py: 35); the 16
 test_packaging.py failures are there without it.
 
+Two windows on one Mac (2026-10-18, PV watching): an image with all six mods, a data folder
+each (`python -m emu.portable --home DIR --add SYX --yes`); A started with
+`DIGIEMU_MIDI_NAME="digipivi A"`, B with `DIGIEMU_MIDI_NAME="digipivi B"
+DIGIEMU_MIDI_IN="digipivi A"` (the branch names the virtual ports from it), A played first.
+MIRROR and REMOTE on A played B. **[V]** (with remotepair)
+
 To play: pvremote on the unit; its MIDI OUT to the computer (a DIN interface); digiemu from
 that branch with `DIGIEMU_MIDI_IN=<the interface's port name>`; on the unit, Mod Menu >
 REMOTE > REMOTE (or MIRROR).
