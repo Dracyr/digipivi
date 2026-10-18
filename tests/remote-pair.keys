@@ -1,0 +1,51 @@
+# Two units (tools/remotepair.py): A, this script, the real one; B the emulator its MIDI OUT
+# plays, put in MIRROR first so that both show the M tag. A: Mod Menu (hold T1) > REMOTE >
+# MIRROR; AMP's page, A turned, FLTR's, its second page, LEVEL, track 2: B the same, snap for
+# snap. Then REMOTE (set in place: through the menu B would follow into it): SYN1 and B turned
+# move B only, under A's box; FUNC, UP and DOWN together: A as REMOTE found it.
+press T1
+await hold
+release T1
+await screen
+tap YES
+await screen
+tap RIGHT
+await still
+tap YES
+await mem pvremote:mode.l == 1
+await screen
+snap mirror
+tap AMP
+await screen
+snap amp
+turn A +3
+await screen
+snap amp-a
+tap FLTR
+await screen
+snap fltr
+tap PAGE
+await screen
+snap fltr-2
+turn 9 +2
+await screen
+snap level
+tap T2
+await screen
+snap t2
+mem pvremote:want 0 4 34      # request 2, REMOTE: taken at the next message
+tap SYN1
+await screen
+snap remote-syn1
+turn B +2
+await still
+snap remote-b
+press FUNC
+press UP
+press DOWN
+await mem pvremote:mode.l == 0
+release DOWN
+release UP
+release FUNC
+await screen
+snap back

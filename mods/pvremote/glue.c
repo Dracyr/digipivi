@@ -68,7 +68,7 @@ void remote_draw(void *bmp, void *ctrl)
         FILLRECT(bmp, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1, 0);
         fw_framerect(bmp, BOX_X0 + 1, BOX_Y0 + 1, BOX_X1 - 1, BOX_Y1 - 1, 1);
         TEXTBOX(bmp, FONT5, 64, BOX_Y0 + 16, 1, 0, "REMOTE", "REMOTE");
-        TEXTBOX(bmp, FONT5, 64, BOX_Y0 + 6, 1, 0, "FUNC+YES+NO: BACK", "FUNC+YES+NO: BACK");
+        TEXTBOX(bmp, FONT5, 64, BOX_Y0 + 6, 1, 0, "FUNC+UP+DOWN: BACK", "FUNC+UP+DOWN: BACK");
     }
 }
 

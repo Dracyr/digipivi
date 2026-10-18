@@ -17,7 +17,7 @@ import remote_sysex  # noqa: E402
 SRC = os.path.join(here, '..', 'src', 'remote.c')
 OFF, MIRROR, REMOTE = range(3)
 STOCK = ctypes.CFUNCTYPE(None, ctypes.c_int)
-FUNC, YES, NO = (0, 2), (3, 4), (4, 2)  # [group, bit] (src/remote.h)
+FUNC, UP, DOWN = (0, 2), (3, 5), (4, 4)  # [group, bit] (src/remote.h)
 
 fails = []
 
@@ -110,10 +110,10 @@ def chord(r):
     r.reset()
     r.g.rm_want(REMOTE)
     r.rx(press((2, 0)))                 # a trig key held through the chord
-    r.rx(press(FUNC) + press(FUNC, YES)[2:] + press(NO))
+    r.rx(press(FUNC) + press(FUNC, UP)[2:] + press(DOWN))
     check('chord: the other held key down for the stock parser', r.take(), btn(2, 1))
     sent = r.drain()
-    want = (press((2, 0)) + press(FUNC) + btn(3, 1 << 4) + btn(4, 1 << 2) +
+    want = (press((2, 0)) + press(FUNC) + btn(3, 1 << 5) + btn(4, 1 << 4) +
             btn(0, 0) + btn(3, 0) + btn(4, 0))
     check('chord: the emulator hears it, then its keys go up', sent, want)
     check('chord: OFF', r.g.rm_mode(), OFF)

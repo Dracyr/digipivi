@@ -83,14 +83,14 @@ static void queue(int hdr, int payload)
 
 static unsigned chord_bits(int g)
 {
-    return (g == RM_FUNC_GROUP ? 1u << RM_FUNC_BIT : 0) | (g == RM_YES_GROUP ? 1u << RM_YES_BIT : 0) |
-           (g == RM_NO_GROUP ? 1u << RM_NO_BIT : 0);
+    return (g == RM_FUNC_GROUP ? 1u << RM_FUNC_BIT : 0) | (g == RM_UP_GROUP ? 1u << RM_UP_BIT : 0) |
+           (g == RM_DOWN_GROUP ? 1u << RM_DOWN_BIT : 0);
 }
 
 static int chord_down(void)
 {
-    return (masks[RM_FUNC_GROUP] >> RM_FUNC_BIT & 1) && (masks[RM_YES_GROUP] >> RM_YES_BIT & 1) &&
-           (masks[RM_NO_GROUP] >> RM_NO_BIT & 1);
+    return (masks[RM_FUNC_GROUP] >> RM_FUNC_BIT & 1) && (masks[RM_UP_GROUP] >> RM_UP_BIT & 1) &&
+           (masks[RM_DOWN_GROUP] >> RM_DOWN_BIT & 1);
 }
 
 /* At a header (the stock parser waits for one too): a new request. Into

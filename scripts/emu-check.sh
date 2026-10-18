@@ -35,7 +35,7 @@ models() {                               # the model checks: the rhythm's, the e
   case $1 in pv|punch) echo punch-pos punch-dens punch-pitch punch-expr ;; esac
   case $1 in pv|perform) echo perform-macro perform-scene perform-stress costperform costvoices ;; esac
   case $1 in pv) echo perform-punch sr pitch08 repl09 cost costfires abi ;; esac
-  case $1 in remote) echo remote ;; esac
+  case $1 in remote) echo remote remote-pair ;; esac
 }
 
 case ${1:-} in
@@ -74,6 +74,7 @@ case $n in
   cost)        "$py" tools/costprobe.py "$folder" tests/cost-s1.keys --ceil tests/cost-s1.ceil ;;
   costfires)   "$py" tools/costprobe.py "$folder" tests/cost-fires.keys --ceil tests/cost-fires.ceil ;;
   remote)      "$py" tools/remotecheck.py "$folder" tests/remote.keys --png out/emu-png/remote ;;
+  remote-pair) "$py" tools/remotepair.py "$folder" tests/remote-pair.keys --png out/emu-png/remote-pair ;;
   abi)         "$py" tools/abicheck.py "$folder" tests/cost-s1.keys tests/golden/leds.keys tests/cost-fires.keys \
                  tests/cost-perform.keys ;;
   *)           echo "$n: not a check (scripts/emu-check.sh --list $mset)"; return 2 ;;

@@ -28,13 +28,14 @@ enum { RM_OFF, RM_MIRROR, RM_REMOTE, RM_MODES };
 #define RM_SYSEX_MAX (4 + RM_RAW_MAX + (RM_RAW_MAX + 6) / 7)
 
 /* The exit chord, as the Digitone's panel reports it ([group, bit]:
- * digiemu's devices/digitone.toml): FUNC, YES and NO down together. */
+ * digiemu's devices/digitone.toml): FUNC, UP and DOWN down together (stock
+ * FUNC+UP/DOWN shows nothing on a page: docs/findings/ui-combos.md). */
 #define RM_FUNC_GROUP 0
 #define RM_FUNC_BIT 2
-#define RM_YES_GROUP 3
-#define RM_YES_BIT 4
-#define RM_NO_GROUP 4
-#define RM_NO_BIT 2
+#define RM_UP_GROUP 3
+#define RM_UP_BIT 5
+#define RM_DOWN_GROUP 4
+#define RM_DOWN_BIT 4
 
 typedef void (*rm_stock_fn)(int byte);
 

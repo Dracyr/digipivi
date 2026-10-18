@@ -22,7 +22,7 @@ from unicorn.m68k_const import UC_M68K_REG_A7
 
 MIDI_SEND = 0x40002a3a                  # src/dn1_144.h DN_MIDI_SEND
 OFF, MIRROR, REMOTE = range(3)
-CHORD_UP = bytes([0x20, 0, 0x23, 0, 0x24, 0])   # FUNC, YES, NO up (src/remote.h): the chord's groups
+CHORD_UP = bytes([0x20, 0, 0x23, 0, 0x24, 0])   # FUNC, UP, DOWN up (src/remote.h): the chord's groups
 
 
 def u32(s, a):
@@ -77,7 +77,7 @@ def main():
         """REMOTE swallows every key and turn; after it, the chord's keys go up unseen."""
         mode = u32(ses, mode_at)
         seen['remote'] |= mode == REMOTE
-        return mode == REMOTE or (seen['remote'] and what in ('release 1', 'release 13', 'release 14'))
+        return mode == REMOTE or (seen['remote'] and what in ('release 1', 'release 15', 'release 16'))
     ses.untaken = untaken
 
     def on_send(uc, addr, size, ud):
