@@ -11,8 +11,11 @@
 # pitch + pvturing, punch + pvpunch, perform + pvperform, remote pvremote alone (no pvbase).
 set -uo pipefail
 cd "$(dirname "$0")/.."
-unset DEVELOPER_DIR SDKROOT              # the nix shell's Apple SDK hides the host gcc
-export DNOS=1.44 PATH="/usr/bin:$PATH:$PWD/.devenv/profile/bin"
+if [[ -z ${NIX_CC:-} ]]; then            # outside devenv's cc-wrapper, nix's Apple SDK hides host cc
+  unset DEVELOPER_DIR SDKROOT
+  PATH="/usr/bin:$PATH"
+fi
+export DNOS=1.44 PATH="$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
