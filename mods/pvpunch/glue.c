@@ -83,6 +83,7 @@ static int last_pattern1;               /* the pattern playing + 1; 0 none */
 static unsigned last_pattern_ptr;
 static unsigned char key_track1[GROUP]; /* T1-T4: the track its hold put in play + 1 */
 static unsigned shown;                  /* what the screen shows, as one word (redraw on a change) */
+static unsigned short stock_trigs;      /* trig keys whose press went to stock PTN/BANK */
 static int quant_shown;                 /* ticks left showing the quantize big (YES) */
 
 static int playing(void)
@@ -188,6 +189,7 @@ static void leave(void)
     punch_peek = 0;
     punch_held = 0;
     punch_held_tracks = 0;
+    stock_trigs = 0;
     for (k = 0; k < GROUP; k++)
         key_track1[k] = 0;
     apply();
@@ -243,8 +245,24 @@ int punch_key(void *brain, void *ev)
                                                     : punch_selecting & ~(1u << (id - KEY_PTN)));
         return 0;
     }
-    if (!punch_mode || (punch_selecting && id >= DN_KEY_TRIG1 && id <= KEY_TRIG16))
+    if (!punch_mode)
         return 0;
+    if (id >= DN_KEY_TRIG1 && id <= KEY_TRIG16) {
+        unsigned short bit = (unsigned short)(1u << (id - DN_KEY_TRIG1));
+        if (punch_selecting || pv_popup_up()) {
+            if (!(flags & KEY_REPEAT))
+                stock_trigs = press ? (unsigned short)(stock_trigs | bit)
+                                    : (unsigned short)(stock_trigs & ~bit);
+            return 0;                   /* PTN/BANK held or popup up: trig goes to stock */
+        }
+        if (!press && (stock_trigs & bit)) {
+            stock_trigs = (unsigned short)(stock_trigs & ~bit);
+            return 0;                   /* committing release of a PTN/BANK trig pick */
+        }
+        stock_trigs = (unsigned short)(stock_trigs & ~bit);
+    }
+    if (id == DN_KEY_NO && pv_popup_up())
+        return 0;                       /* let stock cancel the PTN/BANK popup */
     if (flags & KEY_REPEAT)             /* repeats of the keys we take */
         return ours(id);
     if (id >= DN_KEY_TRIG1 && id <= KEY_TRIG16) {
@@ -334,7 +352,7 @@ void punch_tick(void *ctrl)
         quant_shown--;
     now = punch_mode ? 1u | (unsigned)punch_midi << 1 | (unsigned)(quant_shown != 0) << 2
                        | (unsigned)punch_conf.quant << 3 | (unsigned)(!punch_mask && !punch_held_tracks) << 5
-                       | (unsigned)punch_peek << 6
+                       | (unsigned)punch_peek << 6 | (unsigned)pv_popup << 7
                        | (unsigned)punch_conf.tracks << 8 | (unsigned)punch_want << 16
                      : (unsigned)(punch_conf.tracks && punch_want) << 1;     /* the tag */
     if (now != shown) {                 /* FX mode's screen changed, or it closed */
@@ -497,12 +515,14 @@ static void tag(void *bmp)
 void punch_draw(void *bmp, void *ctrl)
 {
     unsigned run;
+    int pop;
     (void)ctrl;
     if (!punch_mode || punch_peek) {
         if (punch_peek || (punch_conf.tracks && punch_want))
             tag(bmp);
         return;
     }
+    pop = pv_popup_save(bmp);
     FILLRECT(bmp, 0, 0, 127, 63, 0);    /* the whole frame is ours */
     group(bmp, SYNTH_Y, 0, 'T', !punch_midi);
     group(bmp, MIDI_Y, GROUP, 'M', punch_midi);
@@ -519,6 +539,8 @@ void punch_draw(void *bmp, void *ctrl)
         if (punch_want)                 /* an effect wanted: the hint stands out */
             invert(bmp, RIGHT_X + 1, HINT_Y - 2, 127, HINT_Y + 6);
     }
+    if (pop)
+        pv_popup_restore(bmp);
 }
 
 /* ---- the key LEDs (UI task, pvbase's LED frame) ------------------------- */
@@ -548,23 +570,25 @@ void punch_leds(void *mgr)
     punch_frames++;
     if (!punch_mode || !IN_DDR(mgr))
         return;
-    dark = playing() && (sq_clock[pv_track()].last & 1);  /* a blink as the steps go */
-    for (k = 0; k < 16; k++) {
-        bit = 1u << k;
-        if (punch_held & bit) {
-            mode = dark ? DN_LED_MODE_OFF : DN_LED_MODE_ON;
-            colour = DN_LED_RED;
-        } else if (punch_latched & bit) {
-            mode = DN_LED_MODE_ON;
-            colour = DN_LED_RED;
-        } else if (punch_conf.tracks) {
-            mode = DN_LED_MODE_ON;
-            colour = LED_GREY;
-        } else {
-            mode = DN_LED_MODE_OFF;
-            colour = DN_LED_OFF;
+    if (!punch_selecting && !pv_popup) {
+        dark = playing() && (sq_clock[pv_track()].last & 1);  /* a blink as the steps go */
+        for (k = 0; k < 16; k++) {
+            bit = 1u << k;
+            if (punch_held & bit) {
+                mode = dark ? DN_LED_MODE_OFF : DN_LED_MODE_ON;
+                colour = DN_LED_RED;
+            } else if (punch_latched & bit) {
+                mode = DN_LED_MODE_ON;
+                colour = DN_LED_RED;
+            } else if (punch_conf.tracks) {
+                mode = DN_LED_MODE_ON;
+                colour = LED_GREY;
+            } else {
+                mode = DN_LED_MODE_OFF;
+                colour = DN_LED_OFF;
+            }
+            ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(k), mode, colour);
         }
-        ((ledset_fn)DN_LED_SET)(mgr, ((ledid_fn)DN_LED_OF_KEY)(k), mode, colour);
     }
     track_leds(mgr);
 }

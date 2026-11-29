@@ -49,7 +49,7 @@
   {
    "event": "ev_tick",
    "fn": "pv_menu_tick",
-   "order": 60
+   "order": 10
   },
   {
    "event": "ev_hold",

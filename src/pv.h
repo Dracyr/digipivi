@@ -132,6 +132,13 @@ void seqpage_open(int section);         /* page key 0..5; not installed: the fir
 void seqpage_close(void);
 int seqpage_is_open(void);
 int pv_sound_menu_up(void);             /* stock's SOUND menu (FUNC+TRIG) is up: pvbase.c */
+extern unsigned char pv_popup;          /* cached once per UI tick: pv_popup_up() */
+int pv_popup_up(void);                  /* stock's PTN/BANK modal popup (0x401c68dc) is up */
+int pv_popup_save(void *bmp);           /* save the popup box from bmp if up; -> 1 saved */
+void pv_popup_restore(void *bmp);       /* composite the saved popup box back onto bmp */
+int pv_toast_up(void);                  /* stock's top-bar toast timer (0x41a5b6ee) is nonzero */
+int pv_toast_save(void *bmp);           /* save stock's top bar (y 54..63) if toast up; -> 1 */
+void pv_toast_restore(void *bmp);       /* composite stock's top bar back onto bmp */
 extern int pv_func_held;                /* FUNC is down */
 extern const char *const pv_pc[12];     /* pitch-class names */
 int pv_track(void);                     /* the active synth track, 0..3 */

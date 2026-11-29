@@ -99,6 +99,8 @@ unsigned char perform_mode, perform_scope, perform_fade;   /* fade: steps */
 unsigned char perform_armed1;           /* DROP: the scene that fires on the next bar + 1 */
 unsigned perform_fires;                 /* evidence */
 static int ready, selecting, swallow_no_release;
+static unsigned char last_popup, toast_arm;
+static unsigned short stock_trigs;      /* trig keys whose press went to stock PTN/BANK */
 static int dirty;                       /* the page changed: a redraw while it is shown */
 static int wipe;                        /* the page closed: one redraw */
 static int held1, held_used;            /* the trig key held + 1; a gesture used it */
@@ -373,6 +375,7 @@ static void leave(void)
         list_close(0);
     perform_on = 0;
     held1 = 0;
+    stock_trigs = 0;
     wipe = 1;                           /* the stock screen back */
 }
 
@@ -491,8 +494,27 @@ int perform_key(void *brain, void *ev)
         }
         return 1;
     }
-    if (stock_stays(id, flags))
+    if (id >= DN_KEY_TRIG1 && id <= KEY_TRIG16) {
+        unsigned short bit = (unsigned short)(1u << (id - DN_KEY_TRIG1));
+        if (selecting || pv_popup_up()) {
+            if (!repeat)
+                stock_trigs = press ? (unsigned short)(stock_trigs | bit)
+                                    : (unsigned short)(stock_trigs & ~bit);
+            return 0;                   /* PTN/BANK held or popup up: trig goes to stock */
+        }
+        if (!press && (stock_trigs & bit)) {
+            stock_trigs = (unsigned short)(stock_trigs & ~bit);
+            return 0;                   /* committing release of a PTN/BANK trig pick */
+        }
+        stock_trigs = (unsigned short)(stock_trigs & ~bit);
+    }
+    if (stock_stays(id, flags)) {
+        if ((flags & 2) && press && !repeat && (id == PV_KEY_YES || id == PV_KEY_NO))
+            toast_arm = 1;
         return 0;
+    }
+    if (id == PV_KEY_NO && pv_popup_up())
+        return 0;                       /* let stock cancel the PTN/BANK popup */
     if (!((id >= DN_KEY_TRIG1 && id <= KEY_TRIG16) || id == PV_KEY_YES || id == PV_KEY_NO
           || (id >= KEY_PUSH_A && id <= KEY_PUSH_LEVEL))) {
         if (press && !repeat)           /* not ours: stock's, the page closed (a page key, a menu) */
@@ -672,6 +694,16 @@ void perform_tick(void *ctrl)
         init();
     pattern_tick();
     step_tick();
+    if (perform_on) {
+        if (pv_popup != last_popup) {
+            last_popup = pv_popup;
+            dirty = 1;
+        }
+        if (toast_arm && !pv_toast_up()) {
+            toast_arm = 0;
+            dirty = 1;
+        }
+    }
     if ((dirty && perform_on) || wipe) {
         *((unsigned char *)ctrl + 0x20) = 1;    /* a redraw */
         dirty = wipe = 0;
@@ -867,9 +899,12 @@ static void status(void *bmp)
 
 void perform_draw(void *bmp, void *ctrl)
 {
+    int pop, tst;
     (void)ctrl;
     if (!perform_on)
         return;
+    pop = pv_popup_save(bmp);
+    tst = toast_arm ? pv_toast_save(bmp) : 0;
     FILLRECT(bmp, 0, 0, 127, 63, 0);    /* the page is ours */
     if (perform_view != VIEW_SETUP)     /* the setup is the stock MODULATION SETUP's, whole */
         strip(bmp);
@@ -881,13 +916,17 @@ void perform_draw(void *bmp, void *ctrl)
         status(bmp);
         draw_macros(bmp);
     }
+    if (tst)
+        pv_toast_restore(bmp);
+    if (pop)
+        pv_popup_restore(bmp);
 }
 
 /* ---- the trig keys' LEDs (UI task, pvbase's LED frame) -------------------- */
 void perform_leds(void *mgr)
 {
     int k, mode, colour, dark;
-    if (!IN_DDR(mgr) || !perform_on)
+    if (!IN_DDR(mgr) || !perform_on || selecting || pv_popup)
         return;
     dark = pv_playing() && (sq_clock[pv_track()].last & 1);  /* a blink as the steps go */
     for (k = 0; k < 16; k++) {
