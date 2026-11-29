@@ -1,25 +1,27 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pdblock: an engine's settings as a sparse project-data block (core-dn1
- * 2.2's core_projdata: core copies the block to and from the project).
+/* pdblock: an engine's settings as a sparse, variable-size project-data block
+ * (core-dn1 4.2's CORE_PROJDATA_VARIABLE: core saves only the bytes used).
  * Static functions: each mod includes it once (a mod exports every global
  * symbol, and two mods may not export the same name).
- *   +0 version, +1 count n, then n entries of 3 bytes: key = synth track
+ *   +0..3 used bytes (u32, native word, rounded up to 4: core's stamp reads it),
+ *   +4 version, +5 count n, then n entries of 3 bytes: key = synth track
  *   (0-3) << 6 | field (0..63, the engine's numbering), value s16
  *   big-endian. Only fields that differ from the engine's defaults; entries
- *   past the block's room are left out (full counts them). A block of the
- *   version before is read too: the mod's prior() first puts back what that
- *   version's defaults were (its entries only say how a project differed
- *   from them). */
+ *   past the block's room are left out (full counts them). Legacy fixed-size
+ *   blocks (without the 4-byte length word: byte 0 is version 1-3, so word 0
+ *   is outside [8, size]) and blocks of the version before are read too: the
+ *   mod's prior() first puts back what that version's defaults were. */
 #ifndef PDBLOCK_H
 #define PDBLOCK_H
 
 #define PDB_TRACKS 4
+#define PDB_HDR    4                    /* 4-byte CORE_PROJDATA_VARIABLE length word */
 
 struct pdb {
-    unsigned char *data;                /* the block (core's copy) */
-    unsigned char *tmp;                 /* as large: the next packing */
+    unsigned *data;                     /* the block (core's copy, 4-byte aligned) */
+    unsigned *tmp;                      /* as large: the next packing */
     short *def;                         /* [PDB_TRACKS * fields]: the defaults */
-    int size, fields, version;
+    int size, fields, version;          /* size: max bytes, multiple of 4, including PDB_HDR */
     int (*get)(int t, int f);
     void (*set)(int t, int f, int v);
     int (*skip)(int f);                 /* never saved or loaded */
@@ -43,9 +45,10 @@ static void pdb_defaults(const struct pdb *b)
 /* the engine's settings into data, if they changed it */
 static void pdb_store(const struct pdb *b)
 {
-    int t, f, n = 0, i, max = (b->size - 2) / 3;
+    unsigned char *tmp = (unsigned char *)b->tmp;
+    int t, f, n = 0, i, words = b->size / 4, max = (b->size - PDB_HDR - 2) / 3;
     *b->full = 0;
-    for (i = 0; i < b->size; i++)
+    for (i = 0; i < words; i++)
         b->tmp[i] = 0;
     for (t = 0; t < PDB_TRACKS; t++)
         for (f = 0; f < b->fields; f++) {
@@ -56,26 +59,30 @@ static void pdb_store(const struct pdb *b)
                 ++*b->full;
                 continue;
             }
-            b->tmp[2 + 3 * n] = (unsigned char)(t << 6 | f);
-            b->tmp[3 + 3 * n] = (unsigned char)(v >> 8);
-            b->tmp[4 + 3 * n] = (unsigned char)v;
+            tmp[PDB_HDR + 2 + 3 * n] = (unsigned char)(t << 6 | f);
+            tmp[PDB_HDR + 3 + 3 * n] = (unsigned char)(v >> 8);
+            tmp[PDB_HDR + 4 + 3 * n] = (unsigned char)v;
             n++;
         }
-    b->tmp[0] = (unsigned char)b->version;
-    b->tmp[1] = (unsigned char)n;
-    for (i = 0; i < b->size; i++)
+    tmp[PDB_HDR] = (unsigned char)b->version;
+    tmp[PDB_HDR + 1] = (unsigned char)n;
+    b->tmp[0] = (unsigned)((PDB_HDR + 2 + 3 * n + 3) & ~3);
+    for (i = 0; i < words; i++)
         if (b->data[i] != b->tmp[i])
             break;
-    if (i < b->size)
-        for (i = 0; i < b->size; i++)
+    if (i < words)
+        for (i = 0; i < words; i++)
             b->data[i] = b->tmp[i];
 }
 
 /* a loaded block onto the engine (fresh from its init): -> 1 if it was ours */
 static int pdb_apply(const struct pdb *b)
 {
-    const unsigned char *d = b->data;
-    int i, n, max = (b->size - 2) / 3, old = b->prior && d[0] + 1 == b->version;
+    const unsigned char *d = (const unsigned char *)b->data;
+    int i, n, max = (b->size - PDB_HDR - 2) / 3, old;
+    if (b->data[0] >= PDB_HDR + 4u && b->data[0] <= (unsigned)b->size)
+        d += PDB_HDR;                   /* 4.2 variable block: length word, then payload */
+    old = b->prior && d[0] + 1 == b->version;
     if (d[0] != b->version && !old)
         return 0;
     if (old)

@@ -25,7 +25,7 @@ typedef void (*ledset_fn)(void *, int, int, int);
 typedef void (*trig_fn)(void *track, int step, int on);
 
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
-#define EUC_PD_SIZE 96
+#define EUC_PD_SIZE 100                 /* 4-byte variable length + 96 bytes (31 entries) */
 #define PD_FIELDS (EP_COUNT + PARTS_N * EPP_COUNT)
 
 static int inited;
@@ -37,7 +37,7 @@ static const struct euc_reg *reg_now(void)
 
 /* ---- project data ------------------------------------------------------- */
 unsigned euc_pd_data[EUC_PD_SIZE / 4];  /* core copies this to/from the project */
-static unsigned char pd_tmp[EUC_PD_SIZE];
+static unsigned pd_tmp[EUC_PD_SIZE / 4];
 static short pd_def[PDB_TRACKS * PD_FIELDS];
 static unsigned pd_gen1;                /* euc_gen + 1 when the block was packed; 0 never */
 static unsigned pd_full;                /* entries left out at the last packing (evidence) */
@@ -75,7 +75,7 @@ static void pd_prior(int on)
             euc_set_part(t, k, EPP_EN, 1);
 }
 
-static const struct pdb pd = { (unsigned char *)euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
+static const struct pdb pd = { euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
                          pd_get, pd_set, pd_skip, &pd_full, pd_prior };
 
 static void init(void)
@@ -97,7 +97,8 @@ void euc_pd_loaded(int found)
     pd_gen1 = 0;
 }
 
-const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE, euc_pd_data, euc_pd_loaded };
+const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE | CORE_PROJDATA_VARIABLE,
+                                      euc_pd_data, euc_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
 static int lens[PV_SYNTH];              /* the tracks' lengths at the last tick with a pattern */

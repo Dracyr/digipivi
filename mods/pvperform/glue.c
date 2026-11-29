@@ -968,23 +968,26 @@ static const unsigned short perform_icon[16] = {
 
 const struct core_menu_item perform_menu = { "PERFORM", menu_open, CORE_MENU_ICON, perform_icon };
 
-/* ---- project data 'PVPF' (core_projdata) ------------------------------------
- * 208 bytes of core's room after pveuclid's, pvturing's and pvpunch's blocks
- * (docs/findings/perform.md), a bit stream, most significant bit first:
+/* ---- project data 'PVPF' (core_projdata, CORE_PROJDATA_VARIABLE) ------------
+ * Up to 212 bytes (4-byte variable length word + 208 bytes payload, core-dn1
+ * 4.2+: an empty project saves 56 bytes, freeing room in the 472-byte ELKP
+ * gap), a bit stream, most significant bit first:
  * version 2 (8 bits); B + 1 (5), the fader >> 4 (8), the fade (7), mode (1),
  * scope (1); patterns p (8); the 32 destinations, macro by macro, each its
  * slot + 1 (7) and, routed, its track (3) and depth (8); the 16 scenes, each
  * the macros it sets (8) and their values (7 each); then p patterns {pattern
  * (7), B + 1 (5), fader >> 4 (8)} (scope PATTERN), as many as the room left
- * holds. All the rest fits whatever is set: 205 bytes at most. Packed
- * whenever something saved changes; a save copies it as it is. A block of
- * version 1 (scenes of parameter locks) loads as a new project's. */
-#define PD_SIZE 208
+ * holds. All the rest fits whatever is set: 205 bytes at most (212 with the
+ * 4-byte length word). Packed whenever something saved changes; a save copies
+ * only perform_pd_data[0] bytes. Legacy fixed-size v2 blocks (without the
+ * 4-byte length prefix) load too; v1 loads as a new project's. */
+#define PD_HDR 4                        /* 4-byte CORE_PROJDATA_VARIABLE length word */
+#define PD_SIZE (PD_HDR + 208)
 #define PD_BITS (8 * PD_SIZE)
 #define PD_VERSION 2
-#define PD_AT_HEADER 8                  /* the bits pd_header rewrites */
-#define PD_AT_PATTERNS 30
-#define PD_AT_DESTS 38
+#define PD_AT_HEADER (8 * PD_HDR + 8)   /* the bits pd_header rewrites */
+#define PD_AT_PATTERNS (8 * PD_HDR + 30)
+#define PD_AT_DESTS (8 * PD_HDR + 38)
 #define PD_PATTERN_BITS 20
 unsigned perform_pd_data[PD_SIZE / 4]; /* core copies this to/from the project */
 unsigned perform_pd_loads, perform_pd_found;   /* evidence */
@@ -1006,12 +1009,12 @@ static void put(unsigned v, int n, int *at)
     }
 }
 
-static unsigned get(int n, int *at)
+static unsigned get(int n, int *at, int limit)
 {
     const unsigned char *b = (const unsigned char *)perform_pd_data;
     unsigned v = 0;
     int k;
-    while (n > 0 && *at < PD_BITS) {    /* at most 3 bytes */
+    while (n > 0 && *at < limit) {      /* at most 3 bytes */
         k = 8 - (*at & 7);
         k = k < n ? k : n;
         v = v << k | (b[*at >> 3] >> (8 - (*at & 7) - k) & ((1u << k) - 1));
@@ -1035,10 +1038,10 @@ static void pd_header(void)
 static void pd_pack(void)
 {
     unsigned char *b = (unsigned char *)perform_pd_data;
-    int at = PD_AT_DESTS, m, d, n, p, i;
-    for (i = 0; i < PD_SIZE; i++)
-        b[i] = 0;
-    b[0] = PD_VERSION;
+    int at = PD_AT_DESTS, end, m, d, n, p, i;
+    for (i = 0; i < PD_SIZE / 4; i++)
+        perform_pd_data[i] = 0;
+    b[PD_HDR] = PD_VERSION;
     for (m = 0; m < PERFORM_MACROS; m++)
         for (d = 0; d < PERFORM_DESTS; d++) {
             const struct perform_dest *e = &perform_dests[m][d];
@@ -1062,47 +1065,58 @@ static void pd_pack(void)
             put(pattern_b[p][1], 8, &at);
             n++;
         }
+    end = at;
     at = PD_AT_PATTERNS;
     put((unsigned)n, 8, &at);
     pd_header();
+    perform_pd_data[0] = (unsigned)(((end + 7) >> 3) + 3) & ~3u;
+    PV_ASSERT(perform_pd_data[0] >= PD_HDR + 4u && perform_pd_data[0] <= PD_SIZE);
 }
 
 /* core: after a project's data is in RAM, or a new project (found 0) */
 static void pd_loaded(int found)
 {
     const unsigned char *b = (const unsigned char *)perform_pd_data;
-    int at = PD_AT_HEADER, m, d, n, p, i, slot1, track, b1, fader, patterns;
+    int off = -1, at, limit, m, d, n, p, i, slot1, track, b1, fader, patterns;
     if (!ready)
         init();
     else
         reset();
     perform_pd_loads++;
     perform_pd_found = (unsigned)found;
-    if (found && b[0] == PD_VERSION) {
-        b1 = (int)get(5, &at);
-        fader = (int)get(8, &at) << 4;
-        n = (int)get(7, &at);
+    if (found) {
+        if (perform_pd_data[0] >= PD_HDR + 4u && perform_pd_data[0] <= PD_SIZE && b[PD_HDR] == PD_VERSION)
+            off = PD_HDR;
+        else if (b[0] == PD_VERSION)
+            off = 0;                    /* legacy fixed-size 208-byte block */
+    }
+    if (off >= 0) {
+        at = 8 * off + 8;
+        limit = off ? PD_BITS : 8 * (PD_SIZE - PD_HDR);
+        b1 = (int)get(5, &at, limit);
+        fader = (int)get(8, &at, limit) << 4;
+        n = (int)get(7, &at, limit);
         perform_fade = (unsigned char)(n > FADE_MAX ? FADE_MAX : n);
-        perform_mode = (unsigned char)get(1, &at);
-        perform_scope = (unsigned char)get(1, &at);
-        patterns = (int)get(8, &at);
+        perform_mode = (unsigned char)get(1, &at, limit);
+        perform_scope = (unsigned char)get(1, &at, limit);
+        patterns = (int)get(8, &at, limit);
         for (m = 0; m < PERFORM_MACROS; m++)
             for (d = 0; d < PERFORM_DESTS; d++)
-                if ((slot1 = (int)get(7, &at)) != 0) {
-                    track = (int)get(3, &at);
-                    perform_dest_set(m, d, track, slot1 - 1, (signed char)get(8, &at));
+                if ((slot1 = (int)get(7, &at, limit)) != 0) {
+                    track = (int)get(3, &at, limit);
+                    perform_dest_set(m, d, track, slot1 - 1, (signed char)get(8, &at, limit));
                 }
         for (n = 0; n < PERFORM_SCENES; n++) {
-            i = (int)get(8, &at);
+            i = (int)get(8, &at, limit);
             for (m = 0; m < PERFORM_MACROS; m++)
                 if (i >> m & 1)
-                    perform_scene_value(n, m, (int)get(7, &at));
+                    perform_scene_value(n, m, (int)get(7, &at, limit));
         }
-        for (i = 0; i < patterns && at + PD_PATTERN_BITS <= PD_BITS; i++) {
-            p = (int)get(7, &at);
-            n = (int)get(5, &at);
+        for (i = 0; i < patterns && at + PD_PATTERN_BITS <= limit; i++) {
+            p = (int)get(7, &at, limit);
+            n = (int)get(5, &at, limit);
             pattern_b[p][0] = (unsigned char)(n <= PERFORM_SCENES ? n : 0);
-            pattern_b[p][1] = (unsigned char)get(8, &at);
+            pattern_b[p][1] = (unsigned char)get(8, &at, limit);
         }
         perform_assign(-1, b1 <= PERFORM_SCENES ? b1 - 1 : -1);
         perform_fader = fader;
@@ -1112,4 +1126,5 @@ static void pd_loaded(int found)
     pd_pack();
 }
 
-const struct core_projdata perform_pd = { 0x50565046u /* 'PVPF' */, PD_SIZE, perform_pd_data, pd_loaded };
+const struct core_projdata perform_pd = { 0x50565046u /* 'PVPF' */, PD_SIZE | CORE_PROJDATA_VARIABLE,
+                                          perform_pd_data, pd_loaded };

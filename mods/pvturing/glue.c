@@ -17,7 +17,7 @@
 #include "pdblock.h"
 
 #define DTCN0_AT 0xfc07000cu            /* MCF5441x DTCN0: free-running, read only */
-#define TUR_PD_SIZE 48
+#define TUR_PD_SIZE 52                  /* 4-byte variable length + 48 bytes (15 entries) */
 
 static unsigned entropy(void)
 {
@@ -30,7 +30,7 @@ unsigned tur_played;                    /* notes given (tests) */
 
 /* ---- project data ------------------------------------------------------- */
 unsigned tur_pd_data[TUR_PD_SIZE / 4];  /* core copies this to/from the project */
-static unsigned char pd_tmp[TUR_PD_SIZE];
+static unsigned pd_tmp[TUR_PD_SIZE / 4];
 static short pd_def[PDB_TRACKS * TP_COUNT];
 static unsigned pd_gen1;                /* tur_gen + 1 when the block was packed; 0 never */
 static unsigned pd_full;                /* entries left out at the last packing (evidence) */
@@ -48,7 +48,7 @@ static void pd_set(int t, int f, int v)
 }
 
 /* Version 3: PTCH holds P.MODE; no QUANTIZER. Older blocks are not read. */
-static const struct pdb pd = { (unsigned char *)tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 3,
+static const struct pdb pd = { tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 3,
                          tur_get, pd_set, pd_skip, &pd_full, 0 };
 
 static void init(void)
@@ -71,7 +71,8 @@ void tur_pd_loaded(int found)
     pd_gen1 = 0;
 }
 
-const struct core_projdata tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE, tur_pd_data, tur_pd_loaded };
+const struct core_projdata tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE | CORE_PROJDATA_VARIABLE,
+                                      tur_pd_data, tur_pd_loaded };
 
 /* ---- the tick ----------------------------------------------------------- */
 int tur_master;                         /* the master length the engine was given (tools/srcheck.py) */

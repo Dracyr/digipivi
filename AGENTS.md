@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3, where those landed (`"resources": {"core": "3.3"}`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `pvmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -79,8 +79,8 @@ the others, each with its Mod Menu entry:
   (stock's MODULATION SETUP layout, a destination list by name), 16 scenes
   on the trig keys, each a value for any macro (hold a trig, turn A-H;
   LEVEL fades from the knobs, the base, to the scene on B; JUMP/DROP),
-  project data 'PVPF' (208 bytes of core's project data, bit-packed: all
-  of it always fits). docs/findings/perform.md.
+  project data 'PVPF' (up to 212 bytes, `CORE_PROJDATA_VARIABLE`, bit-packed:
+  56 bytes empty, all of it always fits). docs/findings/perform.md.
 
 Beside them, a tool: `mods/pvremote` (REMOTE): the panel's raw messages out of MIDI OUT
 as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or REMOTE: the

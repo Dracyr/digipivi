@@ -588,8 +588,8 @@ def check_pd_split(fails):
     h = ctypes.CDLL(out)
     for f in ('euc_get', 'euc_get_part', 'tur_get'):
         getattr(h, f).restype = ctypes.c_int
-    eu = (ctypes.c_ubyte * 96).in_dll(h, 'euc_pd_data')
-    tu = (ctypes.c_ubyte * 48).in_dll(h, 'tur_pd_data')
+    eu = (ctypes.c_ubyte * 100).in_dll(h, 'euc_pd_data')
+    tu = (ctypes.c_ubyte * 52).in_dll(h, 'tur_pd_data')
     val = [777777]
     cb = ENTROPY(lambda: val[0])
     EP, EPP, TP = P['EP'], P['EPP'], P['TP']
@@ -604,13 +604,20 @@ def check_pd_split(fails):
         h.euc_ev_tick(None)
 
     def entries(b):
-        b = bytes(b)
-        return b[0], set((b[2 + 3 * i], (b[3 + 3 * i] << 8 | b[4 + 3 * i])) for i in range(b[1]))
+        raw = bytes(b)
+        used = int.from_bytes(raw[:4], sys.byteorder)
+        p = raw[4:]
+        want_used = (4 + 2 + 3 * p[1] + 3) & ~3
+        if used != want_used:
+            fails.append('pd split: variable length word %d, want %d (n=%d)' % (used, want_used, p[1]))
+        return p[0], set((p[2 + 3 * i], (p[3 + 3 * i] << 8 | p[4 + 3 * i])) for i in range(p[1]))
 
     loaded(0)
     ticks()
     if entries(eu) != (2, set()) or entries(tu) != (3, set()):
         fails.append('pd split: fresh engines pack %r %r' % (entries(eu), entries(tu)))
+    if int.from_bytes(bytes(eu)[:4], sys.byteorder) != 8 or int.from_bytes(bytes(tu)[:4], sys.byteorder) != 8:
+        fails.append('pd split: fresh variable lengths not 8')
     h.euc_set(0, EP['DENS'], 96)
     h.euc_set(1, EP['ON'], 1)                   # takes a seed (through pv_register's use)
     h.euc_set(3, EP['MODE'], 1)
@@ -626,21 +633,26 @@ def check_pd_split(fails):
     want_t = {(1 << 6 | TP['SR_SEED'], seed), (0 << 6 | TP['P_RANGE'], 36), (2 << 6 | TP['PITCH'], 2)}
     if entries(eu) != (2, want_e) or entries(tu) != (3, want_t):
         fails.append('pd split: blocks %r %r, want %r %r' % (entries(eu), entries(tu), want_e, want_t))
-    saved_e, saved_t = bytes(eu), bytes(tu)
+    # Simulate core-dn1's CORE_PROJDATA_VARIABLE: only the first used bytes survive save/load!
+    used_e = int.from_bytes(bytes(eu)[:4], sys.byteorder)
+    used_t = int.from_bytes(bytes(tu)[:4], sys.byteorder)
+    saved_e, saved_t = bytes(eu)[:used_e], bytes(tu)[:used_t]
     val[0] = 5                                  # a load must not keep a new roll
     loaded(0)
-    for i, b in enumerate(saved_e):
-        eu[i] = b
-    for i, b in enumerate(saved_t):
-        tu[i] = b
+    for i in range(len(eu)):
+        eu[i] = saved_e[i] if i < len(saved_e) else 0
+    for i in range(len(tu)):
+        tu[i] = saved_t[i] if i < len(saved_t) else 0
     loaded(1)
     if (h.euc_get(0, EP['DENS']) != 96 or h.euc_get(1, EP['ON']) != 1 or h.euc_get(3, EP['MODE']) != 1
             or h.euc_get_part(2, 1, EPP['DENS']) != -40 or h.euc_get(0, EP['LEN']) != 0
             or h.tur_get(1, TP['SR_SEED']) != seed or h.tur_get(0, TP['P_RANGE']) != 36
             or h.tur_get(2, TP['PITCH']) != 2 or h.tur_get(2, TP['SR_SEED']) != 0):
         fails.append('pd split: a round trip did not restore (seed %d)' % h.tur_get(1, TP['SR_SEED']))
-    # 0.11's blocks: version 1, on 0.11's defaults
+    # Legacy fixed-size blocks (saved before 4.2 variable prefix): v1 and v2 PVEU still load!
     loaded(0)
+    for i in range(len(eu)):
+        eu[i] = 0
     eu[0], eu[1], eu[2], eu[3], eu[4] = 1, 1, EP['DENS'], 0, 99
     loaded(1)
     if ([h.euc_get_part(t, k, EPP['EN']) for t in range(4) for k in range(4)] != [1] * 16
@@ -648,12 +660,23 @@ def check_pd_split(fails):
         fails.append('pd split: a v1 block: EN %s DENS %d (want SPLT4, 99)'
                      % ([h.euc_get_part(t, k, EPP['EN']) for t in range(4) for k in range(4)],
                         h.euc_get(0, EP['DENS'])))
+    loaded(0)
+    for i in range(len(eu)):
+        eu[i] = 0
+    eu[0], eu[1], eu[2], eu[3], eu[4] = 2, 1, EP['DENS'], 0, 88
+    loaded(1)
+    if h.euc_get(0, EP['DENS']) != 88:
+        fails.append('pd split: a legacy fixed v2 PVEU block did not load (got %d)' % h.euc_get(0, EP['DENS']))
     for v in (1, 2):                            # 0.11's and 0.12's 'PVTU': not read
+        for i in range(len(tu)):
+            tu[i] = 0
         tu[0], tu[1], tu[2], tu[3], tu[4] = v, 1, 2 << 6 | TP['P_RANGE'], 0, 48
         loaded(1)
         if h.tur_get(2, TP['P_RANGE']) != 24:
             fails.append('pd split: a v%d PVTU block was applied' % v)
     for v in (0, 3, 4):                         # not ours: the defaults
+        for i in range(len(eu)):
+            eu[i] = 0
         eu[0], eu[1], eu[2], eu[3], eu[4] = v, 1, EP['DENS'], 0, 99
         loaded(1)
         if h.euc_get(0, EP['DENS']) != 64:
