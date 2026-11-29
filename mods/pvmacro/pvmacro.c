@@ -1,0 +1,632 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* pvmacro: 8 per-track macros built directly on Digitone mk1 OS 1.44's
+ * Breath Controller (BC) and Aftertouch (AT) modulation engines.
+ *
+ * Zero core_projdata bytes (routings live in stock SoundModConf inside each
+ * track's Sound/Kit), zero audio ISR hooks (stock's controller stage smooths
+ * BC and AT every 32-sample block), zero firmware patch sites (pure core-dn1
+ * event subscriber).
+ *
+ * UI (Mod Menu > MACROS):
+ *   A-D             T1-T4 Breath Controller (0..127; FUNC+turn 4x)
+ *   E-H             T1-T4 Aftertouch (0..127; FUNC+turn 4x)
+ *   A-H push        open stock's MODULATION SETUP for that track's BC/AT
+ *                   (NO returns to MACROS; a page key leaves both)
+ *   FUNC + A-H push reset that macro to 0
+ *   FUNC + LEVEL p  reset all 8 macros to 0
+ *   NO              close MACROS
+ *   PLAY/STOP/REC, T1-T4, FUNC, PTN/BANK, trig 1-16, arrows, FUNC+YES/NO,
+ *   and LEVEL turn pass through to stock while MACROS stays open.
+ */
+#include "digitone-mk1/core3.h"
+#include "dn1_144.h"
+
+/* ---- hardware / OS 1.44 addresses ([V] verified in digiemu) ------------ */
+#define ENGINE_SET      0x4009c250u /* void (void *base, int track, int val)  */
+#define SRAM_AT_SET     0x80004630u /* s16[4]: live AT targets, MIDI * 256    */
+#define SRAM_BC_SET     0x80004638u /* s16[4]: live BC targets, MIDI * 256    */
+
+#define BC_OPEN_FN      0x4007f7fau /* void (void *any_data) -> ModSetupView  */
+#define AT_OPEN_FN      0x4007eec2u /* void (void *any_data) -> ModSetupView  */
+#define VIEW_CTRL       0x41a0a7e0u /* ViewController* (read at menu + 0x64)  */
+#define VIEW_LIST       0x41a0a7f4u /* View list sentinel: {prev, next, view} */
+#define MOD_SETUP_VT    0x401c8ae4u /* ModSetupView vtable (at *view, +0x0)   */
+#define POPUP_VT        0x401c68dcu /* Stock PTN/BANK modal popup vtable      */
+#define TITLE_TIMER     0x41a5b6eeu /* u16: UI ticks stock top-bar toast runs */
+#define VIEWS_MAX       16u
+
+/* Stock PTN/BANK popup vertical bounds in the 128x64 column-major SSD1306 fb:
+ * white border top-down r=19..43 (+1px halo: r=18..44). Horizontal bounds vary
+ * per popup (SELECT PTN vs SELECT BANK) and are detected from row r=19. */
+#define POP_P0          2           /* page 2 = r 40..47, through page 5 = r 16..23 */
+#define POP_PN          4
+#define POP_MAX_W       128
+
+#define KIT_SOUND0_OFF  0x60u       /* Sound(t) in KitActive: +0x60 + 0x328*t */
+#define SOUND_OBJ_SIZE  0x328u
+#define MOD_BC_OFF      0xefu       /* 4 x {s16 depth_8_8, s16 dest_slot}     */
+#define MOD_AT_OFF      0xffu
+
+/* ---- panel key & encoder ids (OS 1.44) --------------------------------- */
+#define KEY_PTN         4
+#define KEY_BANK        5
+#define KEY_RECORD      10
+#define KEY_PLAY        11
+#define KEY_STOP        12
+#define KEY_UP          15
+#define KEY_RIGHT       18
+#define KEY_TRIG16      (DN_KEY_TRIG1 + 15)
+#define KEY_T4          (DN_KEY_T1 + 3)
+#define KEY_PUSH_A      46
+#define KEY_PUSH_H      53
+#define KEY_PUSH_LEVEL  54
+#define KEY_REPEAT      8u
+
+#define ENC_A           1
+#define ENC_H           8
+
+#define TRACKS          4
+#define SRCS            2           /* 0 = BC, 1 = AT */
+#define SLOTS           4
+#define MACRO_MAX       127
+
+#define IN_DDR(p)       ((uint32_t)(p) >= 0x40000000u && (uint32_t)(p) < 0x48000000u)
+
+typedef void (*engine_set_fn)(void *base, int32_t track, int32_t value);
+typedef void (*mod_open_fn)(void *any_data);
+typedef void (*select_track_fn)(void *proj_settings, int32_t track);
+
+/* ---- state (static, UI task only) -------------------------------------- */
+uint8_t macro_on;                   /* 1 while the MACROS page is active      */
+uint8_t macro_in_setup;             /* 1 while yielding to stock ModSetupView */
+static uint8_t func_held;
+static uint8_t ptn_held;
+static uint8_t bank_held;
+static uint8_t swallow_no_release;
+static uint8_t dirty;
+static uint8_t wipe;
+static uint8_t last_popup;
+static uint8_t toast_arm;
+static uint8_t last_pat1;           /* current pattern 0..127 + 1; 0 = unset  */
+static int16_t last_seen[SRCS][TRACKS];
+static uint32_t last_pips[SRCS];
+static uint8_t last_track1;         /* fw_active_track + 1; 0 = unset (.bss)  */
+static uint8_t popup_buf[POP_MAX_W * POP_PN];
+static uint8_t popup_x0, popup_x1;
+
+/* Double-indirection shim for BC_OPEN_FN / AT_OPEN_FN:
+ * &setup_any_data -> &setup_menu_ptr -> setup_dummy_menu (VIEW_CTRL at +0x64). */
+static uint32_t setup_dummy_menu[0x70 / 4];
+static void *setup_menu_ptr;
+static void *setup_any_data;
+
+/* ---- engine helpers ---------------------------------------------------- */
+static int16_t s16_be(const uint8_t *p)
+{
+    return (int16_t)(((uint32_t)p[0] << 8) | (uint32_t)p[1]);
+}
+
+static int32_t s32_be(const uint8_t *p)
+{
+    return (int32_t)(((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
+                     | ((uint32_t)p[2] << 8) | (uint32_t)p[3]);
+}
+
+static int current_pattern(void)
+{
+    const uint8_t *pat = fw_pattern;
+    int32_t n;
+    if (!IN_DDR(pat))
+        return 0;
+    n = s32_be(pat + DN_PATDATA_CURPAT_OFF);
+    return (n >= 0 && n < 128) ? (int)n : 0;
+}
+
+static int toast_up(void)
+{
+    return *(const volatile uint16_t *)TITLE_TIMER != 0;
+}
+
+static volatile int16_t *sram_base(int src)
+{
+    return (volatile int16_t *)(src == 0 ? SRAM_BC_SET : SRAM_AT_SET);
+}
+
+static int macro_read_val(int src, int track)
+{
+    int32_t raw = (int32_t)sram_base(src)[track];
+    int32_t v = (raw + 128) >> 8;
+    if (v < 0)
+        return 0;
+    if (v > MACRO_MAX)
+        return MACRO_MAX;
+    return (int)v;
+}
+
+static void macro_write_val(int src, int track, int val)
+{
+    if (val < 0)
+        val = 0;
+    if (val > MACRO_MAX)
+        val = MACRO_MAX;
+    ((engine_set_fn)ENGINE_SET)((void *)sram_base(src), (int32_t)track, (int32_t)(val << 8));
+}
+
+/* -> 1 if a view with vtable `vt` is within the top `limit` entries of VIEW_LIST. */
+static int view_is_up(uint32_t vt, uint32_t limit)
+{
+    const volatile uint32_t *node = (const volatile uint32_t *)VIEW_LIST;
+    uint32_t i;
+    for (i = 0; i < limit; i++) {
+        node = (const volatile uint32_t *)node[1];
+        if ((uint32_t)node == VIEW_LIST || !IN_DDR(node))
+            return 0;
+        if (IN_DDR(node[2]) && *(const volatile uint32_t *)node[2] == vt)
+            return 1;
+    }
+    return 0;
+}
+
+static int setup_view_up(void)
+{
+    return view_is_up(MOD_SETUP_VT, VIEWS_MAX);
+}
+
+static int popup_view_up(void)
+{
+    return view_is_up(POPUP_VT, 2u);
+}
+
+/* Check whether stock ModSetupView has popped; if so, resume MACROS. */
+static void sync_setup_state(void)
+{
+    if (macro_in_setup && !setup_view_up()) {
+        macro_in_setup = 0;
+        dirty = 1;
+    }
+}
+
+/* Select synth track t (0..3) so stock BC_OPEN/AT_OPEN targets that track. */
+static void select_synth_track(int track)
+{
+    uint8_t *proj = fw_project;
+    if (!IN_DDR(proj) || fw_active_track == track)
+        return;
+    ((select_track_fn)DN_SELECT_TRACK)(proj + DN_PROJ_SETTINGS_OFF, (int32_t)track);
+    ((select_track_fn)DN_SELECT_TRACK2)(proj + DN_PROJ_SETTINGS_OFF, (int32_t)track);
+}
+
+/* Push stock's genuine MODULATION SETUP view for (src: 0=BC/1=AT, track: 0..3).
+ * Must only be called from ev_key (never from ev_tick / drawAll). */
+static void open_stock_setup(int src, int track)
+{
+    setup_dummy_menu[0x64 / 4] = VIEW_CTRL;
+    setup_menu_ptr = setup_dummy_menu;
+    setup_any_data = &setup_menu_ptr;
+    select_synth_track(track);
+    ((mod_open_fn)(src == 0 ? BC_OPEN_FN : AT_OPEN_FN))(&setup_any_data);
+    macro_in_setup = 1;
+}
+
+/* Read track's SoundModConf slot status:
+ *   0 = empty (dest <= 0), 1 = routed with depth 0, 2 = routed with depth != 0 */
+static int slot_state(int src, int track, int slot)
+{
+    uint8_t *proj = fw_project;
+    const uint8_t *snd_obj;
+    const uint8_t *snd_data;
+    const uint8_t *p;
+    int16_t depth, dest;
+    if (!IN_DDR(proj))
+        return 0;
+    snd_obj = proj + DN_PROJ_KITACTIVE_OFF + KIT_SOUND0_OFF + SOUND_OBJ_SIZE * (uint32_t)track;
+    snd_data = *(const uint8_t *const *)(snd_obj + DN_OBJ_DATA_OFF);
+    if (!IN_DDR(snd_data))
+        return 0;
+    p = snd_data + (src == 0 ? MOD_BC_OFF : MOD_AT_OFF) + 4u * (uint32_t)slot;
+    depth = s16_be(p);
+    dest = s16_be(p + 2);
+    if (dest <= 0)
+        return 0;
+    return depth != 0 ? 2 : 1;
+}
+
+/* ---- keys (UI task, ev_key) -------------------------------------------- */
+static void leave(void)
+{
+    macro_on = 0;
+    macro_in_setup = 0;
+    wipe = 1;
+}
+
+/* Keys that pass straight through to stock while MACROS stays open. */
+static int stock_stays(int id, uint32_t flags)
+{
+    return id == KEY_PLAY || id == KEY_STOP || id == KEY_RECORD
+           || id == DN_KEY_FUNC
+           || (id >= DN_KEY_T1 && id <= KEY_T4)
+           || id == KEY_PTN || id == KEY_BANK
+           || (id >= DN_KEY_TRIG1 && id <= KEY_TRIG16)
+           || (id >= KEY_UP && id <= KEY_RIGHT)
+           || ((flags & 2u) && (id == DN_KEY_YES || id == DN_KEY_NO));
+}
+
+int32_t macro_key(void *brain, void *ev)
+{
+    int32_t id = *(int32_t *)((uint8_t *)ev + DN_KEY_ID_OFF);
+    uint32_t flags = *(uint32_t *)((uint8_t *)ev + DN_KEY_FLAGS_OFF);
+    int press = (int)(flags & 1u);
+    int func = (int)((flags & 2u) != 0);
+    int repeat = (int)((flags & KEY_REPEAT) != 0);
+    (void)brain;
+
+    if (id == DN_KEY_FUNC && !repeat) {
+        func_held = (uint8_t)press;
+        if (macro_on && !macro_in_setup)
+            dirty = 1;
+    }
+    if (id == KEY_PTN && !repeat) {
+        ptn_held = (uint8_t)press;
+        if (macro_on && !macro_in_setup)
+            dirty = 1;
+    }
+    if (id == KEY_BANK && !repeat) {
+        bank_held = (uint8_t)press;
+        if (macro_on && !macro_in_setup)
+            dirty = 1;
+    }
+
+    if (!macro_on) {
+        if (swallow_no_release && id == DN_KEY_NO && !press) {
+            swallow_no_release = 0;
+            return 1;
+        }
+        return 0;
+    }
+
+    sync_setup_state();
+
+    if (macro_in_setup) {
+        /* While stock's ModSetupView is on top, let it handle every key.
+         * If the user hits a page key (TRIG..LFO), close MACROS too so
+         * stock lands cleanly on that page instead of snapping back. */
+        if (press && !repeat && id >= DN_KEY_TRIG && id <= DN_KEY_LFO) {
+            macro_on = 0;
+            macro_in_setup = 0;
+        }
+        return 0;
+    }
+
+    if (stock_stays((int)id, flags)) {
+        if (func && press && !repeat && (id == DN_KEY_YES || id == DN_KEY_NO))
+            toast_arm = 1;
+        return 0;
+    }
+
+    if (id == DN_KEY_NO) {
+        if (popup_view_up())
+            return 0;               /* let stock cancel the PTN/BANK popup (press & release) */
+        if (press && !repeat) {
+            leave();
+            swallow_no_release = 1;
+        }
+        return 1;
+    }
+
+    if (id >= KEY_PUSH_A && id <= KEY_PUSH_H) {
+        if (press && !repeat) {
+            int k = (int)(id - KEY_PUSH_A);
+            int src = k >> 2;
+            int trk = k & 3;
+            if (func) {
+                macro_write_val(src, trk, 0);
+                dirty = 1;
+            } else {
+                open_stock_setup(src, trk);
+            }
+        }
+        return 1;
+    }
+
+    if (id == KEY_PUSH_LEVEL) {
+        if (func) {
+            if (press && !repeat) {
+                int s, t;
+                for (s = 0; s < SRCS; s++)
+                    for (t = 0; t < TRACKS; t++)
+                        macro_write_val(s, t, 0);
+                dirty = 1;
+            }
+            return 1;
+        }
+        return 0;
+    }
+
+    /* Any other key (page keys TRIG..LFO, SETTINGS, etc.): close MACROS and
+     * let stock handle it. */
+    if (press && !repeat)
+        leave();
+    return 0;
+}
+
+/* ---- encoders (UI task, ev_enc) ---------------------------------------- */
+int32_t macro_enc(void *brain, void *ev)
+{
+    int32_t n = *(int32_t *)((uint8_t *)ev + DN_KEY_ID_OFF);
+    int32_t d = *(int32_t *)((uint8_t *)ev + DN_KEY_FLAGS_OFF);
+    int k, src, trk, step, v;
+    (void)brain;
+
+    if (!macro_on)
+        return 0;
+    sync_setup_state();
+    if (macro_in_setup)
+        return 0;
+    if (n < ENC_A || n > ENC_H)
+        return 0;                   /* LEVEL passes through to stock */
+
+    k = (int)(n - ENC_A);
+    src = k >> 2;
+    trk = k & 3;
+    step = func_held ? 4 : 1;
+    v = macro_read_val(src, trk) + (int)d * step;
+    macro_write_val(src, trk, v);
+    dirty = 1;
+    return 1;
+}
+
+/* ---- track-key hold (UI task, ev_hold) --------------------------------- */
+int32_t macro_hold(void *brain, void *ev, int32_t track)
+{
+    (void)brain; (void)ev; (void)track;
+    return (macro_on && !macro_in_setup) ? 1 : 0;
+}
+
+static uint32_t slot_mask(int src)
+{
+    uint32_t m = 0;
+    int t, s;
+    for (t = 0; t < TRACKS; t++)
+        for (s = 0; s < SLOTS; s++)
+            m = (m << 2) | (uint32_t)slot_state(src, t, s);
+    return m;
+}
+
+/* ---- tick (UI task, ev_tick) ------------------------------------------- */
+void macro_tick(void *ctrl)
+{
+    int s, t;
+    if (!macro_on) {
+        if (wipe) {
+            *((uint8_t *)ctrl + 0x20) = 1;
+            wipe = 0;
+        }
+        return;
+    }
+    sync_setup_state();
+    if (macro_in_setup)
+        return;
+
+    /* Reflect external MIDI CC2/AT updates, active track switches, kit/pattern
+     * changes, and stock PTN/BANK popup or top-bar toast transitions live. */
+    {
+        uint8_t pop = (uint8_t)popup_view_up();
+        uint8_t pat1 = (uint8_t)(current_pattern() + 1);
+        if (pop != last_popup) {
+            last_popup = pop;
+            dirty = 1;
+        }
+        if (toast_arm && !toast_up()) {
+            toast_arm = 0;
+            dirty = 1;
+        }
+        if (pat1 != last_pat1) {
+            last_pat1 = pat1;
+            dirty = 1;
+        }
+    }
+    if ((uint8_t)(fw_active_track + 1) != last_track1) {
+        last_track1 = (uint8_t)(fw_active_track + 1);
+        dirty = 1;
+    }
+    for (s = 0; s < SRCS; s++) {
+        const volatile int16_t *base = sram_base(s);
+        uint32_t pm = slot_mask(s);
+        if (pm != last_pips[s]) {
+            last_pips[s] = pm;
+            dirty = 1;
+        }
+        for (t = 0; t < TRACKS; t++) {
+            int16_t cur = base[t];
+            if (cur != last_seen[s][t]) {
+                last_seen[s][t] = cur;
+                dirty = 1;
+            }
+        }
+    }
+    if (dirty) {
+        *((uint8_t *)ctrl + 0x20) = 1;
+        dirty = 0;
+    }
+}
+
+/* ---- screen (UI task, ev_draw; y grows upward, 63 top) ----------------- */
+static void draw_header(void *bmp)
+{
+    int pat = current_pattern();
+    char bank = (char)('A' + (pat >> 4));
+    fw_fillrect(bmp, 0, 55, 127, 63, 1);
+    fw_fillrect(bmp, 1, 56, 126, 62, 0);
+    if (func_held) {
+        fw_textf(bmp, fw_font5, 3, 57, -1, "PUSH=0   LVL=ALL 0");
+    } else {
+        if (bank_held)
+            fw_textf(bmp, fw_font5, 3, 57, -1, "%c-- MACROS", bank);
+        else if (ptn_held)
+            fw_textf(bmp, fw_font5, 3, 57, -1, "%c?? MACROS", bank);
+        else
+            fw_textf(bmp, fw_font5, 3, 57, -1, "%c%02d MACROS", bank, (pat & 15) + 1);
+        fw_textf(bmp, fw_font5, 86, 57, -1, "PUSH:SETUP");
+    }
+}
+
+/* Preserve stock's centered PTN/BANK popup box from the framebuffer before
+ * MACROS clears the screen, then composite it back on top. Finds the exact
+ * box width from the longest white run on its top border row (r=19, page 5 bit 3). */
+static void popup_save(const uint8_t *fb)
+{
+    int x, p, i = 0;
+    int best_s = 15, best_l = 0, cur_s = 0, cur_l = 0;
+    for (x = 0; x < 128; x++) {
+        if (fb[5 + 8 * x] & 0x08u) {
+            if (!cur_l)
+                cur_s = x;
+            cur_l++;
+            if (cur_l > best_l) {
+                best_l = cur_l;
+                best_s = cur_s;
+            }
+        } else {
+            cur_l = 0;
+        }
+    }
+    if (best_l < 40) {
+        popup_x0 = 1;
+        popup_x1 = 0;               /* empty: skip restore */
+        return;
+    }
+    popup_x0 = (uint8_t)(best_s > 0 ? best_s - 1 : 0);
+    popup_x1 = (uint8_t)(best_s + best_l < 128 ? best_s + best_l : 127);
+    for (x = popup_x0; x <= popup_x1; x++)
+        for (p = 0; p < POP_PN; p++)
+            popup_buf[i++] = fb[(POP_P0 + p) + 8 * x];
+}
+
+static void popup_restore(uint8_t *fb)
+{
+    static const uint8_t mask[POP_PN] = { 0x1fu, 0xffu, 0xffu, 0xfcu };
+    int x, p, i = 0;
+    if (popup_x0 > popup_x1)
+        return;
+    for (x = popup_x0; x <= popup_x1; x++)
+        for (p = 0; p < POP_PN; p++) {
+            int idx = (POP_P0 + p) + 8 * x;
+            uint8_t m = mask[p];
+            fb[idx] = (uint8_t)((fb[idx] & ~m) | (popup_buf[i++] & m));
+        }
+}
+
+static void draw_cell(void *bmp, int src, int trk)
+{
+    int x0 = 15 + 28 * trk;
+    int x1 = x0 + 25;               /* 26px wide column */
+    int cx = x0 + 13;
+    int y_top = src == 0 ? 39 : 15;
+    int y_bar = src == 0 ? 32 : 8;
+    int y_pip = src == 0 ? 27 : 3;
+    int val = macro_read_val(src, trk);
+    int fill = (23 * val + 63) / MACRO_MAX;
+    int s;
+
+    /* Value 0..127 */
+    fw_textbox(bmp, fw_font5, cx, y_top, 1, 0, "XXX", "%d", val);
+
+    /* 26x5 framed bar */
+    fw_framerect(bmp, x0, y_bar, x1, y_bar + 4, 1);
+    if (val > 0)
+        fw_fillrect(bmp, x0 + 1, y_bar + 1, x0 + 1 + fill, y_bar + 3, 1);
+
+    /* 4 slot routing pips: solid = active (depth!=0), hollow = depth 0, dash = empty */
+    for (s = 0; s < SLOTS; s++) {
+        int px = x0 + 2 + 6 * s;
+        int st = slot_state(src, trk, s);
+        if (st == 2)
+            fw_fillrect(bmp, px, y_pip, px + 3, y_pip + 2, 1);
+        else if (st == 1)
+            fw_framerect(bmp, px, y_pip, px + 3, y_pip + 2, 1);
+        else
+            fw_fillrect(bmp, px + 1, y_pip + 1, px + 2, y_pip + 1, 1);
+    }
+}
+
+void macro_draw(void *bmp, void *ctrl)
+{
+    int t, x, s;
+    int32_t act = fw_active_track;
+    int has_popup, has_toast;
+    uint8_t *fb;
+    (void)ctrl;
+
+    if (!macro_on)
+        return;
+    sync_setup_state();
+    if (macro_in_setup)
+        return;
+
+    fb = *(uint8_t *const *)((const uint8_t *)bmp + 0x10);
+    has_popup = popup_view_up() && IN_DDR(fb);
+    has_toast = toast_arm && toast_up();
+    if (has_popup)
+        popup_save(fb);
+
+    /* When a stock top-bar toast is active (FUNC+YES/NO, copy/paste/clear),
+     * leave stock's header strip (y = 54..63) intact so the user sees it. */
+    if (has_toast) {
+        fw_fillrect(bmp, 0, 0, 127, 53, 0);
+    } else {
+        fw_fillrect(bmp, 0, 0, 127, 63, 0);
+        draw_header(bmp);
+    }
+
+    /* Track column labels T1..T4, active track underlined */
+    for (t = 0; t < TRACKS; t++) {
+        int x0 = 15 + 28 * t;
+        int cx = x0 + 13;
+        fw_textbox(bmp, fw_font5, cx, 48, 1, 0, "XX", "T%d", t + 1);
+        if (t == act)
+            fw_fillrect(bmp, x0 + 6, 46, x0 + 19, 46, 1);
+    }
+
+    /* Row labels + vertical divider + dotted horizontal divider */
+    fw_textf(bmp, fw_font5, 2, 33, -1, "BC");
+    fw_textf(bmp, fw_font5, 2, 9, -1, "AT");
+    fw_fillrect(bmp, 12, 2, 12, 46, 1);
+    for (x = 1; x <= 126; x += 2)
+        fw_fillrect(bmp, x, 24, x, 24, 1);
+
+    for (s = 0; s < SRCS; s++)
+        for (t = 0; t < TRACKS; t++)
+            draw_cell(bmp, s, t);
+
+    if (has_popup)
+        popup_restore(fb);
+}
+
+/* ---- Mod Menu entry (core_menu) ---------------------------------------- */
+static void menu_open(void *brain, void *ev, int32_t track)
+{
+    int s, t;
+    (void)brain; (void)ev; (void)track;
+    macro_on = 1;
+    macro_in_setup = 0;
+    last_track1 = (uint8_t)(fw_active_track + 1);
+    last_pat1 = (uint8_t)(current_pattern() + 1);
+    last_popup = (uint8_t)popup_view_up();
+    toast_arm = 0;
+    for (s = 0; s < SRCS; s++) {
+        last_pips[s] = slot_mask(s);
+        for (t = 0; t < TRACKS; t++)
+            last_seen[s][t] = sram_base(s)[t];
+    }
+    dirty = 1;
+}
+
+/* 16x16 icon: 2x4 macro meters split by a dotted rule */
+static const uint16_t macro_icon[16] = {
+    0x0000, 0x7777, 0x7557, 0x7577, 0x7577, 0x7777, 0x0000, 0xaaaa,
+    0x0000, 0x7777, 0x5755, 0x5775, 0x7775, 0x7777, 0x0000, 0x0000
+};
+
+const struct core_menu_item macro_menu = {
+    "MACROS", menu_open, CORE_MENU_ICON, macro_icon
+};
