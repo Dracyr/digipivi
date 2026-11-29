@@ -159,7 +159,7 @@ macro's destination, scene 3's lock and B back, with all five mods installed (go
 | 38 | pvperform | the PERFORM page open |
 | 40 | pvbase | the SEQUENCER page open |
 
-**At most one of them is on.** Each is opened from the Mod Menu (hold a track key), and each
+**At most one of them is on.** Each is opened from the Mod Menu (FUNC+TRIG twice, menukey.md), and each
 takes holds while on (no menu over it; PV: the PERFORM page swallows a track-key hold, as FX
 mode does; golden `perform` hold-menu: the page stays). So none opens over another. Opening
 PERFORM also closes the SEQUENCER page itself (`seqpage_close`), in case another way in ever

@@ -1,4 +1,4 @@
-# The PERFORM page (pvperform) and its keys. Hold T1: the Mod Menu lists
+# The PERFORM page (pvperform) and its keys. FUNC+TRIG twice: the Mod Menu lists
 # PERFORM last; YES opens the page: A and B empty and the crossfader at 0 on
 # top, JUMP GLB F0, the 8 macros at 0 with no destination; the trig keys
 # dark (no scene has locks). YES switches JUMP to DROP, LEVEL's push GLOBAL
@@ -8,9 +8,7 @@
 # as left; NO with nothing to undo leaves; holding a track key leaves it
 # for the Mod Menu.
 include tests/fixed-seed.keys
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT
 await still
 tap RIGHT
@@ -42,11 +40,14 @@ snap again
 tap NO
 await still
 snap left-no
-include tests/golden/_perform.keys
-press T1
-await hold
+include tests/_menu-once.keys
+tap RIGHT
+await still
+tap RIGHT
+await still
+tap RIGHT
+await still
 snap hold-menu
-release T1
 tap NO
 await still
 snap end

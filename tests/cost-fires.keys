@@ -15,9 +15,7 @@ poke 4 1c0 3c
 poke 4 1e0 3e
 poke 4 144 10
 poke 0 140 10
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap RIGHT
 await still
 tap RIGHT

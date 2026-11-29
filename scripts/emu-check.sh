@@ -25,7 +25,7 @@ gdir() {                                 # a set's goldens
 stories() {
   case $1 in
     pv)     ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_' ;;
-    base)   echo page plain ;;
+    base)   echo page plain menukey ;;
     rhythm) echo page plain euclid split bool leds freeze arp ;;
     pitch)  echo page plain plainpitch ;;
     punch)  echo plain punch punchmask punchnav ;;

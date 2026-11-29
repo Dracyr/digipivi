@@ -1,9 +1,7 @@
 # The start of every story: a fixed register seed (tests/fixed-seed.keys),
-# then the SEQUENCER page opened from the Mod Menu (hold T1 > YES) on track 1
-# of the factory pattern (64 steps; its own trigs on 6 and 16).
+# then the SEQUENCER page opened from the Mod Menu (FUNC+TRIG twice > YES) on
+# track 1 of the factory pattern (64 steps; its own trigs on 6 and 16).
 include tests/fixed-seed.keys
-press T1
-await hold                  # the firmware's hold repeat opens the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await screen

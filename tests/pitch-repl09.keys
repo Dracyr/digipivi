@@ -12,9 +12,7 @@ set 0 SR_SEED 12345
 set 0 SR_PROB 128
 set 0 PITCH 2
 set 0 ON 1
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 tap SYN2

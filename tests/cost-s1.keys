@@ -4,9 +4,7 @@
 # turns, DENS turns.
 include tests/splt4.keys
 include tests/fixed-seed.keys
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 turn A +1

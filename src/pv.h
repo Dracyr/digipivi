@@ -28,6 +28,11 @@
 #include "digitone-mk1/core3.h"
 #include "digitone-mk1/seq.h"
 
+/* core-dn1 4.0-pv1, our fork of 4.0 (docs/findings/menukey.md): the Mod Menu from a key
+ * handler. The fork's core3.h has them; the SDK on our include path (upstream f0b008a) not. */
+extern int32_t core_menu_show(int32_t track);   /* -> 1 opened at its root, 0 no entries */
+extern int32_t core_menu_shown(void);           /* -> 1 while it (or a submenu) is open */
+
 #define PV_TRACKS SQ_TRACKS             /* synth 0-3, MIDI 4-7 */
 #define PV_SYNTH SQ_AUDIO
 #define PV_VOICES 8
@@ -126,6 +131,7 @@ extern const struct pv_section *const pv_sections[];
 void seqpage_open(int section);         /* page key 0..5; not installed: the first installed */
 void seqpage_close(void);
 int seqpage_is_open(void);
+int pv_sound_menu_up(void);             /* stock's SOUND menu (FUNC+TRIG) is up: pvbase.c */
 extern int pv_func_held;                /* FUNC is down */
 extern const char *const pv_pc[12];     /* pitch-class names */
 int pv_track(void);                     /* the active synth track, 0..3 */

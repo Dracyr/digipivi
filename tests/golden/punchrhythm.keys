@@ -15,9 +15,7 @@ turn A +2
 await screen
 tap NO
 await screen
-press T1
-await hold
-release T1
+include tests/_menu-once.keys
 tap RIGHT                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
 await still
 tap RIGHT

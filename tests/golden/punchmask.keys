@@ -12,9 +12,7 @@
 # trig 1 = A01. FUNC + every trig key latches all 16: the
 # legend inverts all 16. NO releases them, NO again leaves FX mode.
 include tests/fixed-seed.keys
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
 await still
 tap RIGHT

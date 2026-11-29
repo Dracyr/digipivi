@@ -8,9 +8,7 @@ include tests/splt4.keys
 tap PLAY
 steps 15
 snap stock
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 turn A +1
@@ -19,9 +17,7 @@ snap page-on
 tap NO
 steps 54
 snap locked
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu-once.keys
 tap YES
 await mem pvbase:open_ != 0
 tap SYN1
@@ -34,9 +30,7 @@ snap page-part2
 tap NO
 steps 54
 snap part2-dens
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu-once.keys
 tap YES
 await mem pvbase:open_ != 0
 tap TRIG
@@ -47,9 +41,7 @@ snap page-bool1
 tap NO
 steps 54
 snap bool1
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu-once.keys
 tap YES
 await mem pvbase:open_ != 0
 tap SYN1

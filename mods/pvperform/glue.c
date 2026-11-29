@@ -5,7 +5,7 @@
  * Audio interrupt: perform_block, ev_render_params' handler: the engine on
  *   the block's words, nothing else.
  * UI task (the one writer of the engine's settings):
- *   Mod Menu (hold a track key) > PERFORM opens the page, the only place the
+ *   Mod Menu (FUNC+TRIG twice, pvbase) > PERFORM opens the page, the only place the
  *   mod takes keys (ev_key, after pvpunch's FX mode, before the SEQUENCER
  *   page; both are closed while it is open: docs/findings/perform.md).
  *   On the page:
@@ -678,7 +678,7 @@ void perform_tick(void *ctrl)
     }
 }
 
-/* a track key held: the page takes it (no Mod Menu over it, as FX mode) */
+/* a track key held: the page takes it (pvbase's pv_hold would anyway) */
 int perform_hold(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;

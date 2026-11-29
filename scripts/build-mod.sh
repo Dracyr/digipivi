@@ -3,15 +3,16 @@
 # Usage: [TARGET=dt1|dn1|dn143] [SYX=0] scripts/build-mod.sh <name> [extra .elemod ...]
 #   SYX=0: the .elemod only, no .syx (a mod a later build's image includes).
 #   dt1 (default): Digitakt mk1 1.54, core 2.1; dn1: Digitone mk1 1.44; dn143: Digitone mk1 1.43.
-#   The Digitone's core is core-dn1 4.0 and its step fire seq-events 0.1, linked into every
-#   Digitone build: out/core-4.0-os1.44.elemod and out/seq-events-0.1-os1.44.elemod, which
-#   scripts/fetch-refs.sh builds (elekloader f0b008a, ref/elekloader).
+#   The Digitone's core is core-dn1 4.0-pv1 (our fork of 4.0: a mod may open the Mod Menu,
+#   docs/findings/menukey.md) and its step fire seq-events 0.1, linked into every Digitone
+#   build: out/core-4.0-pv1-os1.44.elemod and out/seq-events-0.1-os1.44.elemod, which
+#   scripts/fetch-refs.sh builds (elekloader f0b008a, the fork's branch pv/core-menu-show).
 # Writes out/<id>-<ver>[-osX].elemod and out/<dt154|dn144|dn143>-<name>.syx, and prints
 # their sha256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=$1; shift
-CORE=4.0
+CORE=4.0-pv1
 SEQ=$PWD/out/seq-events-0.1-os1.44.elemod
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in

@@ -87,7 +87,7 @@ never written by the UI task (`punch_init` sets the settings only; `punch_reset`
 whole state, is for host tests: the device starts at 0). The glue: no writable initialized
 data (the spike's `last_pattern = -1` and `pfx_midi_dub = 0xff` are gone: `last_pattern1`,
 no MIDI locks), the mask in project block 'PVPU' (was 'PFX1'). The Mod Menu
-(hold a track key) > PUNCH FX is its home: it turns FX mode on.
+(FUNC+TRIG twice, menukey.md) > PUNCH FX is its home: it turns FX mode on.
 
 ### The tracks: one mask (PV's design, 2026-10-07)
 
@@ -210,6 +210,13 @@ latches kept, an FX tag), 8b (FUNC + hold T), 8c (a new menu combination for eve
 
 PV's rule: **a track key held for the stock hold time with no effect key pressed during the
 hold opens the Mod Menu; a hold that pressed an effect stays a one-off pick.**
+
+2026-11-28 (pvbase on core-dn1 4.0-pv1, menukey.md): the Mod Menu is no longer the hold's
+— it opens with FUNC+TRIG on the SETUP menu. What survives of the rule: the
+hold (no effect pressed) still leaves FX mode, the latches playing on, and
+a hold that pressed an effect stays a one-off pick; reaching the Mod Menu
+from FX mode is FUNC+TRIG twice, the latches playing on either way
+(punchnav).
 
 How core-dn1 2.2 counts a hold (`ref/elekloader-core-2.2/mods/core-dn1/menu.s`,
 `core_dn_key`) **[D: read]**: its key site runs before core_key (the mods' ev_key), so it

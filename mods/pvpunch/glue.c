@@ -7,7 +7,7 @@
  *   ev_fire_locks. They read the transport and call punch.c, nothing else;
  *   while stopped they reset the engine and change nothing.
  * UI task (the one writer of punch_want and punch_conf):
- *   Mod Menu "PUNCH FX" (hold a track key) turns FX mode on.
+ *   Mod Menu "PUNCH FX" (FUNC+TRIG twice, pvbase) turns FX mode on.
  *   punch_key (ev_key, before the SEQUENCER page), in FX mode:
  *     trig n held           effect n while held, on the tracks in play
  *     FUNC + trig n         latch / release effect n
@@ -29,7 +29,8 @@
  *   punch_hold (ev_hold): a track key held alone (core-dn1
  *     counts a hold only when no other key went down since it did: a hold
  *     that pressed an effect stays a one-off pick) leaves FX mode, latches
- *     playing on, and lets core open the Mod Menu.
+ *     playing on (pvbase's pv_hold, last, then takes the hold: the Mod Menu
+ *     is FUNC+TRIG twice).
  *   punch_tick (ev_tick): a pattern change releases the latches (the mask
  *     stays); a change of what the screen shows asks for a redraw.
  *   punch_draw (ev_draw, after the SEQUENCER page): FX mode's screen: the 8
@@ -287,10 +288,9 @@ int punch_key(void *brain, void *ev)
 }
 
 /* core-dn1 asks only for a track key held alone: in FX mode no effect was
- * pressed during the hold, so it was not a one-off pick. Leave FX mode and
- * let core open the Mod Menu; PUNCH FX there comes back to the same
- * latches. (The SEQUENCER page, whose pv_hold takes holds, is never under
- * FX mode: both open from the Mod Menu, which neither lets open.) */
+ * pressed during the hold, so it was not a one-off pick. Leave FX mode, the
+ * latches playing on; pvbase's pv_hold (last) takes the hold, and the Mod
+ * Menu is FUNC+TRIG twice, where PUNCH FX comes back to the same latches. */
 int punch_hold(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;

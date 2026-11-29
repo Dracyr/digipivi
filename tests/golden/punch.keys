@@ -1,5 +1,5 @@
 # Punch-in effects (pvpunch) on the factory pattern, as a performer plays
-# them. Hold T1: the Mod Menu; its last entry, PUNCH FX (YES), turns FX mode
+# them. FUNC+TRIG twice: the Mod Menu; its last entry, PUNCH FX (YES), turns FX mode
 # on: its screen shows the 8 tracks (synth above, MIDI below; T1-T4 address
 # the synth group, outlined twice), none in play, Q:STEP, and PUNCH FX over
 # the legend of the trig keys' effects, a row per 4 keys; with no track in
@@ -16,9 +16,7 @@
 # and THIN only outlined. NO releases the latch, NO
 # again leaves FX mode (the stock screen and trig keys).
 include tests/fixed-seed.keys
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT                    # to PUNCH FX, the last entry (with pvpunch alone, the only one)
 await still
 tap RIGHT

@@ -2,15 +2,15 @@
 # mask, octave up latched; PLAY. AMP peeks: the stock AMP page shows (an FX
 # tag in its header), the trig keys stay FX mode's; knob A moves AMP's
 # attack on the page shown; trig 1 held repeats under it. NO closes the peek
-# (the FX screen, the latch on). T2 held alone opens the Mod Menu as on
-# stock: FX mode is left, the octave plays on, the tag says so; NO closes
-# the menu (the stock screen, tagged). Mod Menu > PUNCH FX: back to the same
-# latch. T2 held with trig 1 pressed during the hold stays a one-off pick
-# (no menu). NO releases the latch, NO leaves: no tag.
+# (the FX screen, the latch on). T2 held alone leaves FX mode, the latches
+# playing on (the tag says so); the Mod Menu is FUNC+TRIG twice, over the
+# SETUP menu, the latches still playing; NO closes it to the SETUP menu, NO
+# again leaves that (stock: the SYN1 machine page, tagged). Mod Menu > PUNCH
+# FX: back to the same latch. T2 held with trig 1 pressed during the hold
+# stays a one-off pick (no menu, FX mode stays). NO releases the latch, NO
+# leaves: no tag.
 include tests/fixed-seed.keys
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT
 await still
 tap RIGHT
@@ -39,17 +39,21 @@ steps 2
 tap NO
 steps 4
 snap peek-closed
-press T2
+press T2                    # a hold in FX mode: FX mode left, the latches on
 steps 8
-snap menu
+snap fx-left
 release T2
 steps 2
-tap NO
+include tests/_menu.keys    # the Mod Menu over the SETUP menu, the latches on
+steps 2
+snap menu
+tap NO                      # our menu closes onto the SETUP menu (the original)
+steps 4
+snap setup-back
+tap NO                      # the SETUP menu's own close: stock's SYN1 page, tagged
 steps 4
 snap background
-press T1
-steps 8
-release T1
+include tests/_menu.keys
 steps 2
 tap RIGHT
 steps 2

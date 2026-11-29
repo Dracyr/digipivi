@@ -1,5 +1,5 @@
-# Opening and moving around the page. Hold T1: the Mod Menu (an entry per
-# mod: EUCLID SEQ, TURING MACHINE); YES: EUCLID. The section keys
+# Opening and moving around the page. FUNC+TRIG twice: the Mod Menu (an
+# entry per mod: EUCLID SEQ, TURING MACHINE); YES: EUCLID. The section keys
 # (TRIG, SYN1, SYN2) pick a section, its key lit green, the other
 # installed sections' blue; a key no mod fills (AMP) is the stock page's: it
 # closes ours. The menu's second entry, TURING MACHINE, opens it on SHIFT
@@ -10,11 +10,9 @@
 # pvbase alone (EMU_SET=base) the menu is empty and YES or a section key
 # may change nothing.
 include tests/fixed-seed.keys
-press T1
-await hold
+include tests/_menu.keys
 await still
 snap mod-menu
-release T1
 tap YES
 await still
 snap euclid
@@ -27,9 +25,7 @@ snap shift-reg
 tap AMP
 await still
 snap amp-stock
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT
 await still
 snap mod-menu-2
@@ -47,9 +43,7 @@ await still
 snap keyboard
 tap NO
 await still
-press T1
-await hold
-release T1
+include tests/_menu-once.keys
 tap YES
 await still
 tap GLOBAL

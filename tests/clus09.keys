@@ -1,8 +1,6 @@
 # leuclid 0.9 (release): CLUS above Euclid while playing (the end side runs
 # from the end cluster towards Euclid). tools/livecheck.py, track 1.
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 turn A +1

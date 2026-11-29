@@ -1,0 +1,23 @@
+# The Mod Menu over the SETUP menu (pvbase, core-dn1 4.0-pv1; docs/findings/menukey.md).
+# FUNC+TRIG on the stock pages opens the SETUP menu as ever; on the SETUP
+# menu it opens the Mod Menu; on the Mod Menu it goes back to the SETUP
+# menu; NO leaves the SETUP menu the stock way (the SYN1 machine page).
+include tests/fixed-seed.keys
+press FUNC
+tap TRIG          # stock's combo: the SETUP menu
+release FUNC
+await screen
+snap setup
+press FUNC
+tap TRIG          # the Mod Menu, over it
+release FUNC
+await screen
+snap modmenu
+press FUNC
+tap TRIG          # back to the SETUP menu
+release FUNC
+await screen
+snap setup-again
+tap NO            # the SETUP menu's own close: the SYN1 machine page
+await screen
+snap syn1

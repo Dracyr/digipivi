@@ -238,7 +238,9 @@ SOUND-menu adapter is the one to use.
 - [O] Encoder counts per detent and acceleration on hardware.
 - [O] Adapter (c) is a heuristic (two TRIG presses in a row, no FUNC); it
   does not know which page is on screen. A check of the top view
-  (ViewController stack, by vtable) would make it exact.
+  (ViewController stack, by vtable) would make it exact. (Found
+  2026-11-28, menukey.md: the view list, sentinel 0x41a0a7f4, nodes
+  {prev, next, view}; pvbase's `pv_sound_menu_up`, which the adapter does not use yet.)
 - [O] Option B (a real View) not built; see section 3.
 - [O] 1.44 at run time (digiemu runs 1.43 only); 1.44 values: site
   0x4007dee2, STR_CTOR 0x4018afc8, DRAWDOTS 0x4007c100, fillRect 0x400dd506,

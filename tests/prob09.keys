@@ -3,9 +3,7 @@
 # turned down mid-step: the strip right after the turn equals the strip
 # just before it (same step), and only later steps move. Read the PNGs
 # (tools/runkeys.py), and tools/livecheck.py for the fires.
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 turn A +1

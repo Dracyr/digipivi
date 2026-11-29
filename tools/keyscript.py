@@ -274,11 +274,40 @@ def panel_clock_start(s):
         m.mem_write(addr, struct.pack('>%dI' % n, *((v + delta) & 0xffffffff for v in words)))
 
 
+def sound_menu_up(s):
+    """-> stock's SOUND menu (FUNC+TRIG) is up: pvbase's own check (mods/pvbase/pvbase.c,
+    pv_sound_menu_up), its values read from pvbase's pv_sound_view at s.pv_sound_view (Watch
+    sets it from the map; None without pvbase)."""
+    at = getattr(s, 'pv_sound_view', None)
+    if at is None:
+        return False
+    uc = s.m.uc
+    word = lambda a: struct.unpack('>I', bytes(uc.mem_read(a, 4)))[0]
+    sentinel, vtable, bound = word(at), word(at + 4), word(at + 8)
+    node = sentinel
+    for _ in range(bound):
+        node = word(node + 4)
+        if node == sentinel:
+            return False
+        if word(word(node + 8) - 0x38) == vtable:
+            return True
+    return False
+
+
 def untaken(s, what):
     """-> session s's untaken(what) says the UI is not to see this input (a mod swallowing it:
-    tools/remotecheck.py): it is fed, but neither waited for nor checked."""
+    tools/remotecheck.py): it is fed, but neither waited for nor checked. Stock's SOUND menu
+    eats the TRIG key's release (docs/findings/menukey.md): when it is up at the press (e.g.
+    stock's second FUNC+TRIG closing it with no Mod Menu entries) or after it (the first
+    FUNC+TRIG opening it), that release is fed, not waited for."""
     f = getattr(s, 'untaken', None)
-    return bool(f and f(what))
+    if f and f(what):
+        return True
+    if what in ('release 20', 'release TRIG', 'release #20'):
+        was_up = getattr(s, '_sound_up_at_trig', False)
+        s._sound_up_at_trig = False
+        return was_up or sound_menu_up(s)
+    return False
 
 
 def turn(s, encoder, detents, after_ms):
@@ -333,6 +362,7 @@ class Watch:
     def __init__(self, s, sym):
         from ledsnap import Leds
         self.s, self.sym = s, sym
+        s.pv_sound_view = sym.get('pvbase:pv_sound_view')     # untaken's SOUND-menu check
         self.leds = Leds(s)
         self.led_now, self.led_changes = self._led_state(), []
         self.steps_at, self.fires, self.keys, self.ticks = [], [], [], 0
@@ -371,6 +401,8 @@ class Watch:
             if self.mark is None:
                 self.mark = (s.ms, len(s.frames), len(self.led_changes), len(self.keys))
             n0 = len(self.keys)
+            if what in ('press 20', 'press TRIG', 'press #20'):
+                s._sound_up_at_trig = sound_menu_up(s)
             feed(data, what)
             if not what.startswith(('press', 'release')) or untaken(s, what):
                 return

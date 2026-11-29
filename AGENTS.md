@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 4.0 and seq-events 0.1**, elekloader's (f0b008a: `out/core-4.0-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`). core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3, where those landed (`"resources": {"core": "3.3"}`), and seq-events; we build and test on 4.0. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 4.0-pv1 and seq-events 0.1**: 4.0-pv1 is our fork of elekloader's 4.0 (f0b008a + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (f0b008a): `out/core-4.0-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3, where those landed (`"resources": {"core": "3.3"}`), and seq-events; pvbase needs 4.0-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -48,7 +48,9 @@ the others, each with its Mod Menu entry:
   `sq_track_info`, `sq_stored`: docs/plans/upstream.md) and core-dn1's key
   LEDs and audio-block parameters, the SEQUENCER page frame (section keys: open one green, installed ones blue;
   a turned knob's full name and value in the title bar, as stock's
-  `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup").
+  `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup"), and
+  the Mod Menu's key: FUNC+TRIG twice (over stock's SOUND menu, back with
+  FUNC+TRIG again; a track key held alone opens nothing): docs/findings/menukey.md.
 - `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/euc.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
   EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
@@ -68,7 +70,7 @@ the others, each with its Mod Menu entry:
   the MIDI tracks; one per project, saved) or of T1-T4 held; FX mode, its own
   screen (the 8 tracks, the quantize, a legend of the 16 effects, the
   running ones inverted) and T1-T4/MIDI LEDs, no page section; a page
-  key peeks at its stock page, a track key held alone opens the Mod Menu
+  key peeks at its stock page, a track key held alone leaves FX mode
   with the latches playing on (an FX tag).
   Wraps the rhythm and the register: docs/findings/punch.md.
 - `mods/pvperform` (PERFORM): 8 macros and scenes over the synth tracks'

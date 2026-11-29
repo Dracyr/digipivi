@@ -39,9 +39,7 @@ snap kbd-setup-phry
 tap NO
 steps 2
 snap kbd-setup-closed
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 tap SYN2

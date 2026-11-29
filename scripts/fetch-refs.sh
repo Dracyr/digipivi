@@ -33,11 +33,13 @@ fetch Digitone_and_Digitone_Keys_OS1.43_dist Digitone_and_Digitone_Keys_OS1.43.s
 # (a worktree of ref/elekloader per core version, ref/elekloader-core-<v>), into out/. Needs the
 # ColdFire cross compiler (devenv).
 mkdir -p out
+FORK=https://github.com/Dracyr/elekloader   # our fork: core-dn1 4.0-pv1 (docs/findings/menukey.md)
 core() {  # commit version sha256 [mod id version]: core-dn1, or another mod from that commit
   local wt=ref/elekloader-core-$2 dir=mods/${4:-core}-dn1 f=out/${4:-core}-${5:-$2}-os1.44.elemod
   [[ -f $f ]] || {
     [[ -d $wt ]] || { git -C ref/elekloader cat-file -e "$1^{commit}" 2>/dev/null ||
-      git -C ref/elekloader fetch -q --depth 1 origin "$1"
+      git -C ref/elekloader fetch -q --depth 1 origin "$1" 2>/dev/null ||
+      git -C ref/elekloader fetch -q --depth 1 "$FORK" "$1"
       git -C ref/elekloader worktree add -q "../elekloader-core-$2" "$1"; }
     (cd "$wt" && python3 -m elekloader.sdk.build $dir \
       --stock "$OLDPWD/firmware/Digitone_and_Digitone_Keys_OS1.44.syx")
@@ -45,5 +47,7 @@ core() {  # commit version sha256 [mod id version]: core-dn1, or another mod fro
   }
   echo "$3  $f" | sha256sum -c -
 }
-core f0b008a1dc661e2d70d6f516cc9789e4932eac98 4.0 05bd7c0a505188380fcd2ccfd41ab03bbc77640c7186644862aed2db2a2bf13e
+# core-dn1 4.0-pv1: upstream 4.0 (f0b008a) + core_menu_show/core_menu_shown, the fork's branch
+# pv/core-menu-show (a mod opens the Mod Menu: docs/findings/menukey.md); seq-events is upstream's
+core 67883af74ecdedccf90bccc15bf57c3c526d98e7 4.0-pv1 096f757a87cb6ef3bd1d4aa4bdcb83f417316edbbe0dd69d4d8fc21a1aead9df
 core f0b008a1dc661e2d70d6f516cc9789e4932eac98 4.0 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68 seq-events 0.1

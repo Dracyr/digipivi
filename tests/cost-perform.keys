@@ -70,9 +70,7 @@ steps 6
 snap setup
 steps 18
 snap playing
-press T1
-await hold
-release T1
+include tests/_menu.keys
 tap RIGHT
 await ticks 9
 tap RIGHT

@@ -2,9 +2,7 @@
 # no section tabs), EUCLID's E-H = part 1-4 DENS, FUNC + E-H = their CLUS.
 # tools/livecheck.py (track 1) and tools/runkeys.py.
 include tests/splt4.keys
-press T1
-await hold                  # the Mod Menu
-release T1
+include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
 turn A +1
