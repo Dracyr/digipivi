@@ -211,7 +211,7 @@ latches kept, an FX tag), 8b (FUNC + hold T), 8c (a new menu combination for eve
 PV's rule: **a track key held for the stock hold time with no effect key pressed during the
 hold opens the Mod Menu; a hold that pressed an effect stays a one-off pick.**
 
-2026-11-28 (pvbase on core-dn1 4.0-pv1, menukey.md): the Mod Menu is no longer the hold's
+2026-11-28 (pvbase on core-dn1 4.0-pv1, now 5.4-pv1, menukey.md): the Mod Menu is no longer the hold's
 — it opens with FUNC+TRIG on the SETUP menu. What survives of the rule: the
 hold (no effect pressed) still leaves FX mode, the latches playing on, and
 a hold that pressed an effect stays a one-off pick; reaching the Mod Menu

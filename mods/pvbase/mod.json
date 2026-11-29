@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys; pvperform: scenes and macros), on seq-events' step fire and core-dn1's key LEDs and audio-block parameters: draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu; the section keys pick a section, NO closes. The Mod Menu opens with FUNC+TRIG on stock's SOUND menu (FUNC+TRIG twice), over it, and FUNC+TRIG again goes back to it; a track key held alone opens nothing. On its own it changes nothing (and adds no menu entry). Needs core-dn1 4.0-pv1 (a fork of 4.0 that lets a mod open the Mod Menu) and seq-events.",
+ "description": "The base the PV sequencer mods share (pveuclid: a Euclidean rhythm generator; pvturing: a shift-register melody; pvpunch: performance effects on the trig keys; pvperform: scenes and macros), on seq-events' step fire and core-dn1's key LEDs and audio-block parameters: draws the SEQUENCER page the mods add sections to: each mod adds its entry to the Mod Menu; the section keys pick a section, NO closes. The Mod Menu opens with FUNC+TRIG on stock's SOUND menu (FUNC+TRIG twice), over it, and FUNC+TRIG again goes back to it; a track key held alone opens nothing. On its own it changes nothing (and adds no menu entry). Needs core-dn1 5.4-pv1 (a fork of 5.4 that lets a mod open the Mod Menu) and seq-events.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -67,6 +67,6 @@
   "seq-events"
  ],
  "resources": {
-  "core": "4.0-pv1"
+  "core": "5.4-pv1"
  }
 }

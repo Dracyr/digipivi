@@ -28,8 +28,8 @@
 #include "digitone-mk1/core3.h"
 #include "digitone-mk1/seq.h"
 
-/* core-dn1 4.0-pv1, our fork of 4.0 (docs/findings/menukey.md): the Mod Menu from a key
- * handler. The fork's core3.h has them; the SDK on our include path (upstream f0b008a) not. */
+/* core-dn1 5.4-pv1, our fork of 5.4 (docs/findings/menukey.md): the Mod Menu from a key
+ * handler. The fork's core3.h has them; the SDK on our include path (upstream ec10b58) not. */
 extern int32_t core_menu_show(int32_t track);   /* -> 1 opened at its root, 0 no entries */
 extern int32_t core_menu_shown(void);           /* -> 1 while it (or a submenu) is open */
 

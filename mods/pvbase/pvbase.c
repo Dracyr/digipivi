@@ -19,7 +19,7 @@ int pv_stopped(void)
 /* ---- the Mod Menu's key (docs/findings/menukey.md) ----
  * FUNC+TRIG while stock's SOUND menu (its own FUNC+TRIG) is in the key
  * dispatcher's view list opens the Mod Menu over it, as if pushed on the
- * view stack (core-dn1 4.0-pv1's core_menu_show); FUNC+TRIG with the Mod
+ * view stack (core-dn1 5.4-pv1's core_menu_show); FUNC+TRIG with the Mod
  * Menu open closes it back onto the SOUND menu. Either way the key is ours:
  * stock's own second FUNC+TRIG (the SYN1 page) does not run. Core keeps its
  * hold; pv_hold takes it, last, so the hold opens nothing in our image. */

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What a release distributes, after make release: out/dist/ with the five mods' .elemod files and
-# the core they need (core-dn1 4.0-pv1, our fork of elekloader's 4.0: docs/findings/menukey.md),
+# the core they need (core-dn1 5.4-pv1, our fork of elekloader's 5.4: docs/findings/menukey.md),
 # SHA256SUMS, NOTES.md (the OS and the core they are built against) and the resource report
 # (RESOURCES.md, resources.json: tools/resources.py). Only .elemod files:
 # never a .syx, .bin or anything else built from the stock OS (AGENTS.md, rule 1).
@@ -22,10 +22,10 @@ pvperform (PERFORM)
 for the Digitone mk1 and Digitone Keys, OS $os only (elekloader refuses another OS).
 
 Built and tested against **core-dn1 $core** and **seq-events $seqver**. core-dn1 $core is
-our fork of elekloader's 4.0, included here: 4.0 plus two calls that let pvbase open the Mod
-Menu (FUNC+TRIG twice), nothing of 4.0 changed (commit
+our fork of elekloader's 5.4, included here: 5.4 plus two calls that let pvbase open the Mod
+Menu (FUNC+TRIG twice), nothing of 5.4 changed (commit
 [\`${commit:0:7}\`](https://github.com/Dracyr/elekloader/tree/$commit), branch pv/core-menu-show).
-seq-events is elekloader's (upstream f0b008a). Their sha256: \`$coresum\` and \`$seqsum\`.
+seq-events is elekloader's (upstream ec10b58). Their sha256: \`$coresum\` and \`$seqsum\`.
 Install this core and seq-events, then pvbase, then any of pveuclid, pvturing, pvpunch and
 pvperform.
 

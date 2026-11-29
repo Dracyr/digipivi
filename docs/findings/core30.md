@@ -22,9 +22,9 @@ locations (core-dn1 3.0)", "The Mod Menu"), mods/core-dn1/README.md, menu.s, fw.
 - **PV's request** (a call for mods to open the Mod Menu, or LEFT+RIGHT) is not in it: the
   hold of a track key is still the only way in, `ev_hold` the only say a mod has [V: menu.s,
   README]. Sent upstream 2026-10-08; no issue or pull request for it on GitHub yet [O].
-  **Settled 2026-11-28 in our fork** (menukey.md): core-dn1 4.0-pv1 adds `core_menu_show` and
-  `core_menu_shown`; pvbase opens the Mod Menu with FUNC+TRIG on the SOUND menu, and takes the
-  hold (core keeps it).
+  **Settled 2026-11-28 in our fork** (menukey.md): core-dn1 4.0-pv1 (rebased 2026-11-29 onto
+  5.4 as 5.4-pv1) adds `core_menu_show` and `core_menu_shown`; pvbase opens the Mod Menu with
+  FUNC+TRIG on the SOUND menu, and takes the hold (core keeps it).
 
 ## Which core: 3.0
 

@@ -117,7 +117,7 @@ the eaten releases). The stock work folder: `out/check-stock/` (fwcheck on the
 1.44 syx; `runkeys` wants a symbol map even for plain key runs — an empty
 `<syx>.map.json` next to the build's syx answers it).
 
-## What landed: core-dn1 4.0-pv1 and pvbase's gesture (2026-11-28)
+## What landed: core-dn1 5.4-pv1 and pvbase's gesture (2026-11-28, rebased 2026-11-29)
 
 A first attempt (branch `menukey-fork-attempt`, core-dn1 "4.1" on the fork branch
 `pv/core-4.1-menukey`) put the gesture in core: core checked the view list, opened the menu on
@@ -127,15 +127,16 @@ next version number, pinned a commit no remote had, and reformatted core's mod.j
 lines) beyond review. The gesture and the view check are ours, so they now live in pvbase; core
 only gains what a mod cannot do itself.
 
-**Core: core-dn1 4.0-pv1** (`ref/elekloader` branch `pv/core-menu-show`, pushed to
-github.com/Dracyr/elekloader; upstream f0b008a + one commit; `scripts/fetch-refs.sh` pins it and
-its hash, `scripts/dist.sh` ships its .elemod beside ours). Additive only: two exports in
-`menu.s`, `core_menu_show(track)` (the menu at its root as the hold opens it, from an `ev_key`
-handler; -> 1 opened, 0 no entries) and `core_menu_shown()`; the declarations in core3.h, a
-paragraph in README and ADAPTING.md, the export list in tests/test_sdk.py. The hold and every
-4.0 path are unchanged; it builds for 1.43 and 1.44; `4.0-pv1` sorts after 4.0 and before 4.1
-(elemod.version_key), so it picks 4.0's RAM area and cannot pass for a real 4.1. Offered
-upstream as is: it is docs/plans/upstream.md's `core_menu_show` row.
+**Core: core-dn1 5.4-pv1** (`ref/elekloader` branch `pv/core-menu-show`, pushed to
+github.com/Dracyr/elekloader; originally on 4.0 `f0b008a`, rebased 2026-11-29 onto upstream 5.4
+`ec10b58` + one commit; `scripts/fetch-refs.sh` pins it and its hash, `scripts/dist.sh` ships
+its .elemod beside ours). Additive only: two exports in `menu.s`, `core_menu_show(track)` (the
+menu at its root as the hold opens it, from an `ev_key` handler; -> 1 opened, 0 no entries) and
+`core_menu_shown()`; the declarations in core3.h, a paragraph in README and ADAPTING.md, the
+export list in tests/test_sdk.py. The hold and every 5.4 path are unchanged; it builds for 1.43
+and 1.44; `5.4-pv1` sorts after 5.4 and before 5.5 (elemod.version_key), so it picks 5.4's RAM
+area and cannot pass for a real 5.5. Offered upstream as is: it is docs/plans/upstream.md's
+`core_menu_show` row.
 
 **pvbase** (`mods/pvbase/pvbase.c`):
 

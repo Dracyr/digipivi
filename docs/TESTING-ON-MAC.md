@@ -11,9 +11,9 @@ docs/findings/punch.md, perform.md.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.12.syx` | **the easy way**: stock 1.44 + core-dn1 4.0-pv1 + seq-events + the five mods 0.12, already built (`make release`) | sent with this guide |
-| `pvbase-0.12.elemod`, `pveuclid-0.12.elemod`, `pvturing-0.12.elemod`, `pvpunch-0.12.elemod`, `pvperform-0.12.elemod` | the mods, for OS 1.44 (need core-dn1 4.0-pv1 and seq-events; the other four each need pvbase, not each other) | sent with this guide (or built: section 6) |
-| `core-dn1-4.0-pv1-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 4.0-pv1 (our fork of elekloader's 4.0: two calls more, so pvbase can open the Mod Menu) and seq-events 0.1 for OS 1.44 (`out/core-4.0-pv1-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader f0b008a) | sent with this guide |
+| `dn144-pv-0.12.syx` | **the easy way**: stock 1.44 + core-dn1 5.4-pv1 + seq-events + the five mods 0.12, already built (`make release`) | sent with this guide |
+| `pvbase-0.12.elemod`, `pveuclid-0.12.elemod`, `pvturing-0.12.elemod`, `pvpunch-0.12.elemod`, `pvperform-0.12.elemod` | the mods, for OS 1.44 (need core-dn1 5.4-pv1 and seq-events; the other four each need pvbase, not each other) | sent with this guide (or built: section 6) |
+| `core-dn1-5.4-pv1-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 5.4-pv1 (our fork of elekloader's 5.4: two calls more, so pvbase can open the Mod Menu) and seq-events 0.1 for OS 1.44 (`out/core-5.4-pv1-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader ec10b58) | sent with this guide |
 
 The mods:
 
@@ -26,26 +26,26 @@ The mods:
 - **pvperform** (PERFORM): 8 macros and 16 scenes over the synth tracks'
   sound parameters and the FX.
 
-**Why the core matters.** The mods are built for **core-dn1 4.0-pv1**, our
-fork of elekloader's core-dn1 4.0 (project data, the Mod Menu's grid, the
+**Why the core matters.** The mods are built for **core-dn1 5.4-pv1**, our
+fork of elekloader's core-dn1 5.4 (project data, the Mod Menu's grid, the
 firmware's locations as exports; and two calls more, so pvbase can open the
 Mod Menu with FUNC+TRIG) and **seq-events** (the step fire as events).
 elekloader 0.4.0 (the current release, Mac app and web) has core-dn1 2.0a
-built in, and the mods do not link on it, nor on a plain 4.0. Use the
+built in, and the mods do not link on it, nor on a plain 5.4. Use the
 prebuilt `dn144-pv-0.12.syx` (recommended: go to section 2), or elekloader
-with core 4.0-pv1 and seq-events installed from file (section 3).
+with core 5.4-pv1 and seq-events installed from file (section 3).
 
 Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
-f9040788e9092ed14775be0e50eaa3ae97d53603fc21ef676f43b4633398bb77  pvbase-0.12.elemod
-6b5eb9903301d49b99cd3bec79b5f2128448412443ae87ab28dab0dd3ffdff40  pvturing-0.12.elemod
-009b723670260e19bdf636030cb25698d7e3739bdc7cd714afa0000dbbded14a  pveuclid-0.12.elemod
-b8db040bc494fc183279024649c5be1d46d0771e65f01a22336c757b4c0067c2  pvpunch-0.12.elemod
-6b8c2159a4d6ddb8e116c12e66a0e3fcb59dfbe8102a4ba908e9a0ea8051b292  pvperform-0.12.elemod
-7464ad494967e3fe4b33aee4875ec53985c12e8948c1625e4bc33d92d36ce5ca  dn144-pv-0.12.syx
-096f757a87cb6ef3bd1d4aa4bdcb83f417316edbbe0dd69d4d8fc21a1aead9df  core-dn1-4.0-pv1-os1.44.elemod (out/core-4.0-pv1-os1.44.elemod, renamed)
+1e457aae5cca27e8f745f244bcca3a55ae35b174b0a8c6fdb51760668cd81607  pvbase-0.12.elemod
+f4bb369a3cca5d685a01eea8ef154d0006cb931b6ffbd439ffe0b9d6958cc382  pvturing-0.12.elemod
+1edfa3b249d23997705daa0314a3c001aedb6e5910d1c1dd2f9e399e38b277a2  pveuclid-0.12.elemod
+e5e24dc1eb88b4f03cb0704b73987e305d9bf0a7f1231791c1e92a8d29e80be0  pvpunch-0.12.elemod
+e05fcab72bb478e358d7dabd07177ceb579318d712f89bc8ed4da05e0be77fe1  pvperform-0.12.elemod
+ac1fb705b7d5ff75be9b2b93908a58cea7ed83efa6042062cb74340e5bd35097  dn144-pv-0.12.syx
+79b6b941eaf1b48d1b26b0cd02cccb6a602a398240ff61abb86b0b40740dd4af  core-dn1-5.4-pv1-os1.44.elemod (out/core-5.4-pv1-os1.44.elemod, renamed)
 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68  seq-events-0.1-os1.44.elemod
 ```
 
@@ -74,8 +74,8 @@ detents loses some in the firmware's own encoder handling.
    the browser version, <https://irpina.github.io/elekloader/>.
 2. The first time, give it the stock OS 1.44 file. **core** is built in and
    ticked: in 0.4.0 that is core-dn1 2.0a.
-3. **+ Install from file…** -> `core-dn1-4.0-pv1-os1.44.elemod`. It is listed as
-   a second **core**. **Untick the built-in core 2.0a and tick core 4.0-pv1**: a
+3. **+ Install from file…** -> `core-dn1-5.4-pv1-os1.44.elemod`. It is listed as
+   a second **core**. **Untick the built-in core 2.0a and tick core 5.4-pv1**: a
    build links exactly one core. Then `seq-events-0.1-os1.44.elemod`; tick it.
 4. **+ Install from file…** -> each of the five `*-0.12.elemod`; tick pvbase
    and any of the others.

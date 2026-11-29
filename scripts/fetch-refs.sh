@@ -13,7 +13,7 @@ clone() {  # github-repo dir commit: that commit alone; an existing clone elsewh
   }
   [[ $(git -C "$d" rev-parse HEAD) == "$3" ]] || echo "warning: $d is not at $3" >&2
 }
-clone irpina/elekloader elekloader f0b008a1dc661e2d70d6f516cc9789e4932eac98
+clone irpina/elekloader elekloader ec10b5853e4516351f2c459454742120d1f949bc
 # digiemu: irpina/digiemu (0.4.1). It is cloned as ref/digiemumac,
 # the name the tools use (it replaced the orwell68/digiemumac fork, which stops at 0.2).
 clone irpina/digiemu digiemumac f57c2f237e84b8ff91bc3adb2a2931bccf9928e9
@@ -33,7 +33,7 @@ fetch Digitone_and_Digitone_Keys_OS1.43_dist Digitone_and_Digitone_Keys_OS1.43.s
 # (a worktree of ref/elekloader per core version, ref/elekloader-core-<v>), into out/. Needs the
 # ColdFire cross compiler (devenv).
 mkdir -p out
-FORK=https://github.com/Dracyr/elekloader   # our fork: core-dn1 4.0-pv1 (docs/findings/menukey.md)
+FORK=https://github.com/Dracyr/elekloader   # our fork: core-dn1 5.4-pv1 (docs/findings/menukey.md)
 core() {  # commit version sha256 [mod id version]: core-dn1, or another mod from that commit
   local wt=ref/elekloader-core-$2 dir=mods/${4:-core}-dn1 f=out/${4:-core}-${5:-$2}-os1.44.elemod
   [[ -f $f ]] || {
@@ -47,7 +47,7 @@ core() {  # commit version sha256 [mod id version]: core-dn1, or another mod fro
   }
   echo "$3  $f" | sha256sum -c -
 }
-# core-dn1 4.0-pv1: upstream 4.0 (f0b008a) + core_menu_show/core_menu_shown, the fork's branch
+# core-dn1 5.4-pv1: upstream 5.4 (ec10b58) + core_menu_show/core_menu_shown, the fork's branch
 # pv/core-menu-show (a mod opens the Mod Menu: docs/findings/menukey.md); seq-events is upstream's
-core 67883af74ecdedccf90bccc15bf57c3c526d98e7 4.0-pv1 096f757a87cb6ef3bd1d4aa4bdcb83f417316edbbe0dd69d4d8fc21a1aead9df
-core f0b008a1dc661e2d70d6f516cc9789e4932eac98 4.0 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68 seq-events 0.1
+core a6197b1c9c13bd6c2d741d9c6777590c12aede3b 5.4-pv1 79b6b941eaf1b48d1b26b0cd02cccb6a602a398240ff61abb86b0b40740dd4af
+core ec10b5853e4516351f2c459454742120d1f949bc 5.4 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68 seq-events 0.1

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The release image: core-dn1 4.0-pv1 + seq-events + pvbase + pvturing + pvpunch + pvperform + pveuclid on Digitone mk1 1.44,
+# The release image: core-dn1 5.4-pv1 + seq-events + pvbase + pvturing + pvpunch + pvperform + pveuclid on Digitone mk1 1.44,
 # one .syx to test and flash: out/dn144-pv-<version>.syx, with the five .elemod files beside it
 # (for elekloader's own loader) and their sha256. Each mod is built against the ones it needs.
 set -euo pipefail
@@ -29,6 +29,6 @@ grep -E '^OK: links' $log | tail -1
 # each entry point's worst-case stack (tools/stackcheck.py; budgets: tests/stack.budget)
 python3 tools/stackcheck.py --json out/stack.json > out/stack.txt || { cat out/stack.txt; exit 1; }
 tail -1 out/stack.txt
-sha256sum out/core-4.0-pv1-os1.44.elemod out/seq-events-0.1-os1.44.elemod out/pvbase-$ver.elemod out/pvturing-$ver.elemod out/pvpunch-$ver.elemod \
+sha256sum out/core-5.4-pv1-os1.44.elemod out/seq-events-0.1-os1.44.elemod out/pvbase-$ver.elemod out/pvturing-$ver.elemod out/pvpunch-$ver.elemod \
   out/pvperform-$ver.elemod out/pveuclid-$ver.elemod \
   out/dn144-pv-$ver.syx
