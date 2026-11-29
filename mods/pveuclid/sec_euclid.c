@@ -17,7 +17,7 @@
  *                   FUNC held while EUCL is turned off asks FREEZE? (as the
  *                   DN2's FUNC + Euclidean off): YES writes the loop into
  *                   the track's trigs and turns EUCL off (glue.c euc_freeze);
- *                   NO, any other key or a turn cancels.
+ *                   NO, any other key or another knob cancels.
  *   SPLIT n (SYN1; LAYER n in BOOL): DENS LEN CLUS ROT / INV LOGIC SRC -,
  *                   what the split changes from the main values: DENS the
  *                   pulses its offset adds (+2), LEN the steps over an even
@@ -265,10 +265,11 @@ static int euclid_key(int id, unsigned flags)
 
 static int euclid_turn(int n)
 {
-    (void)n;
     if (!freeze_t1)
         return 0;
-    freeze_t1 = 0;                      /* a turn: no freeze, and the turn does nothing */
+    if (n == 1)
+        return 1;                       /* still turning EUCL (knob A): keep FREEZE? up */
+    freeze_t1 = 0;                      /* another knob: no freeze, and the turn does nothing */
     return 1;
 }
 
