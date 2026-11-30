@@ -18,7 +18,6 @@
 
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
 #define DTCN0_AT 0xfc07000cu            /* MCF5441x DTCN0: free-running, read only */
-#define TUR_PD_SIZE 76                  /* 4-byte variable length + 72 bytes (global + pat_pitch) */
 #define PAT_PITCH_GET(v, t) (((v) >> (3 * (t))) & 7)
 
 static int current_pattern(void)

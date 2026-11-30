@@ -18,6 +18,9 @@
 #define TUR_DEFAULT_NOTE 60
 #define TUR_KBD_SCALES 35
 #define TUR_MASTER_MAX 1024             /* per-track mode's longest master length */
+/* The project block, all of it changed: the length word, version and count, 7 settings on
+ * each track (not PTCH), then PTCH per pattern; only the bytes used are saved. */
+#define TUR_PD_SIZE 476
 /* track parameters */
 enum tur_param {
     TP_SR_LEN,   /* shift register length 1..32 */

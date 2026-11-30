@@ -10,6 +10,7 @@ test:
 	python3 tools/test_live.py
 	python3 tools/pitch_ref.py
 	python3 tools/test_pitch.py
+	python3 tools/test_turpd.py
 	python3 tools/test_punch.py
 	python3 tools/test_perform.py
 	python3 tools/test_remote.py
