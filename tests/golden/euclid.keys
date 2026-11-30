@@ -6,7 +6,7 @@
 # turn shows the knob's full name and value in the title bar (the popup).
 include tests/golden/_open.keys
 snap off
-turn A +1
+turn A +4
 await screen
 snap on-just
 await mem sw_shown == 0

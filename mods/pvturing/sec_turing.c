@@ -26,17 +26,17 @@ enum { K_MAIN, K_RANGE, K_DIR };
 
 static const char *const t_ptch[] = { "OFF", "ABS", "WALK", "ABS+", "WALK+" };   /* enum tur_pitch */
 static const char *const t_win[] = { "WRAP", "FOLD", "CLMP" };          /* PITCH_WRAP.. */
-#define TXT(t) PV_F_TEXT, 0, sizeof(t) / sizeof(t[0]), t
+#define TXT(t) PV_F_TEXT, 0, sizeof(t) / sizeof(t[0]), 0, t
 
 static const struct pv_slot shift_slot[8] = {
     {"PTCH", K_MAIN, TP_PITCH, 1, TXT(t_ptch)},
-    {"LEN", K_MAIN, TP_SR_LEN, 1, PV_F_NUM, 0, 0, 0},
-    {"PROB", K_MAIN, TP_SR_PROB, 8, PV_F_NUM, 0, 0, 0},
-    {"SPRD", K_MAIN, TP_P_DELTA, 1, PV_F_DRAWN, 0, 0, 0},
+    {"LEN", K_MAIN, TP_SR_LEN, 1, PV_F_NUM, 0, 0, 0, 0},
+    {"PROB", K_MAIN, TP_SR_PROB, 8, PV_F_NUM, 0, 0, 0, 0},
+    {"SPRD", K_MAIN, TP_P_DELTA, 1, PV_F_DRAWN, 0, 0, 0, 0},
     {"WIN", K_MAIN, TP_P_WINDOW, 1, TXT(t_win)},
-    {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_NUM, 0, 0, 0},
-    {"SEED", K_MAIN, TP_SR_SEED, 1, PV_F_NUM, 0, 0, 0},
-    {"DIR", K_DIR, TP_P_RHO, 1, PV_F_DRAWN, 0, 0, 0},
+    {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_NUM, 0, 0, PV_ENC_DISCRETE, 0},
+    {"SEED", K_MAIN, TP_SR_SEED, 1, PV_F_NUM, 0, 0, 0, 0},
+    {"DIR", K_DIR, TP_P_RHO, 1, PV_F_DRAWN, 0, 0, 0, 0},
 };
 /* the popup's full names, by slot (docs/findings/pitch.md, "The page") */
 static const char *const shift_full[8] = {

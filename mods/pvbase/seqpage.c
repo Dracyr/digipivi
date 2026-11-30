@@ -97,6 +97,13 @@ int pv_track(void)
     return (t >= 0 && t < 4) ? t : 0;      /* synth tracks only */
 }
 
+static void acc_reset(void)
+{
+    int i;
+    for (i = 0; i < 8; i++)
+        acc[i] = 0;
+}
+
 void seqpage_open(int sec)
 {
     sec = installed(sec);
@@ -105,6 +112,7 @@ void seqpage_open(int sec)
     section = sec;
     open_ = 1;
     dirty = 1;
+    acc_reset();
     keys_seen = 1;          /* opened by a user action: redraws may start */
 }
 
@@ -114,6 +122,7 @@ void seqpage_close(void)
     open_ = 0;
     dirty = 1;
     popup_ticks = 0;
+    acc_reset();
     for (i = 0; i < 8; i++)
         enc_held[i] = 0;
     for (i = 0; i < PV_SECTIONS; i++) {
@@ -189,6 +198,7 @@ int seqp_key(void *brain, void *ev)
                 sec->again();
             section = id - KEY_TRIG_;   /* a section opens on its last sub-page */
             popup_ticks = 0;            /* the title of the section shown */
+            acc_reset();
         }
         dirty = 1;
     }
@@ -226,14 +236,16 @@ int seqp_enc(void *brain, void *ev)
         return 1;
     }
     if (n >= 1 && n <= 8) {
-        /* digiemu sends 4 counts per detent: one step per 4 counts */
+        const struct pv_slot *b = sec->slot ? &sec->slot[n - 1] : 0;
+        int c = (b && b->step) ? b->step
+                : (b && (b->fmt == PV_F_TEXT || b->fmt == PV_F_SWITCH)) ? PV_ENC_DISCRETE : PV_ENC_STEP;
         acc[n - 1] += d;
-        d = acc[n - 1] / 4;
-        acc[n - 1] -= 4 * d;
+        d = acc[n - 1] / c;
+        acc[n - 1] -= c * d;
         if (d) {
-            if (sec->slot) {
-                sec->add(&sec->slot[n - 1], enc_held[n - 1] ? d * ENC_FAST : d);   /* pushed: faster */
-                if (sec->full && sec->applies(&sec->slot[n - 1])) {
+            if (b) {
+                sec->add(b, enc_held[n - 1] ? d * ENC_FAST : d);        /* pushed: faster */
+                if (sec->full && sec->applies(b)) {
                     popup_slot = n - 1;
                     popup_ticks = PV_POPUP_TICKS;
                 }

@@ -7,17 +7,17 @@
 # resets both; a push on DENS or CLUS resets it and every split's offset of
 # it. Then a loop of SPLT2 playing.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await mem sw_shown == 0
 await still
 snap splt1
-turn D +1
+turn D +4
 await screen
 snap splt2
-turn D +1
+turn D +4
 await screen
 snap splt3
-turn D -1
+turn D -4
 await screen
 tap SYN1
 await screen

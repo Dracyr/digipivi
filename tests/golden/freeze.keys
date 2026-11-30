@@ -5,7 +5,7 @@
 # the track's NOTE, and the frozen trigs keep the steps' own notes)
 set 0 PITCH 2
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 turn B +3
 await screen
@@ -14,8 +14,8 @@ steps 18
 snap playing
 press FUNC
 steps 1
-turn A -1
-steps 2
+turn A -4
+steps 1
 release FUNC
 steps 2
 snap ask
@@ -24,8 +24,8 @@ steps 2
 snap kept
 press FUNC
 steps 1
-turn A -1
-steps 2
+turn A -4
+steps 1
 release FUNC
 steps 2
 tap YES

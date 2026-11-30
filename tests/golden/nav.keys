@@ -7,7 +7,7 @@
 # first (sw_shown); a stock screen can pause ~1 s inside a transition (PTN's
 # popup, then its title): those snaps wait with `await screen`.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await mem sw_shown == 0
 await still
 tap RECORD

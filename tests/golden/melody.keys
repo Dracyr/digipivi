@@ -9,12 +9,12 @@
 # golden fires. The turns are made stopped: a turn's detents take their own
 # time, not steps, so playing they would move the fires between snaps.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 tap SYN2
 await screen
 snap shift-reg
-turn A +2
+turn A +8
 await screen
 snap ptch-walk
 tap PLAY
@@ -22,15 +22,15 @@ steps 23
 snap playing-walk
 tap STOP
 await still
-turn E +2
+turn E +8
 await screen
 snap win-clamp
-turn E -2
+turn E -8
 await screen
-turn A -1
+turn A -4
 await screen
 snap ptch-abs
-turn F +1
+turn F +4
 await screen
 snap range
 poke 0 3ce 07
@@ -40,7 +40,7 @@ steps 23
 snap playing-moved
 tap STOP
 await still
-turn A +3
+turn A +12
 await screen
 snap ptch-walk-plus
 tap PLAY

@@ -11,7 +11,7 @@ snap stock
 include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
-turn A +1
+turn A +4
 steps 3
 snap page-on
 tap NO
@@ -46,7 +46,7 @@ tap YES
 await mem pvbase:open_ != 0
 tap SYN1
 await mem pvbase:section == 1
-turn G +2
+turn G +8
 steps 3
 snap page-trk
 tap NO

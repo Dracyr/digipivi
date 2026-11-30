@@ -2,7 +2,7 @@
 # arp's held notes for the trig's length; then PTCH WALK (a set line: skipped
 # without pvturing) and the register's melody too.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 tap NO
 await screen

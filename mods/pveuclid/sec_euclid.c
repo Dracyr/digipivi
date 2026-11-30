@@ -52,25 +52,25 @@ static const char *const t_logic[] = { "NONE", "AND", "OR", "XOR", "NAND", "NOR"
 static const char *const t_src[] = { "EUC", "SR", "TRK" };          /* PARTS_SRC_* */
 
 static const struct pv_slot euclid_slot[8] = {
-    {"EUCL", K_MAIN, EP_ON, 1, PV_F_SWITCH, A_ANY, 0, 0},
-    {"DENS", K_MAIN, EP_DENS, 8, PV_F_FRAC, A_ANY, 0, 0},
-    {"CLUS", K_MAIN, EP_CLU, 8, PV_F_CLUS, A_ANY, 0, 0},
-    {"MODE", K_SPLIT, 0, 1, PV_F_TEXT, A_ANY, 8, t_split},
+    {"EUCL", K_MAIN, EP_ON, 1, PV_F_SWITCH, A_ANY, 0, 0, 0},
+    {"DENS", K_MAIN, EP_DENS, 8, PV_F_FRAC, A_ANY, 0, 0, 0},
+    {"CLUS", K_MAIN, EP_CLU, 8, PV_F_CLUS, A_ANY, 0, 0, 0},
+    {"MODE", K_SPLIT, 0, 1, PV_F_TEXT, A_ANY, 8, 0, t_split},
     /* E-H: split 1-4's CLUS, with FUNC its DENS (no text: the pattern shows it) */
-    {"", K_PARTK, 0, 8, PV_F_NUM, A_ANY, 0, 0},
-    {"", K_PARTK, 1, 8, PV_F_NUM, A_ANY, 0, 0},
-    {"", K_PARTK, 2, 8, PV_F_NUM, A_ANY, 0, 0},
-    {"", K_PARTK, 3, 8, PV_F_NUM, A_ANY, 0, 0},
+    {"", K_PARTK, 0, 8, PV_F_NUM, A_ANY, 0, 0, 0},
+    {"", K_PARTK, 1, 8, PV_F_NUM, A_ANY, 0, 0, 0},
+    {"", K_PARTK, 2, 8, PV_F_NUM, A_ANY, 0, 0, 0},
+    {"", K_PARTK, 3, 8, PV_F_NUM, A_ANY, 0, 0, 0},
 };
 static const struct pv_slot part_slot[8] = {
-    {"DENS", K_PART, EPP_DENS, 8, PV_F_SIGNED, A_EUC, 0, 0},
-    {"LEN", K_PART, EPP_LEN, 64, PV_F_LEN, A_LOCKED, 0, 0},
-    {"CLUS", K_PART, EPP_CLU, 8, PV_F_CLUS2, A_EUC, 0, 0},
-    {"ROT", K_PART, EPP_ROT, 1, PV_F_SIGNED, A_ANY, 0, 0},
-    {"INV", K_PART, EPP_INV, 1, PV_F_NUM, A_ANY, 0, 0},
-    {"LOGIC", K_PART, EPP_LOGIC, 1, PV_F_TEXT, A_BOOL24, 7, t_logic},
-    {"SRC", K_PART, EPP_SRC, 1, PV_F_TEXT, A_BOOLEAN, 3, t_src},
-    {"-", K_NONE, 0, 0, PV_F_NUM, A_ANY, 0, 0},
+    {"DENS", K_PART, EPP_DENS, 8, PV_F_SIGNED, A_EUC, 0, 0, 0},
+    {"LEN", K_PART, EPP_LEN, 64, PV_F_LEN, A_LOCKED, 0, 0, 0},
+    {"CLUS", K_PART, EPP_CLU, 8, PV_F_CLUS2, A_EUC, 0, 0, 0},
+    {"ROT", K_PART, EPP_ROT, 1, PV_F_SIGNED, A_ANY, 0, 0, 0},
+    {"INV", K_PART, EPP_INV, 1, PV_F_NUM, A_ANY, 0, PV_ENC_DISCRETE, 0},
+    {"LOGIC", K_PART, EPP_LOGIC, 1, PV_F_TEXT, A_BOOL24, 7, 0, t_logic},
+    {"SRC", K_PART, EPP_SRC, 1, PV_F_TEXT, A_BOOLEAN, 3, 0, t_src},
+    {"-", K_NONE, 0, 0, PV_F_NUM, A_ANY, 0, 0, 0},
 };
 
 /* the popup's full names: EUCLID's A-D, then by split slot, [BOOL] (E-H: DENS or CLUS) */

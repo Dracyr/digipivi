@@ -90,10 +90,13 @@ enum {
                        widget over several); the popup shows v as full() says */
 };
 
-/* kind, param, mult, when: the section's own */
+#define PV_ENC_STEP 4                   /* raw encoder counts per continuous step */
+#define PV_ENC_DISCRETE 16              /* raw counts per discrete/enum step (matches stock) */
+
+/* kind, param, mult, when: the section's own; step: counts/step (0: default) */
 struct pv_slot {
     const char *name;
-    unsigned char kind, param, mult, fmt, when, ntext;
+    unsigned char kind, param, mult, fmt, when, ntext, step;
     const char *const *text;
 };
 

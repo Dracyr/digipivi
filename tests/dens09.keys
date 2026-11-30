@@ -5,7 +5,7 @@ include tests/splt4.keys
 include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
-turn A +1
+turn A +4
 await ticks 2
 tap PLAY
 steps 18

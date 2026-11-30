@@ -7,11 +7,11 @@
 # rhythm run on in real time underneath: let go, and track 1 plays where it
 # would have been.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 tap SYN2
 await screen
-turn A +2
+turn A +8
 await screen
 tap NO
 await screen

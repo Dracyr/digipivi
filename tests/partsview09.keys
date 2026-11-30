@@ -5,7 +5,7 @@ include tests/splt4.keys
 include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
-turn A +1
+turn A +4
 await screen
 snap euclid
 turn E +4
@@ -47,7 +47,7 @@ steps 15
 snap part2-play
 tap TRIG
 await mem pvbase:section == 0
-turn D +3
+turn D +12
 steps 3
 snap bool4
 tap SYN1

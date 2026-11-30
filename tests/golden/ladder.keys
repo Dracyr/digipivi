@@ -3,15 +3,15 @@
 # moves down are hollow: CLMP holds them at the edge; the mark on one of them
 # shows the last step held there. A snap a step.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 tap SYN2
 await screen
-turn A +2
+turn A +8
 await screen
-turn E +2
+turn E +8
 await screen
-turn F -1
+turn F -4
 await screen
 tap PLAY
 steps 3

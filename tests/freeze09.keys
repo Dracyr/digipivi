@@ -11,7 +11,7 @@ set 0 PITCH 1
 include tests/_menu.keys
 tap YES
 await mem pvbase:open_ != 0
-turn A +1
+turn A +4
 await screen
 turn B +3
 await screen
@@ -20,7 +20,7 @@ tap PLAY
 steps 144
 snap before
 press FUNC
-turn A -1
+turn A -4
 release FUNC
 await mem pveuclid:freeze_t1 != 0   # FREEZE TO TRIGS? asked
 steps 1

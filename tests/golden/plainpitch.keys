@@ -6,9 +6,9 @@ include tests/golden/_open.keys
 tap SYN2
 await still                 # pvturing alone opens on SHIFT REG: no change
 snap shift-reg
-turn A +1
+turn A +4
 await screen
-turn A +1
+turn A +4
 await screen
 snap ptch-walk
 tap PLAY

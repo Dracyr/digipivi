@@ -44,7 +44,7 @@ tap YES
 await mem pvbase:open_ != 0
 tap SYN2
 await mem pvbase:section == 2
-turn A -1
+turn A -4
 steps 3
 snap page-abs
 tap NO

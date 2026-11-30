@@ -5,9 +5,9 @@
 # 1, then layer 1 is the track's trigs; then BOOL3 (layer 3 Euclid, logic
 # NONE: heard alone). Each played.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
-turn D +5
+turn D +20
 await mem sw_shown == 0     # EUCL's ON label times out
 await still
 snap bool2
@@ -16,12 +16,12 @@ await screen
 tap SYN1
 await screen
 snap layer2
-turn F +1
+turn F +4
 await screen
-turn F +1
+turn F +4
 await screen
 snap layer2-or
-turn G +1
+turn G +4
 await screen
 snap layer2-sr
 tap TRIG
@@ -35,12 +35,12 @@ await still
 tap SYN1
 await screen
 snap layer1
-turn G +2                   # without pvturing SRC skips SR: TRK at once, then no change
+turn G +8                   # without pvturing SRC skips SR: TRK at once, then no change
 await still
 snap layer1-trk
 tap TRIG
 await screen
-turn D +1
+turn D +4
 await screen
 snap bool3
 tap PLAY

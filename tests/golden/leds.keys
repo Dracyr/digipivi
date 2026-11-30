@@ -4,7 +4,7 @@
 # playhead is white. The page stays open through RECORD, TRIG and PAGE
 # (tests/golden/nav.keys); EUCL's ON label times out first (sw_shown).
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await mem sw_shown == 0
 await still
 tap RECORD

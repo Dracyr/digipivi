@@ -4,7 +4,7 @@
 # encoder dead zone: set lines put the register at 8 bits, PROB 128). Holding PROB's
 # push (C) writes 0s at the head (KILL), let go: the register runs on.
 include tests/golden/_open.keys
-turn A +1
+turn A +4
 await screen
 tap SYN2
 await screen
