@@ -86,17 +86,17 @@ void tur_init(const struct live_clock *clocks)
         tr->kscale = -1;                        /* chromatic until the glue says */
         tr->kroot = TUR_DEFAULT_NOTE;
         sreg_reset(&tr->reg, 16, 1 + t);        /* LEN 16, PROB 256 (locked), PTCH off */
-        /* pv.wtf's defaults (range 24, intervals, 6 bits) in the keyboard's
+        /* an octave up, folded, pv.wtf's intervals and 6 bits, in the keyboard's
          * key (tur_set_kbd: chromatic, 60, until the glue says) */
         q->scale = PITCH_MASK;
         q->kmask = 0;
         q->modal = q->fifths = 0;
         q->root = TUR_DEFAULT_NOTE % 12;
         q->base = TUR_DEFAULT_NOTE - TUR_DEFAULT_NOTE % 12;
-        q->range = 24;
+        q->range = 12;
         q->mode = PITCH_INTERVALS;
         q->delta = q->rho = PITCH_CENTRE;
-        q->window = PITCH_WRAP;
+        q->window = PITCH_FOLD;
         q->anchor = 0;                          /* sreg's, in loops (tur_tick) */
         q->invert = q->stretch = 0;
     }
@@ -146,7 +146,7 @@ int tur_set(int t, int param, int v)
     case TP_PITCH:    v = clampi(v, TUR_PITCH_OFF, TUR_PITCH_COUNT - 1); tr->reg.pitch = v;
                       q->mode = v == TUR_PITCH_WALK || v == TUR_PITCH_WALK_ALL ? PITCH_INTERVALS : PITCH_ABSOLUTE;
                       break;
-    case TP_P_RANGE:  v = clampi(v, 1, PITCH_MAX_RANGE); q->range = (signed char)v; break;
+    case TP_P_RANGE:  v = clampi(v, -PITCH_MAX_RANGE, PITCH_MAX_RANGE); q->range = (signed char)v; break;
     case TP_P_DELTA:  v = clampi(v, 0, PITCH_GRID - 1); q->delta = (signed char)v; break;
     case TP_P_RHO:    v = clampi(v, 0, PITCH_GRID - 1); q->rho = (signed char)v; break;
     case TP_P_WINDOW: v = clampi(v, PITCH_WRAP, PITCH_CLAMP); q->window = (signed char)v; break;

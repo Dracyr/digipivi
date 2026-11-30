@@ -74,7 +74,8 @@ class Track:
         self.p[SR_PROB] = G.ONE
         self.p[SR_SEED] = 0
         self.note, self.kscale, self.kroot = DEFAULT_NOTE, -1, DEFAULT_NOTE
-        self.p[P_RANGE] = 24
+        self.p[P_RANGE] = 12
+        self.p[P_WINDOW] = Q.FOLD
         self.p[P_DELTA] = self.p[P_RHO] = 8
         self.anchor = 1                 # loops (anchor_loops; normal mode: every loop)
         self.parts = [P.Part(enabled=i == 0) for i in range(4)]    # SPLT1
@@ -106,7 +107,7 @@ class Track:
             if cycle >= self.anchor or cycle < 0:
                 cycle = 0
             if cycle == 0:
-                pitch = 0
+                pitch = Q.home(self.qcfg())
             cycle += 1
         if not self.p[PITCH]:
             s.tick()

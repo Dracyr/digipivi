@@ -16,7 +16,7 @@ static const struct pdb pd = { data, tmp, def, TUR_PD_SIZE, TP_COUNT, 3, tur_get
 
 int turpd_roundtrip(void)
 {
-    static const int v[TP_COUNT] = { 7, 100, 1234, TUR_PITCH_WALK, 36, 3, 12, PITCH_CLAMP };
+    static const int v[TP_COUNT] = { 7, 100, 1234, TUR_PITCH_WALK, -36, 3, 12, PITCH_CLAMP };
     int t, f, p;
     tur_init(clocks);
     pdb_defaults(&pd);

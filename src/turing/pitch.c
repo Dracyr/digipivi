@@ -43,7 +43,8 @@ static int notes_of(const struct pitch_cfg *q, const unsigned char **t, unsigned
 
 static int range_of(const struct pitch_cfg *q)
 {
-    return q->range < 1 ? 1 : q->range > PITCH_MAX_RANGE ? PITCH_MAX_RANGE : q->range;
+    int r = q->range < 0 ? -q->range : q->range;
+    return r < 1 ? 1 : r > PITCH_MAX_RANGE ? PITCH_MAX_RANGE : r;
 }
 
 static int mod(int a, int n)
@@ -74,12 +75,17 @@ int pitch_degrees(const struct pitch_cfg *q)
     return d < 1 ? 1 : d;
 }
 
-/* degree (any int >= 0) -> MIDI note: pv.wtf's rotated scale, octave, root, base, fifths */
+int pitch_home(const struct pitch_cfg *q)
+{
+    return q->range < 0 ? pitch_degrees(q) - 1 : 0;
+}
+
+/* degree (0 the range's lowest) -> MIDI note: pv.wtf's rotated scale, octave, root, base, fifths */
 static int to_note(const struct pitch_cfg *q, int deg)
 {
     const unsigned char *t;
     unsigned char buf[12];
-    int n = notes_of(q, &t, buf), sh = mod(q->modal, n), o = deg / n, i = deg - o * n;
+    int n = notes_of(q, &t, buf), sh = mod(q->modal, n), d = deg - pitch_home(q), i = mod(d, n), o = (d - i) / n;
     int semi = mod(t[mod(i + sh, n)] - t[sh], 12);
     return q->base + q->root + 12 * o + semi + mod(q->fifths * 7, 12);
 }

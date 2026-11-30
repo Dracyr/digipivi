@@ -7,7 +7,7 @@
 void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c)
 {
     if (q->anchor > 0 && c->cycle % q->anchor == 0)
-        c->pitch = 0;
+        c->pitch = (short)pitch_home(q);
     c->cycle = c->cycle + 1 >= ANCHOR_WRAP ? 0 : c->cycle + 1;
 }
 

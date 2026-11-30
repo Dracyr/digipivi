@@ -100,11 +100,17 @@ def semis(q, deg):
 
 def degrees(q):
     """floor((range / 12) * notes), at least 1 (pv.wtf's absolute mode clamps; its contour loops on 0)."""
-    return max(1, q.range * scale_len(q) // 12)
+    return max(1, abs(q.range) * scale_len(q) // 12)
+
+
+def home(q):
+    """The degree that plays the root, where WALK starts: the top of a range below it."""
+    return degrees(q) - 1 if q.range < 0 else 0
 
 
 def to_note(q, deg):
     n = scale_len(q)
+    deg -= home(q)
     return q.base + q.root + 12 * (deg // n) + semis(q, deg % n) + (q.fifths * 7) % 12
 
 

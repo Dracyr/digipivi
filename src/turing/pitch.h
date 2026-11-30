@@ -33,7 +33,8 @@ struct pitch_cfg {
     signed char base;       /* MIDI base note (pv.wtf: 24, 36, 48, 60, 72) */
     signed char modal;      /* modal shift: rotate the scale (any value, mod scale size) */
     signed char fifths;     /* circle of fifths, -6..6: + (fifths * 7) mod 12 semitones */
-    signed char range;      /* semitones, 1..120 (pv.wtf: 1..4 octaves) */
+    signed char range;      /* semitones up from the root (pv.wtf: 1..4 octaves), or below it
+                             * (negative); 0: the root only */
     signed char mode;       /* enum pitch_mode */
     signed char delta;      /* intervals: 0..16, walk (small steps) <-> hop (big jumps) */
     signed char rho;        /* intervals: 0..16, fall <-> rise */
@@ -54,6 +55,8 @@ struct pitch_contour {
 
 /* Scale degrees in the range: floor(range * scale size / 12), at least 1. */
 int pitch_degrees(const struct pitch_cfg *q);
+/* The degree that plays the root, where WALK starts: 0, or the top of a range below it. */
+int pitch_home(const struct pitch_cfg *q);
 /* The interval (-4..4) the low PITCH_IBITS of bits pick at grid point (delta, rho): pv.wtf
  * mapNumberToInterval(bitsToNormalized), defined symmetric (rho and -rho mirror rung for
  * rung; a rung on a boundary goes to the interval nearer 0). */

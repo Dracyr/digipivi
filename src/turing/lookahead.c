@@ -37,7 +37,7 @@ void sreg_reset(struct sreg_track *r, int srlen, unsigned seed)
     }
 }
 
-/* A loop's start: the contour back to the centre every r->anchor loops,
+/* A loop's start: the contour back to the root every r->anchor loops,
  * counted whether pitch is on or not (turned on, it keeps the pattern's phase). */
 static void anchor(const struct sreg_track *r, struct pitch_contour *c)
 {
@@ -46,7 +46,7 @@ static void anchor(const struct sreg_track *r, struct pitch_contour *c)
     if (c->cycle >= r->anchor || c->cycle < 0)
         c->cycle = 0;                   /* the period shortened under the count: anchor now */
     if (c->cycle == 0)
-        c->pitch = 0;
+        c->pitch = (short)pitch_home(&r->pq);
     c->cycle++;
 }
 

@@ -29,7 +29,7 @@ enum tur_param {
                   * taken yet: the register runs on seed 1 + track until tur_use takes
                   * one from the entropy source (tur_set_entropy) */
     TP_PITCH,    /* enum tur_pitch: the melody's mode and the trigs that play it */
-    TP_P_RANGE,  /* semitones 1..120 */
+    TP_P_RANGE,  /* semitones -120..120: up from the root, below it (< 0), 0 the root only */
     TP_P_DELTA,  /* WALK: 0..16, walk <-> hop (8 = even) */
     TP_P_RHO,    /* WALK: 0..16, fall <-> rise (8 = none) */
     TP_P_WINDOW, /* WALK: enum pitch_window */
@@ -37,7 +37,7 @@ enum tur_param {
 };
 
 /* TP_PITCH: ABS, the register's bits are the note; WALK, they move it by an
- * interval (PITCH_INTERVALS), back to the centre as the pattern restarts
+ * interval (PITCH_INTERVALS), back to the root as the pattern restarts
  * (tur_tick). Which trigs play it: with a rhythm on the track (pv_rhythm)
  * the generated ones, a stored trig its own note; without one every trig;
  * the + modes every trig, rhythm or not (a stored trig keeps its locks). */

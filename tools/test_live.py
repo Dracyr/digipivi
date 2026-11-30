@@ -118,7 +118,7 @@ def scenario(g, rnd, fails):
             tr.set_kbd(ks, kr)
             return
         i = rnd.choice([L.PITCH, L.P_RANGE, L.P_DELTA, L.P_RHO, L.P_WINDOW])
-        setp(i, {L.PITCH: rnd.randint(0, 4), L.P_RANGE: rnd.choice([12, 24, 36, 48, rnd.randint(1, 60)]),
+        setp(i, {L.PITCH: rnd.randint(0, 4), L.P_RANGE: rnd.choice([12, 24, -12, -7, 0, 7, rnd.randint(-60, 60)]),
                  L.P_DELTA: rnd.randint(0, 16), L.P_RHO: rnd.randint(0, 16), L.P_WINDOW: rnd.randint(0, 2)}[i])
 
     def random_knob():
@@ -491,6 +491,7 @@ def check_seed_note(g, fails):
         tr.p[L.ON] = 1
         tr.p[L.PITCH] = L.PITCH_WALK
         tr.p[L.SR_SEED] = 77
+        tr.p[L.P_RANGE], tr.p[L.P_WINDOW] = 24, 0     # two octaves, WRAP: the walk drifts
         tr.anchor = L.anchor_loops(master, 16)
         tr.set_kbd(7, 67)
         sr, c, notes = L.new_sr(tr.p, 1), (0, 0), []
@@ -690,7 +691,7 @@ def check_pd_split(fails):
             tu[i] = 0
         tu[0], tu[1], tu[2], tu[3], tu[4] = v, 1, 2 << 6 | TP['P_RANGE'], 0, 48
         loaded(1)
-        if h.tur_get(2, TP['P_RANGE']) != 24:
+        if h.tur_get(2, TP['P_RANGE']) != 12:
             fails.append('pd split: a v%d PVTU block was applied' % v)
     for v in (0, 3, 4):                         # not ours: the defaults
         for i in range(len(eu)):

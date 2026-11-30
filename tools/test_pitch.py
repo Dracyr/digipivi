@@ -49,6 +49,7 @@ def load():
     g = ctypes.CDLL(out)
     pc, pk, ps = ctypes.POINTER(Cfg), ctypes.POINTER(Contour), ctypes.POINTER(SR)
     for name, args, res in (('pitch_degrees', [pc], ctypes.c_int),
+                            ('pitch_home', [pc], ctypes.c_int),
                             ('pitch_interval', [ctypes.c_int] * 2 + [ctypes.c_uint], ctypes.c_int),
                             ('pitch_counts', [ctypes.c_int] * 2 + [ctypes.POINTER(ctypes.c_ubyte)], None),
                             ('pitch_contour_reset', [pk], None), ('pitch_contour_cycle', [pc, pk], None),
@@ -115,7 +116,7 @@ def main():
 
     def rand_cfg(mode):
         return P.Cfg(scale=rnd.randrange(9), kmask=rnd.choice([0, rnd.getrandbits(12), rnd.getrandbits(16)]), root=rnd.randrange(12), base=rnd.randint(0, 80),
-                     modal=rnd.randint(-60, 60), fifths=rnd.randint(-6, 6), range=rnd.randint(1, 120), mode=mode,
+                     modal=rnd.randint(-60, 60), fifths=rnd.randint(-6, 6), range=rnd.randint(-120, 120), mode=mode,
                      delta=rnd.randrange(17), rho=rnd.randrange(17),
                      window=rnd.randrange(3), anchor=rnd.choice([0, 0, 1, 2, 3, 5, 8, 12]),
                      invert=rnd.randint(0, 1) if rnd.random() < 0.4 else 0,
@@ -131,6 +132,7 @@ def main():
     for _ in range(40000):
         q = rand_cfg(P.INTERVALS)
         r = P.degrees(q)
+        check('home', q.fields(), g.pitch_home(ctypes.byref(ccfg(q))), P.home(q))
         c = Contour(pitch=rnd.randint(-40, r + 40))
         bits = rnd.getrandbits(32)
         want = P.contour_tick(q, c.pitch, bits)
@@ -155,7 +157,7 @@ def main():
             g.pitch_loop(ctypes.byref(ccfg(q)), ctypes.byref(cs), ctypes.byref(cc), steps, buf)
             got += list(buf)
             if q.anchor and loop % q.anchor == 0:
-                pitch = 0
+                pitch = P.home(q)
             for _s in range(steps):
                 ps.tick()
                 b = sum(x << i for i, x in enumerate(ps.bits))
