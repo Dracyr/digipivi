@@ -257,10 +257,9 @@ const struct core_menu_item euc_menu = { "EUCLID SEQ", menu_open, CORE_MENU_ICON
  * (step = page * 16 + key) and draws a key red when it returns 1. The update
  * runs every UI frame and the first LED set in a frame wins (the playhead is
  * set before the keys), so a mask change shows on the next frame.
- * Gated synth track: 1 where the step fires in the current loop; a step that
- * fires with no stored note trig is set blue here, a stored note trig that
- * fires stays stock red, one that does not fire is set half red. Other
- * tracks: the stock answer. */
+ * Gated synth track: 1 where the step fires in the current loop, set blue
+ * here, stored or not; a stored note trig that does not fire gets no LED.
+ * Other tracks: the stock answer. */
 int euc_led_trig(void *trk, int step)
 {
     int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on, colour;
@@ -271,7 +270,7 @@ int euc_led_trig(void *trk, int step)
     if ((unsigned)t >= PV_SYNTH || (unsigned)step >= 64 || !euc_get(t, EP_ON))
         return stored;
     on = (int)((euc_display_mask(t) >> step) & 1);     /* a change: every step at once */
-    colour = on && !stored ? DN_LED_BLUE : !on && stored ? DN_LED_RED_HALF : 0;
+    colour = on ? DN_LED_BLUE : 0;       /* a stored trig that does not fire: dark */
     if (colour) {
         mgr = (void *)((getter_fn)LEDMGR_AT)();
         if (IN_DDR(mgr))                /* first setter wins: stock's red comes after */

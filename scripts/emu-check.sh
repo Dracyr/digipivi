@@ -33,7 +33,7 @@ stories() {
     perform) echo plain perform performmacro performscene performsave performswitch ;;
     remote) ;;                           # no goldens: the remote check snaps its own
     macro)  echo macro ;;
-    shop)   echo menu seq ;;
+    shop)   echo menu seq turing ;;
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI

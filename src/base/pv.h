@@ -126,6 +126,8 @@ struct pv_section {
      * shows *v (PV_F_*; preset: b->fmt and get(b); PV_F_TEXT reads
      * b->text). -> the full name, or 0: no popup (the title stays). */
     const char *(*full)(const struct pv_slot *b, int *fmt, int *v, int *n);
+    /* optional: the popup's value for a PV_F_TEXT slot, longer than its cell's text; 0: that */
+    const char *(*value)(const struct pv_slot *b, int v);
     unsigned char per_step;             /* redraw at every step played */
     unsigned char page;                 /* its page key: 0 TRIG .. 5 LFO */
 };

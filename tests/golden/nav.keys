@@ -14,11 +14,12 @@ await still
 tap RECORD
 await leds
 snap rec
+# a trig placed where the rhythm does not fire shows nothing: dark with or without it
 tap 3
-await leds
+await still
 snap rec-trig3
 tap 3
-await leds
+await still
 snap rec-trig3-off
 tap RECORD
 await leds

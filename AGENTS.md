@@ -53,13 +53,14 @@ the others, each with its Mod Menu entry:
   FUNC+TRIG again; a track key held alone opens nothing): docs/findings/menukey.md.
 - `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/rhythm/rhythm.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
-  EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
-  blue; EUCLID and SPLIT sections.
+  EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, firing trigs
+  blue and silenced ones dark; EUCLID and SPLIT sections.
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
-  melody, `src/turing/turing.c`: PTCH OFF/ABS/WALK/ABS+/WALK+ (ABS, WALK: a rhythm's
+  melody, `src/turing/turing.c`: PTCH OFF/TUR/WALK/TUR+/WALK+ (TUR, WALK: a rhythm's
   trigs, or every trig on a track with none; +: every trig), WALK back to
-  the centre as the pattern restarts (master length; INF never), in the
-  keyboard's key (SCALE, ROOT; NOTE the octave), RNGE; WALK's SPRD and DIR
+  the root as the pattern restarts (master length; INF never), in the
+  keyboard's key (SCALE, ROOT; NOTE the octave), RNGE up from the root or below it
+  (-5..5, 1/2; 0 the root only; default 1; WIN FOLD by default); WALK's SPRD and DIR
   (our own interval table, even per knob step) drawn as a ladder in column
   D/H; one section, SHIFT REG (KILL).
 - `mods/pvpunch` (PUNCH FX): 16 performance effects on the trig keys,

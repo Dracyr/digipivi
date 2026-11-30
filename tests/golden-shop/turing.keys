@@ -1,0 +1,68 @@
+# SHIFT REG's PTCH names and its range: down half an octave, the root only; and
+# out of the page with each generator running.
+include tests/fixed-seed.keys
+include tests/_menu-hold.keys
+tap RIGHT
+await still
+tap YES
+await screen
+turn A +8
+await screen
+snap walk
+turn A +8
+await screen
+snap walk-all
+turn A -4
+await screen
+snap turing-all
+turn A -4
+await screen
+turn F -12
+await screen
+snap range-down-half
+tap NO
+await mem fw:title.w == 0
+await still
+snap out-turing
+tap PLAY
+steps 17
+snap playing-down
+tap STOP
+await still
+include tests/_menu-hold.keys
+tap YES
+await screen
+tap TRIG
+await still
+turn A +4
+await screen
+tap SYN2
+await still
+turn F +4
+await screen
+snap range-root
+tap NO
+await mem fw:title.w == 0
+await still
+snap out-both
+tap PLAY
+steps 17
+snap playing-root
+tap STOP
+await still
+# grid recording: what fires is blue, a stored trig that does not is dark
+tap RECORD
+await still
+snap grid
+# the rhythm alone
+tap RECORD
+await still
+include tests/_menu-hold.keys      # the menu opens on the entry last used
+tap YES
+await screen
+turn A -16
+await screen
+tap NO
+await mem fw:title.w == 0
+await still
+snap out-euclid

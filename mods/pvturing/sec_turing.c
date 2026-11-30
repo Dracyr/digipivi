@@ -3,9 +3,9 @@
  * bound to the register engine (src/tur.h) of the active synth track:
  *   SHIFT REG (SYN2): PTCH LEN PROB SPRD / WIN RNGE SEED DIR; the register's
  *                     bits (newest left) at the step playing. PTCH: OFF,
- *                     ABS (the bits are the note), WALK (they move it by an
- *                     interval, back to the centre as the pattern restarts),
- *                     ABS+ and WALK+ (every trig plays it, a rhythm's or
+ *                     TUR (the bits are the note), WALK (they move it by an
+ *                     interval, back to the root as the pattern restarts),
+ *                     TUR+ and WALK+ (every trig plays it, a rhythm's or
  *                     not: enum tur_pitch). PROB's push (C) held writes 0 at
  *                     the register's head (KILL). SPRD (how far a step goes),
  *                     DIR (which way, -8..+8) and WIN shape WALK; SPRD and
@@ -14,7 +14,8 @@
  *                     the last step's move marked beside its rung; under WIN
  *                     CLMP, playing, the moves the range's edge holds back
  *                     hollow (draw_ladder).
- *                     RNGE is in octaves (1-5 = 12-60 semitones). The key is
+ *                     RNGE is in octaves up from the root or below it (-5..5,
+ *                     1/2, 0: the root only). The key is
  *                     the keyboard's (SCALE, ROOT), the octave the track's
  *                     NOTE (TRIG page). */
 
@@ -24,7 +25,12 @@
 enum { K_MAIN, K_RANGE, K_DIR };
 #define SLOT_PROB 2                     /* SHIFT REG C */
 
-static const char *const t_ptch[] = { "OFF", "ABS", "WALK", "ABS+", "WALK+" };   /* enum tur_pitch */
+static const char *const t_ptch[] = { "OFF", "TUR", "WALK", "TUR+", "WALK+" };   /* enum tur_pitch */
+static const char *const t_ptch_full[] = { "OFF", "Turing", "Walk", "Turing, replace", "Walk, replace" };
+/* RNGE: octaves up from the root, or below it; half an octave; the root only */
+static const char *const t_rnge[] = { "-5", "-4", "-3", "-2", "-1", "-1/2", "0", "1/2", "1", "2", "3", "4", "5" };
+static const signed char rnge_semis[] = { -60, -48, -36, -24, -12, -7, 0, 7, 12, 24, 36, 48, 60 };
+#define RNGES ((int)sizeof(rnge_semis))
 static const char *const t_win[] = { "WRAP", "FOLD", "CLMP" };          /* PITCH_WRAP.. */
 #define TXT(t) PV_F_TEXT, 0, sizeof(t) / sizeof(t[0]), 0, t
 
@@ -34,13 +40,13 @@ static const struct pv_slot shift_slot[8] = {
     {"PROB", K_MAIN, TP_SR_PROB, 8, PV_F_NUM, 0, 0, 0, 0},
     {"SPRD", K_MAIN, TP_P_DELTA, 1, PV_F_DRAWN, 0, 0, 0, 0},
     {"WIN", K_MAIN, TP_P_WINDOW, 1, TXT(t_win)},
-    {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_NUM, 0, 0, PV_ENC_DISCRETE, 0},
+    {"RNGE", K_RANGE, TP_P_RANGE, 1, PV_F_TEXT, 0, RNGES, PV_ENC_DISCRETE, t_rnge},
     {"SEED", K_MAIN, TP_SR_SEED, 1, PV_F_NUM, 0, 0, 0, 0},
     {"DIR", K_DIR, TP_P_RHO, 1, PV_F_DRAWN, 0, 0, 0, 0},
 };
 /* the popup's full names, by slot (docs/findings/pitch.md, "The page") */
 static const char *const shift_full[8] = {
-    "Pitch Mode", "Register Length", "Probability", "Spread",
+    "Pitch", "Register Length", "Probability", "Spread",
     "Range Edge", "Range Octaves", "Seed", "Direction"
 };
 
@@ -49,9 +55,12 @@ static int kill_track1;                 /* the track PROB's push writes 0s on, +
 static int get(const struct pv_slot *b)
 {
     int v = tur_get(pv_track(), b->param);
-    if (b->kind == K_RANGE)             /* octaves: 12..60 semitones = 1..5 */
-        v = v < 12 ? 1 : v / 12;
-    return v;
+    int i = 0;
+    if (b->kind != K_RANGE)
+        return v;
+    while (i < RNGES - 1 && rnge_semis[i] < v)   /* semitones -> the first step at or above */
+        i++;
+    return i;
 }
 
 static int applies(const struct pv_slot *b)
@@ -65,7 +74,7 @@ static void add(const struct pv_slot *b, int steps)
     int v;
     if (b->kind == K_RANGE) {
         v = get(b) + steps;
-        tur_set(pv_track(), b->param, 12 * (v < 1 ? 1 : v > 5 ? 5 : v));
+        tur_set(pv_track(), b->param, rnge_semis[v < 0 ? 0 : v >= RNGES ? RNGES - 1 : v]);
         return;
     }
     tur_set(pv_track(), b->param, tur_get(pv_track(), b->param) + steps * b->mult);
@@ -91,6 +100,11 @@ static const char *shift_name(const struct pv_slot *b, int *fmt, int *v, int *n)
     if (b->kind == K_DIR)
         *v -= PITCH_CENTRE;
     return shift_full[b - shift_slot];
+}
+
+static const char *shift_value(const struct pv_slot *b, int v)
+{
+    return b->param == TP_PITCH && b->kind == K_MAIN && v >= 0 && v < TUR_PITCH_COUNT ? t_ptch_full[v] : 0;
 }
 
 static void shift_push(int i, int down, int func, int tap)
@@ -192,7 +206,8 @@ static void shift_draw(void *bmp)
 const struct pv_section sec_shift = {
     .name = "SHIFT REG", .slot = shift_slot, .rows = 2,
     .get = get, .add = add, .applies = applies, .label = shift_label,
-    .draw = shift_draw, .push = shift_push, .close = kill_off, .full = shift_name, .per_step = 1, .page = 2,
+    .draw = shift_draw, .push = shift_push, .close = kill_off, .full = shift_name, .value = shift_value,
+    .per_step = 1, .page = 2,
 };
 
 /* the Mod Menu entry (core_menu): the page on SHIFT REG */

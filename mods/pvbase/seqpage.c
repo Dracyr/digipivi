@@ -385,6 +385,8 @@ static int draw_popup(void *bmp, const struct pv_section *sec, const struct pv_s
     } else if (fmt == PV_F_TEXT || fmt == PV_F_SWITCH) {
         f = "%s%s=%s";
         s1 = fmt == PV_F_SWITCH ? (v ? "ON" : "OFF") : b->text[v < 0 ? 0 : v >= b->ntext ? b->ntext - 1 : v];
+        if (fmt == PV_F_TEXT && sec->value && sec->value(b, v))
+            s1 = sec->value(b, v);
     } else if (fmt == PV_F_NOTE) {
         s1 = pv_pc[v % 12];
         i1 = v / 12;
