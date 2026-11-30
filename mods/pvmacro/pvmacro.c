@@ -14,9 +14,12 @@
  *                   (NO returns to MACROS; a page key leaves both)
  *   FUNC + A-H push reset that macro to 0
  *   FUNC + LEVEL p  reset all 8 macros to 0
+ *   FUNC + COPY     copy all 4 tracks' BC & AT routings (destinations + depths)
+ *   FUNC + PASTE    paste BC & AT routings to current pattern (again: undo)
+ *   FUNC + CLEAR    clear all 4 tracks' BC & AT routings (again: undo)
  *   NO              close MACROS
- *   PLAY/STOP/REC, T1-T4, FUNC, PTN/BANK, trig 1-16, arrows, FUNC+YES/NO,
- *   and LEVEL turn pass through to stock while MACROS stays open.
+ *   PLAY/STOP/REC (without FUNC), T1-T4, FUNC, PTN/BANK, trig 1-16, arrows,
+ *   FUNC+YES/NO, and LEVEL turn pass through to stock while MACROS stays open.
  */
 #include "digitone-mk1/core3.h"
 #include "dn1_144.h"
@@ -46,6 +49,9 @@
 #define SOUND_OBJ_SIZE  0x328u
 #define MOD_BC_OFF      0xefu       /* 4 x {s16 depth_8_8, s16 dest_slot}     */
 #define MOD_AT_OFF      0xffu
+#define MOD_OBJ_BC_OFF  0x1e0u      /* Sound(t)'s BC SoundModConf C++ object  */
+#define MOD_OBJ_AT_OFF  0x278u      /* Sound(t)'s AT SoundModConf C++ object  */
+#define MOD_VT_SETSLOT  0x50u       /* vtable+0x50: setSlot(obj, slot, word)  */
 
 /* ---- panel key & encoder ids (OS 1.44) --------------------------------- */
 #define KEY_PTN         4
@@ -69,12 +75,30 @@
 #define SRCS            2           /* 0 = BC, 1 = AT */
 #define SLOTS           4
 #define MACRO_MAX       127
+#define MSG_TICKS       45          /* ~1.5 s header feedback banner          */
 
 #define IN_DDR(p)       ((uint32_t)(p) >= 0x40000000u && (uint32_t)(p) < 0x48000000u)
 
 typedef void (*engine_set_fn)(void *base, int32_t track, int32_t value);
 typedef void (*mod_open_fn)(void *any_data);
 typedef void (*select_track_fn)(void *proj_settings, int32_t track);
+typedef void (*mod_set_slot_fn)(void *mod_obj, int32_t slot, uint32_t word);
+
+enum {
+    MSG_NONE = 0,
+    MSG_COPIED,
+    MSG_PASTED,
+    MSG_UNDO_PASTE,
+    MSG_CLEARED,
+    MSG_UNDO_CLEAR,
+    MSG_EMPTY
+};
+
+enum {
+    UNDO_NONE = 0,
+    UNDO_PASTE,
+    UNDO_CLEAR
+};
 
 /* ---- state (static, UI task only) -------------------------------------- */
 uint8_t macro_on;                   /* 1 while the MACROS page is active      */
@@ -83,6 +107,7 @@ static uint8_t func_held;
 static uint8_t ptn_held;
 static uint8_t bank_held;
 static uint8_t swallow_no_release;
+static uint8_t swallow_transport;   /* bit 0: REC, bit 1: PLAY, bit 2: STOP   */
 static uint8_t dirty;
 static uint8_t wipe;
 static uint8_t last_popup;
@@ -93,6 +118,13 @@ static uint32_t last_pips[SRCS];
 static uint8_t last_track1;         /* fw_active_track + 1; 0 = unset (.bss)  */
 static uint8_t popup_buf[POP_MAX_W * POP_PN];
 static uint8_t popup_x0, popup_x1;
+static uint32_t clip_buf[SRCS][TRACKS][SLOTS];
+static uint32_t undo_buf[SRCS][TRACKS][SLOTS];
+static uint8_t clip_valid;
+static uint8_t undo_kind;
+static uint8_t undo_pat;
+static uint8_t msg_id;
+static uint8_t msg_ticks;
 
 /* Double-indirection shim for BC_OPEN_FN / AT_OPEN_FN:
  * &setup_any_data -> &setup_menu_ptr -> setup_dummy_menu (VIEW_CTRL at +0x64). */
@@ -206,6 +238,71 @@ static void open_stock_setup(int src, int track)
     select_synth_track(track);
     ((mod_open_fn)(src == 0 ? BC_OPEN_FN : AT_OPEN_FN))(&setup_any_data);
     macro_in_setup = 1;
+    undo_kind = UNDO_NONE;
+}
+
+static uint32_t u32_be(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
+           | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+/* Read all 4 tracks' BC and AT SoundModConf slots (32 x 4 bytes) into dst. */
+static int routings_read(uint32_t dst[SRCS][TRACKS][SLOTS])
+{
+    uint8_t *proj = fw_project;
+    int s, t, i;
+    if (!IN_DDR(proj))
+        return 0;
+    for (t = 0; t < TRACKS; t++) {
+        const uint8_t *snd_obj = proj + DN_PROJ_KITACTIVE_OFF + KIT_SOUND0_OFF
+                                 + SOUND_OBJ_SIZE * (uint32_t)t;
+        const uint8_t *snd_data = *(const uint8_t *const *)(snd_obj + DN_OBJ_DATA_OFF);
+        if (!IN_DDR(snd_data))
+            return 0;
+        for (s = 0; s < SRCS; s++) {
+            const uint8_t *base = snd_data + (s == 0 ? MOD_BC_OFF : MOD_AT_OFF);
+            for (i = 0; i < SLOTS; i++)
+                dst[s][t][i] = u32_be(base + 4u * (uint32_t)i);
+        }
+    }
+    return 1;
+}
+
+/* Write all 4 tracks' BC and AT SoundModConf slots via stock SoundModConf::setSlot
+ * (vtable+0x50), which updates KitActive, syncs the audio engine, and marks dirty.
+ * Pass src_buf == 0 to clear all 32 slots to 0. */
+static void routings_write(const uint32_t src_buf[SRCS][TRACKS][SLOTS])
+{
+    uint8_t *proj = fw_project;
+    int s, t, i;
+    if (!IN_DDR(proj))
+        return;
+    for (t = 0; t < TRACKS; t++) {
+        uint8_t *snd_obj = proj + DN_PROJ_KITACTIVE_OFF + KIT_SOUND0_OFF
+                           + SOUND_OBJ_SIZE * (uint32_t)t;
+        for (s = 0; s < SRCS; s++) {
+            uint8_t *mod_obj = snd_obj + (s == 0 ? MOD_OBJ_BC_OFF : MOD_OBJ_AT_OFF);
+            uint32_t vt = *(const uint32_t *)mod_obj;
+            uint32_t fn;
+            if (!IN_DDR(vt))
+                continue;
+            fn = *(const uint32_t *)(vt + MOD_VT_SETSLOT);
+            if (!IN_DDR(fn))
+                continue;
+            for (i = 0; i < SLOTS; i++) {
+                uint32_t word = src_buf ? src_buf[s][t][i] : 0u;
+                ((mod_set_slot_fn)fn)(mod_obj, (int32_t)i, word);
+            }
+        }
+    }
+}
+
+static void show_msg(uint8_t id)
+{
+    msg_id = id;
+    msg_ticks = MSG_TICKS;
+    dirty = 1;
 }
 
 /* Read track's SoundModConf slot status:
@@ -236,19 +333,23 @@ static void leave(void)
 {
     macro_on = 0;
     macro_in_setup = 0;
+    msg_ticks = 0;
     wipe = 1;
 }
 
-/* Keys that pass straight through to stock while MACROS stays open. */
+/* Keys that pass straight through to stock while MACROS stays open.
+ * Transport keys pass through only without FUNC; FUNC+REC/PLAY/STOP are
+ * COPY/CLEAR/PASTE for the 4-track BC/AT routings. */
 static int stock_stays(int id, uint32_t flags)
 {
-    return id == KEY_PLAY || id == KEY_STOP || id == KEY_RECORD
+    int func = (int)((flags & 2u) != 0);
+    return (!func && (id == KEY_PLAY || id == KEY_STOP || id == KEY_RECORD))
            || id == DN_KEY_FUNC
            || (id >= DN_KEY_T1 && id <= KEY_T4)
            || id == KEY_PTN || id == KEY_BANK
            || (id >= DN_KEY_TRIG1 && id <= KEY_TRIG16)
            || (id >= KEY_UP && id <= KEY_RIGHT)
-           || ((flags & 2u) && (id == DN_KEY_YES || id == DN_KEY_NO));
+           || (func && (id == DN_KEY_YES || id == DN_KEY_NO));
 }
 
 int32_t macro_key(void *brain, void *ev)
@@ -281,6 +382,13 @@ int32_t macro_key(void *brain, void *ev)
             swallow_no_release = 0;
             return 1;
         }
+        if (swallow_transport && !press && id >= KEY_RECORD && id <= KEY_STOP) {
+            uint8_t bit = (uint8_t)(1u << (id - KEY_RECORD));
+            if (swallow_transport & bit) {
+                swallow_transport &= (uint8_t)~bit;
+                return 1;
+            }
+        }
         return 0;
     }
 
@@ -297,9 +405,62 @@ int32_t macro_key(void *brain, void *ev)
         return 0;
     }
 
+    /* Consume release of a transport key whose press was taken as FUNC+COPY/CLEAR/PASTE,
+     * even if FUNC was let go first. */
+    if (id >= KEY_RECORD && id <= KEY_STOP) {
+        uint8_t bit = (uint8_t)(1u << (id - KEY_RECORD));
+        if (!press && (swallow_transport & bit)) {
+            swallow_transport &= (uint8_t)~bit;
+            return 1;
+        }
+        if (func) {
+            if (press && !repeat) {
+                int pat = current_pattern();
+                swallow_transport |= bit;
+                if (id == KEY_RECORD) {
+                    /* FUNC + COPY: snapshot all 4 tracks' BC + AT routings */
+                    if (routings_read(clip_buf)) {
+                        clip_valid = 1;
+                        undo_kind = UNDO_NONE;
+                        show_msg(MSG_COPIED);
+                    }
+                } else if (id == KEY_STOP) {
+                    /* FUNC + PASTE (second press: UNDO PASTE) */
+                    if (undo_kind == UNDO_PASTE && undo_pat == (uint8_t)pat) {
+                        routings_write(undo_buf);
+                        undo_kind = UNDO_NONE;
+                        show_msg(MSG_UNDO_PASTE);
+                    } else if (!clip_valid) {
+                        show_msg(MSG_EMPTY);
+                    } else if (routings_read(undo_buf)) {
+                        undo_kind = UNDO_PASTE;
+                        undo_pat = (uint8_t)pat;
+                        routings_write(clip_buf);
+                        show_msg(MSG_PASTED);
+                    }
+                } else if (id == KEY_PLAY) {
+                    /* FUNC + CLEAR (second press: UNDO CLEAR) */
+                    if (undo_kind == UNDO_CLEAR && undo_pat == (uint8_t)pat) {
+                        routings_write(undo_buf);
+                        undo_kind = UNDO_NONE;
+                        show_msg(MSG_UNDO_CLEAR);
+                    } else if (routings_read(undo_buf)) {
+                        undo_kind = UNDO_CLEAR;
+                        undo_pat = (uint8_t)pat;
+                        routings_write(0);
+                        show_msg(MSG_CLEARED);
+                    }
+                }
+            }
+            return 1;
+        }
+    }
+
     if (stock_stays((int)id, flags)) {
-        if (func && press && !repeat && (id == DN_KEY_YES || id == DN_KEY_NO))
+        if (func && press && !repeat && (id == DN_KEY_YES || id == DN_KEY_NO)) {
             toast_arm = 1;
+            msg_ticks = 0;
+        }
         return 0;
     }
 
@@ -422,7 +583,13 @@ void macro_tick(void *ctrl)
         }
         if (pat1 != last_pat1) {
             last_pat1 = pat1;
+            undo_kind = UNDO_NONE;
             dirty = 1;
+        }
+        if (msg_ticks > 0) {
+            msg_ticks--;
+            if (msg_ticks == 0)
+                dirty = 1;
         }
     }
     if ((uint8_t)(fw_active_track + 1) != last_track1) {
@@ -451,14 +618,26 @@ void macro_tick(void *ctrl)
 }
 
 /* ---- screen (UI task, ev_draw; y grows upward, 63 top) ----------------- */
+static const char *const msg_str[] = {
+    "",
+    "COPIED MACROS",
+    "PASTED MACROS",
+    "UNDO PASTE",
+    "CLEARED MACROS",
+    "UNDO CLEAR",
+    "NOTHING COPIED"
+};
+
 static void draw_header(void *bmp)
 {
     int pat = current_pattern();
     char bank = (char)('A' + (pat >> 4));
     fw_fillrect(bmp, 0, 55, 127, 63, 1);
     fw_fillrect(bmp, 1, 56, 126, 62, 0);
-    if (func_held) {
-        fw_textf(bmp, fw_font5, 3, 57, -1, "PUSH=0   LVL=ALL 0");
+    if (msg_ticks > 0 && msg_id < (uint8_t)(sizeof(msg_str) / sizeof(msg_str[0]))) {
+        fw_textbox(bmp, fw_font5, 64, 57, 1, 0, "XXXXXXXXXXXXXXXX", "%s", msg_str[msg_id]);
+    } else if (func_held) {
+        fw_textf(bmp, fw_font5, 3, 57, -1, "PUSH=0 LVL=0 CPY/PST/CLR");
     } else {
         if (bank_held)
             fw_textf(bmp, fw_font5, 3, 57, -1, "%c-- MACROS", bank);
@@ -613,6 +792,7 @@ static void menu_open(void *brain, void *ev, int32_t track)
     last_pat1 = (uint8_t)(current_pattern() + 1);
     last_popup = (uint8_t)popup_view_up();
     toast_arm = 0;
+    msg_ticks = 0;
     for (s = 0; s < SRCS; s++) {
         last_pips[s] = slot_mask(s);
         for (t = 0; t < TRACKS; t++)

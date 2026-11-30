@@ -34,6 +34,12 @@ each) gives:
   - BC: 4 slots at `+0xef` (unaligned odd offset), 4 bytes each `{int16_t depth_8_8, int16_t dest_slot}` **[V]**
   - AT: 4 slots at `+0xff`, 4 bytes each `{int16_t depth_8_8, int16_t dest_slot}` **[V]**
   - `dest_slot > 0` is routed (`0` displays `META ---`).
+  - **C++ `SoundModConf` sub-objects**: inside `Sound(t)` at `+0x1e0` (BC) and `+0x278` (AT),
+    all sharing vtable `0x401c366c` across `T1..T4`. `vtable+0x50` (`0x400ab60a`,
+    `void setSlot(void *mod_obj, int32_t slot, uint32_t packed_depth_dest)`) writes the slot
+    into `KitActive`, notifies observers (live audio sync + kit dirty flag for persistence
+    across pattern switches/saves), and is what stock's own `PASTE MODULATIONS` calls. Stock's
+    `CLEAR MODULATIONS` writes `0x00000000` to all 4 slots. **[V]** (disassembly + digiemu)
 
 ## Opening stock `MODULATION SETUP` directly
 
