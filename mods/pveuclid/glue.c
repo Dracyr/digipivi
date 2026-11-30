@@ -25,10 +25,26 @@ typedef void (*ledset_fn)(void *, int, int, int);
 typedef void (*trig_fn)(void *track, int step, int on);
 
 #define IN_DDR(p) ((unsigned)(p) >= 0x40000000u && (unsigned)(p) < 0x48000000u)
-#define EUC_PD_SIZE 100                 /* 4-byte variable length + 96 bytes (31 entries) */
+#define EUC_PD_SIZE 124                 /* 4-byte variable length + 120 bytes (global + pat_on) */
 #define PD_FIELDS (EP_COUNT + PARTS_N * EPP_COUNT)
 
 static int inited;
+
+static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
+{
+    return (p[0] << 8) | p[1];
+}
+
+static int current_pattern(void)
+{
+    const unsigned char *pat = fw_pattern;
+    int n;
+    if (!IN_DDR(pat))
+        return -1;
+    n = (int)((unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF) << 16 |
+              (unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF + 2));
+    return (unsigned)n < PDB_PATTERNS ? n : -1;
+}
 
 static const struct euc_reg *reg_now(void)
 {
@@ -39,6 +55,9 @@ static const struct euc_reg *reg_now(void)
 unsigned euc_pd_data[EUC_PD_SIZE / 4];  /* core copies this to/from the project */
 static unsigned pd_tmp[EUC_PD_SIZE / 4];
 static short pd_def[PDB_TRACKS * PD_FIELDS];
+static unsigned short pat_on[PDB_PATTERNS]; /* bit t = track t EUCL ON on pattern p */
+static int cur_pat1;                    /* current pattern + 1; 0 before first sync */
+static unsigned char last_on;           /* bit t = euc_tracks[t].on at last sync */
 static unsigned pd_gen1;                /* euc_gen + 1 when the block was packed; 0 never */
 static unsigned pd_full;                /* entries left out at the last packing (evidence) */
 unsigned euc_pd_loads, euc_pd_found;    /* evidence */
@@ -76,13 +95,36 @@ static void pd_prior(int on)
 }
 
 static const struct pdb pd = { euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
-                         pd_get, pd_set, pd_skip, &pd_full, pd_prior };
+                         pd_get, pd_set, pd_skip, &pd_full, pd_prior, pat_on, EP_ON };
+
+static unsigned char pack_on(void)
+{
+    unsigned char m = 0;
+    int t;
+    for (t = 0; t < PV_SYNTH; t++)
+        if (euc_tracks[t].on)
+            m |= (unsigned char)(1u << t);
+    return m;
+}
+
+static void apply_pat_on(unsigned short mask)
+{
+    int t;
+    for (t = 0; t < PV_SYNTH; t++)
+        euc_set(t, EP_ON, (mask >> t) & 1);
+    last_on = (unsigned char)(mask & 0xf);
+}
 
 static void init(void)
 {
+    int p;
     euc_init(PV_CLOCKS);
     euc_set_reg(reg_now());
     pdb_defaults(&pd);
+    for (p = 0; p < PDB_PATTERNS; p++)
+        pat_on[p] = 0;
+    cur_pat1 = 0;
+    last_on = 0;
     inited = 1;
 }
 
@@ -90,10 +132,24 @@ static void init(void)
  * defaults, then a block of ours on top. */
 void euc_pd_loaded(int found)
 {
+    int r = 0, p;
     euc_pd_loads++;
     init();
-    if (found && pdb_apply(&pd))
-        euc_pd_found++;
+    if (found) {
+        r = pdb_apply(&pd);
+        if (r)
+            euc_pd_found++;
+    }
+    p = current_pattern();
+    if (p < 0)
+        p = 0;
+    cur_pat1 = p + 1;
+    if (r == 2)
+        apply_pat_on(pat_on[p]);
+    else {
+        last_on = pack_on();            /* legacy block (or fresh): apply EP_ON to current pattern */
+        pat_on[p] = last_on;
+    }
     pd_gen1 = 0;
 }
 
@@ -104,6 +160,28 @@ const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE | CO
 static int lens[PV_SYNTH];              /* the tracks' lengths at the last tick with a pattern */
 static int have_pattern;                /* the last tick had one: the LED hook reads this */
 
+static void pattern_sync(void)
+{
+    int p = current_pattern();
+    unsigned char mask;
+    if (p < 0)
+        p = 0;
+    if (cur_pat1 && p + 1 != cur_pat1) {
+        cur_pat1 = p + 1;
+        apply_pat_on(pat_on[p]);
+        pv_redraw();
+        return;
+    }
+    if (!cur_pat1)
+        cur_pat1 = p + 1;
+    mask = pack_on();
+    if (mask != last_on || pat_on[p] != mask) {
+        pat_on[p] = mask;
+        last_on = mask;
+        pd_gen1 = 0;
+    }
+}
+
 void euc_ev_tick(void *ctrl)
 {
     struct sq_track info;
@@ -112,6 +190,7 @@ void euc_ev_tick(void *ctrl)
     if (!inited)
         init();
     euc_set_reg(reg_now());
+    pattern_sync();
     if (euc_gen + 1 != pd_gen1) {       /* a save holds the settings as they are */
         pd_gen1 = euc_gen + 1;
         pdb_store(&pd);
@@ -129,19 +208,29 @@ void euc_ev_tick(void *ctrl)
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
+static int active_on(int t)
+{
+    int p = current_pattern();
+    if (p >= 0 && cur_pat1 && p + 1 != cur_pat1)
+        return (pat_on[p] >> t) & 1;
+    return euc_tracks[t].on;
+}
+
 void euc_ev_trig(int t, int step, int first, unsigned *trig)
 {
     int fires;
     (void)first;
-    if (!inited || (fires = euc_gate(t, step, sq_clock[t].parity)) < 0)
-        return;                         /* EUCL off: the stored step */
+    if (!inited || (unsigned)t >= EUC_TRACKS || !active_on(t))
+        return;                         /* EUCL off on this pattern: the stored step */
+    if ((fires = euc_gate(t, step, sq_clock[t].parity)) < 0)
+        return;
     *trig = fires ? *trig | SQ_TRIG : *trig & ~SQ_TRIG;
 }
 
 /* ---- the rhythm, for the register's PTCH (pv_rhythm) --------------------- */
 static int rhythm_on(int t)
 {
-    return inited && (unsigned)t < EUC_TRACKS && euc_tracks[t].on;
+    return inited && (unsigned)t < EUC_TRACKS && active_on(t);
 }
 
 const struct pv_rhythm euc_rhythm = { rhythm_on };
@@ -206,11 +295,6 @@ int euc_led_trig(void *trk, int step)
 unsigned euc_frozen;                    /* evidence: freezes done */
 gen_mask euc_frozen_mask;               /* evidence: the last freeze's loop */
 
-static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
-{
-    return (p[0] << 8) | p[1];
-}
-
 int euc_freeze(int t)
 {
     unsigned char *pat = fw_pattern, *proj = fw_project, *trk, *tobj;
@@ -220,8 +304,8 @@ int euc_freeze(int t)
     int cur, len, s, repl;
     if ((unsigned)t >= PV_SYNTH || !IN_DDR(pat) || !IN_DDR(proj))
         return -1;
-    cur = (int)((unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF) << 16 | (unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF + 2));
-    if ((unsigned)cur >= 128)
+    cur = current_pattern();
+    if (cur < 0)
         return -1;
     tobj = proj + DN_PROJ_PATTERN0_OFF + DN_PATTERN_OBJ_SIZE * cur + DN_PAT_TRACK0_OFF + DN_TRACK_OBJ_SIZE * t;
     trk = pat + DN_TRACK_STRIDE * t;

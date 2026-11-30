@@ -564,6 +564,7 @@ extern const struct pv_rhythm euc_rhythm;
 const struct pv_rhythm *const pv_rhythm[2] = { &euc_rhythm, 0 };
 int seqpage_open_calls;
 void seqpage_open(int k) { (void)k; seqpage_open_calls++; }
+void pv_redraw(void) {}
 """
 
 
@@ -596,8 +597,8 @@ def check_pd_split(fails):
     h = ctypes.CDLL(out)
     for f in ('euc_get', 'euc_get_part', 'tur_get'):
         getattr(h, f).restype = ctypes.c_int
-    eu = (ctypes.c_ubyte * 100).in_dll(h, 'euc_pd_data')
-    tu = (ctypes.c_ubyte * 52).in_dll(h, 'tur_pd_data')
+    eu = (ctypes.c_ubyte * 124).in_dll(h, 'euc_pd_data')
+    tu = (ctypes.c_ubyte * 76).in_dll(h, 'tur_pd_data')
     val = [777777]
     cb = ENTROPY(lambda: val[0])
     EP, EPP, TP = P['EP'], P['EPP'], P['TP']
@@ -615,14 +616,20 @@ def check_pd_split(fails):
         raw = bytes(b)
         used = int.from_bytes(raw[:4], sys.byteorder)
         p = raw[4:]
-        want_used = (4 + 2 + 3 * p[1] + 3) & ~3
+        n = p[1]
+        off = 2 + 3 * n
+        np = p[off] if off < used - 4 else 0
+        end = 4 + off + (1 + 3 * np if np else 0)
+        want_used = (end + 3) & ~3
         if used != want_used:
-            fails.append('pd split: variable length word %d, want %d (n=%d)' % (used, want_used, p[1]))
-        return p[0], set((p[2 + 3 * i], (p[3 + 3 * i] << 8 | p[4 + 3 * i])) for i in range(p[1]))
+            fails.append('pd split: variable length word %d, want %d (n=%d np=%d)' % (used, want_used, n, np))
+        g = set((p[2 + 3 * i], (p[3 + 3 * i] << 8 | p[4 + 3 * i])) for i in range(n))
+        pat = set((p[off + 1 + 3 * i], (p[off + 2 + 3 * i] << 8 | p[off + 3 + 3 * i])) for i in range(np))
+        return p[0], g, pat
 
     loaded(0)
     ticks()
-    if entries(eu) != (2, set()) or entries(tu) != (3, set()):
+    if entries(eu) != (2, set(), set()) or entries(tu) != (3, set(), set()):
         fails.append('pd split: fresh engines pack %r %r' % (entries(eu), entries(tu)))
     if int.from_bytes(bytes(eu)[:4], sys.byteorder) != 8 or int.from_bytes(bytes(tu)[:4], sys.byteorder) != 8:
         fails.append('pd split: fresh variable lengths not 8')
@@ -637,10 +644,13 @@ def check_pd_split(fails):
     seed = L.entropy_seed(val[0])
     ticks()
     pf = EP['ROT'] + 1 + 1 * len(EPP) + EPP['DENS']
-    want_e = {(0 << 6 | EP['DENS'], 96), (1 << 6 | EP['ON'], 1), (3 << 6 | EP['MODE'], 1), (2 << 6 | pf, 0xffd8)}
-    want_t = {(1 << 6 | TP['SR_SEED'], seed), (0 << 6 | TP['P_RANGE'], 36), (2 << 6 | TP['PITCH'], 2)}
-    if entries(eu) != (2, want_e) or entries(tu) != (3, want_t):
-        fails.append('pd split: blocks %r %r, want %r %r' % (entries(eu), entries(tu), want_e, want_t))
+    want_e = {(0 << 6 | EP['DENS'], 96), (3 << 6 | EP['MODE'], 1), (2 << 6 | pf, 0xffd8)}
+    want_ep = {(0, 1 << 1)}
+    want_t = {(1 << 6 | TP['SR_SEED'], seed), (0 << 6 | TP['P_RANGE'], 36)}
+    want_tp = {(0, 2 << (3 * 2))}
+    if entries(eu) != (2, want_e, want_ep) or entries(tu) != (3, want_t, want_tp):
+        fails.append('pd split: blocks %r %r, want (%r,%r) (%r,%r)'
+                     % (entries(eu), entries(tu), want_e, want_ep, want_t, want_tp))
     # Simulate core-dn1's CORE_PROJDATA_VARIABLE: only the first used bytes survive save/load!
     used_e = int.from_bytes(bytes(eu)[:4], sys.byteorder)
     used_t = int.from_bytes(bytes(tu)[:4], sys.byteorder)
