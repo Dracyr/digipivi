@@ -44,7 +44,9 @@ static unsigned char toast_buf[128 * 2];
  * menu eats the TRIG release, which a script then does not wait for) */
 const unsigned pv_sound_view[3] = { VIEW_LIST, SOUND_VT, VIEWS_MAX };
 
+#ifndef PV_STOCK_CORE
 static unsigned char menu_was_shown;    /* core_menu_shown() at the last UI tick: pv_menu_tick's */
+#endif
 unsigned char pv_popup;                 /* cached once per UI tick for ev_tick / ev_key_leds */
 
 /* -> 1 while the SOUND menu is in the view list (a submenu or FUNC's own view may be above
@@ -63,6 +65,7 @@ int pv_sound_menu_up(void)
     return 0;
 }
 
+#ifndef PV_STOCK_CORE
 /* ev_tick: whether the Mod Menu is open, for the next key. The open menu sees keys before
  * ev_key (core-dn1's menu.s) and closes on a page key, TRIG too, so FUNC+TRIG reaches
  * pv_menu_key with the menu already closed: this says it was open. */
@@ -97,6 +100,7 @@ int pv_hold(void *brain, void *ev, int track)
     (void)brain; (void)ev; (void)track;
     return 1;
 }
+#endif
 
 /* ---- stock overlays over mod pages (OS 1.44) ----
  * Stock's PTN/BANK modal popup (0x401c68dc, BANK A : SELECT PTN / SELECT BANK A..H)

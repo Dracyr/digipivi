@@ -25,6 +25,7 @@
 #   remote       pvremote alone;                     its SysEx against the panel, and a second unit
 #                                                    played by it (tools/remotecheck.py, remotepair.py)
 #   macro        bactmacro alone;                    tests/golden-macro/
+#   shop         dulcarnon + bactmacro on stock core 5.4 (scripts/build-shop.sh); tests/golden-shop/
 # Each set boots in its own out/check-emu-SET.
 # Exit 1 if anything differs or fails.
 set -uo pipefail

@@ -8,7 +8,8 @@
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
 #        scripts/emu-check.sh --stories SET          the set's golden stories
 # SET (EMU_SET): pv the release image (all five mods), base pvbase alone, rhythm + pveuclid,
-# pitch + pvturing, punch + pvpunch, perform + pvperform, remote pvremote alone (no pvbase).
+# pitch + pvturing, punch + pvpunch, perform + pvperform, remote pvremote alone (no pvbase),
+# shop the shop release (scripts/build-shop.sh).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z ${NIX_CC:-} ]]; then            # outside devenv's cc-wrapper, nix's Apple SDK hides host cc
@@ -19,8 +20,8 @@ export DNOS=1.44 PATH="$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote|macro) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform, remote or macro" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote|macro|shop) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform, remote, macro or shop" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
@@ -32,6 +33,7 @@ stories() {
     perform) echo plain perform performmacro performscene performsave performswitch ;;
     remote) ;;                           # no goldens: the remote check snaps its own
     macro)  echo macro ;;
+    shop)   echo menu seq ;;
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI

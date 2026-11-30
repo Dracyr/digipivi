@@ -1,0 +1,5 @@
+# The Mod Menu on stock core-dn1: a track key held.
+press T1
+await hold
+release T1
+await screen

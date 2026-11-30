@@ -364,7 +364,8 @@ class Watch:
     def __init__(self, s, sym):
         from ledsnap import Leds
         self.s, self.sym = s, sym
-        s.pv_sound_view = sym.get('pvbase:pv_sound_view')     # untaken's SOUND-menu check
+        # untaken's SOUND-menu check; whichever mod holds pvbase's source
+        s.pv_sound_view = next((v for k, v in sym.items() if k.endswith(':pv_sound_view')), None)
         self.leds = Leds(s)
         self.led_now, self.led_changes = self._led_state(), []
         self.steps_at, self.fires, self.keys, self.ticks = [], [], [], 0

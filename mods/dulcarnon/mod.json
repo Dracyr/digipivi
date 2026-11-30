@@ -1,0 +1,13 @@
+{
+ "id": "dulcarnon",
+ "version": "0.12",
+ "title": "Dulcarnon",
+ "category": "Sequencer",
+ "author": "digipivi",
+ "license": "GPL-2.0-or-later",
+ "description": "Euclidean and Turing sequencer. Clustered and subdivided Euclidean and boolean operators for rhythms, a Turing-style melody that walks or jumps with the quantizer. Freeze the rhythm into trigs when satisfied. Open EUCLID SEQ or TURING MACHINE from the Mod Menu. Saved with the project.",
+ "parts": ["pvbase", "pveuclid", "pvturing"],
+ "drop": ["pv_menu_key", "pv_menu_tick", "pv_hold"],
+ "cflags": ["-DPV_STOCK_CORE"],
+ "resources": {"core": "4.2"}
+}

@@ -1,0 +1,38 @@
+# EUCLID SEQ and TURING MACHINE in one mod: a generated rhythm playing the
+# register's melody, frozen into trigs.
+set 0 PITCH 2
+include tests/fixed-seed.keys
+include tests/_menu-hold.keys
+tap YES
+await screen
+turn A +4
+await screen
+turn B +3
+await screen
+tap PLAY
+steps 18
+snap playing
+press FUNC
+steps 1
+turn A -4
+steps 1
+release FUNC
+steps 2
+snap ask
+tap NO
+steps 2
+snap kept
+press FUNC
+steps 1
+turn A -4
+steps 1
+release FUNC
+steps 2
+tap YES
+steps 2
+snap frozen
+steps 23
+snap playing-frozen
+tap STOP
+await still
+snap stopped

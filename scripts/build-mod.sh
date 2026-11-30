@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 name=$1; shift
-CORE=5.4-pv1
+CORE=${CORE:-5.4-pv1}            # the shop's: elekloader's 5.4 (scripts/build-shop.sh)
 SEQ=$PWD/out/seq-events-0.1-os1.44.elemod
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in
@@ -33,6 +33,7 @@ fi
 work=out/build/$name
 rm -rf "$work" && mkdir -p "$work" && cp -rL "mods/$name/." "$work/" && ln -s "$root/src" "$work/src"
 # every mod: src/ on the include path, no warnings, frames and calls for tools/stackcheck.py
+[[ ! -f $work/mod.json ]] || ! grep -q '"parts"' "$work/mod.json" || python3 tools/combine.py "$work"
 python3 -c 'import json, sys; p, inc = sys.argv[1], sys.argv[2]; m = json.load(open(p))
 m["cflags"] = m.get("cflags", []) + ["-I" + inc, "-Wextra", "-Werror", "-fcallgraph-info=su"]; json.dump(m, open(p, "w"), indent=1)' "$work/mod.json" "$root/src"
 (cd "$el" && python3 -m elekloader.sdk.build "$root/$work" --stock "$stock")

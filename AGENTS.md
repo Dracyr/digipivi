@@ -87,6 +87,11 @@ as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or RE
 unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
+The shop release (`scripts/build-shop.sh`): `mods/dulcarnon`, pvbase + pveuclid +
+pvturing as one mod (`tools/combine.py`) on elekloader's core-dn1 5.4, so without
+the Mod Menu's key (a held track key opens it), beside `mods/bactmacro` (BACT
+MACROS: BC and AT of tracks 1-4 as 8 macros); `EMU_SET=shop` tests it.
+
 Their interface is `src/base/pv.h` (tables pvbase declares). `tests/harness/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
 0.9 history: docs/findings/seqpage08.md, seqpage09.md, plocks.md.
@@ -115,7 +120,7 @@ make release  # the release image: core + pvbase + pvturing + pvpunch + pvperfor
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (bactmacro alone)
+                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (bactmacro alone), shop
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
