@@ -10,7 +10,7 @@
  "os": "1.44",
  "sources": [
   "glue.c",
-  "perform.c"
+  "src/perform/perform.c"
  ],
  "cflags": [
   "-Os",

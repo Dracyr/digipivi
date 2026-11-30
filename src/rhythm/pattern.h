@@ -5,12 +5,12 @@
  * A pattern of n steps (1..64) is a u64 mask, bit i = step i.
  * Fractions are 0..256 (256 = 1.0). Reference: tools/gen_ref.py (PV's pv.wtf
  * algorithms on the DN2 Euclid rule) and tools/euclid_ref.py (DN2). */
-#ifndef GEN_H
-#define GEN_H
+#ifndef RHYTHM_PATTERN_H
+#define RHYTHM_PATTERN_H
+
+#include "base/defs.h"
 
 typedef unsigned long long gen_mask;
-
-#define GEN_MAX_STEPS 64
 
 /* Steps 0..n-1 set (n 0..64), from 32-bit halves: gcc's ((gen_mask)1 << n) - 1
  * is a subq/subx pair on a known-zero low word, which Unicorn's ARM64 JIT
@@ -21,7 +21,6 @@ static inline gen_mask gen_low(int n)
     unsigned hi = n >= 64 ? 0xffffffffu : n <= 32 ? 0u : (1u << (n - 32)) - 1u;
     return (gen_mask)hi << 32 | lo;
 }
-#define GEN_ONE 256
 
 /* DN2's rule: step i is on when (i*k) mod n < k. k is clamped to 0..n. */
 gen_mask gen_euclid(int k, int n);
@@ -42,24 +41,4 @@ enum gen_logic { GEN_NONE, GEN_AND, GEN_OR, GEN_XOR, GEN_NAND, GEN_NOR, GEN_MASK
 /* GEN_MASK = prev and not cur (DN2's SUB). */
 gen_mask gen_logic(gen_mask prev, gen_mask cur, int n, int op);
 
-/* Shift register (pv.wtf, Turing-style). bits bit 0 = newest.
- * prob 0..256: 256 lock (the out bit re-enters), 0 invert, 128 random. */
-struct gen_sr {
-    unsigned bits;      /* 32 bits of state */
-    unsigned seed;      /* xorshift32 state, never 0 */
-    int length;         /* 1..32 */
-    int prob;           /* 0..256 */
-};
-void gen_sr_init(struct gen_sr *sr, int length, unsigned seed);
-int gen_sr_tick(struct gen_sr *sr);               /* returns the new bit */
-
-/* Tests only (gentest.c; no mod links it): */
-/* DN2 keeps each rotation within +-(n-1). */
-int gen_clamp_rot(int r, int n);
-/* pv.wtf density 0..256 -> pulses over n steps (snaps below 1% and above 99%). */
-int gen_pulses(int density, int n);
-/* DN2's full generator: two generators combined, then track rotation
- * (op 0 OR, 1 XOR, 2 AND, 3 SUB, as DN2 numbers them). */
-gen_mask gen_dn2(int n, int k1, int r1, int k2, int r2, int op, int tro);
-
-#endif /* GEN_H */
+#endif /* RHYTHM_PATTERN_H */

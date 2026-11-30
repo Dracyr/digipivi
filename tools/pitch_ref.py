@@ -42,7 +42,7 @@ import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 VPATH = os.path.join(here, '..', 'tests', 'pvwtf_pitch_vectors.json')
-TPATH = os.path.join(here, '..', 'src', 'pitch_table.h')
+TPATH = os.path.join(here, '..', 'src', 'turing', 'pitch_table.h')
 
 # pv.wtf SCALE_KEYS (the prime forms its UI offers), in that order
 SCALES = [

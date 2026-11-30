@@ -20,6 +20,7 @@ import gen_ref as R  # noqa: E402
 import euclid_ref as E  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
+HARNESS = os.path.join(here, '..', 'tests', 'harness')
 M = ctypes.c_ulonglong
 
 
@@ -30,9 +31,11 @@ class SR(ctypes.Structure):
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'gen.so')
-    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c'),
-                           os.path.join(SRC, 'gentest.c')])
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC',
+                           '-I', SRC, '-o', out,
+                           os.path.join(SRC, 'rhythm', 'pattern.c'),
+                           os.path.join(SRC, 'turing', 'shiftreg.c'),
+                           os.path.join(HARNESS, 'gentest.c')])
     g = ctypes.CDLL(out)
     for name, args in (('gen_euclid', [ctypes.c_int] * 2), ('gen_anti_start', [ctypes.c_int] * 2),
                        ('gen_anti_end', [ctypes.c_int] * 2), ('gen_morph', [ctypes.c_int] * 3),
@@ -53,7 +56,7 @@ def cross_size():
     try:
         subprocess.check_call([cc, '-mcpu=54455', '-O2', '-ffreestanding', '-fno-builtin', '-nostdlib',
                                '-fno-pic', '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Werror',
-                               '-c', '-o', obj, os.path.join(SRC, 'gen.c')])
+                               '-I', SRC, '-c', '-o', obj, os.path.join(SRC, 'rhythm', 'pattern.c')])
         out = subprocess.check_output([cc.replace('gcc', 'size'), obj]).decode().splitlines()[1].split()
         und = subprocess.check_output([cc.replace('gcc', 'nm'), '-u', obj]).decode().split()
         return 'ColdFire: text %s, data %s, bss %s bytes; undefined symbols: %s' % (

@@ -24,14 +24,21 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import live_ref as L  # noqa: E402
 
-SRC = os.path.join(here, '..', 'src')
-FILES = ('live.c', 'euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c')
+ROOT = os.path.join(here, '..')
+SRC = os.path.join(ROOT, 'src')
+ENGINE_FILES = (
+    'src/rhythm/rhythm.c', 'src/rhythm/parts.c', 'src/rhythm/pattern.c',
+    'src/turing/turing.c', 'src/turing/lookahead.c', 'src/turing/pitch.c', 'src/turing/shiftreg.c',
+    'tests/harness/clock.c',
+)
+FILES = ('tests/harness/live.c',) + ENGINE_FILES
 
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'live.so')
-    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-o', out] +
-                          [os.path.join(SRC, f) for f in FILES])
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC',
+                           '-I', SRC, '-o', out] +
+                          [os.path.join(ROOT, f) for f in FILES])
     g = ctypes.CDLL(out)
     g.live_init.argtypes = []
     g.live_set.argtypes = [ctypes.c_int] * 3
@@ -292,12 +299,12 @@ def cross_size():
         und = set()
         defined = set()
         for f in FILES:
-            o = os.path.join(d, f + '.o')
+            o = os.path.join(d, os.path.basename(f) + '.o')
             subprocess.check_call([cc, '-mcpu=54455', '-O2', '-ffreestanding', '-fno-builtin', '-nostdlib',
                                    '-fno-pic', '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Werror',
-                                   '-c', '-o', o, os.path.join(SRC, f)])
+                                   '-I', SRC, '-c', '-o', o, os.path.join(ROOT, f)])
             sz = subprocess.check_output([cc.replace('gcc', 'size'), o]).decode().splitlines()[1].split()
-            total.append((f, int(sz[0]), int(sz[2])))
+            total.append((os.path.basename(f), int(sz[0]), int(sz[2])))
             nm = subprocess.check_output([cc.replace('gcc', 'nm'), o]).decode().split('\n')
             for line in nm:
                 parts = line.split()
@@ -543,7 +550,7 @@ def check_seed_note(g, fails):
 
 
 PD_STUB = r"""
-#include "pv.h"
+#include "base/pv.h"
 extern const struct pv_register tur_register;
 struct sq_clock sq_clock[SQ_TRACKS];
 uint8_t *volatile fw_pattern, *volatile fw_project;
@@ -567,7 +574,9 @@ def check_pd_split(fails):
     another version is not read (an older 'PVTU' neither)."""
     import re
     P = {}
-    for hdr, enum, pre in (('euc.h', 'euc_param', 'EP'), ('euc.h', 'euc_part_param', 'EPP'), ('tur.h', 'tur_param', 'TP')):
+    for hdr, enum, pre in (('rhythm/rhythm.h', 'euc_param', 'EP'),
+                           ('rhythm/rhythm.h', 'euc_part_param', 'EPP'),
+                           ('turing/turing.h', 'tur_param', 'TP')):
         body = re.search(r'enum %s \{(.*?)\};' % enum, open(os.path.join(SRC, hdr)).read(), re.S).group(1)
         names = [n.strip() for n in re.sub(r'/\*.*?\*/', '', body, flags=re.S).split(',') if n.strip()]
         P[pre] = {n[len(pre) + 1:]: i for i, n in enumerate(names) if not n.endswith('_COUNT')}
@@ -580,11 +589,10 @@ def check_pd_split(fails):
     # the glue's firmware pointers are 32-bit casts: fine on the ColdFire, not compiled for a 64-bit host
     defs += ['-Wno-unknown-warning-option', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast',
              '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']
-    srcs = ['euc.c', 'tur.c', 'clock.c', 'sreg.c', 'parts.c', 'pitch.c', 'gen.c', 'gensr.c']
     sdk = os.path.join(here, '..', 'ref', 'elekloader', 'elekloader', 'sdk', 'include')   # core3.h
     subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-I', sdk, '-o', out] + defs +
                           [stub, os.path.join(mods, 'pveuclid', 'glue.c'), os.path.join(mods, 'pvturing', 'glue.c')] +
-                          [os.path.join(SRC, f) for f in srcs])
+                          [os.path.join(ROOT, f) for f in ENGINE_FILES])
     h = ctypes.CDLL(out)
     for f in ('euc_get', 'euc_get_part', 'tur_get'):
         getattr(h, f).restype = ctypes.c_int

@@ -12,7 +12,8 @@ holds the emulator to this engine, fire by fire.
 import ctypes, os, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(here, '..', 'src', 'punch.c')
+INC = os.path.join(here, '..', 'src')
+SRC = os.path.join(INC, 'punch', 'punch.c')
 (REPEAT, FRAGMENT, REVERSE, HALF, GATE, THIN, THICKEN, COND,
  OCT_UP, OCT_DOWN, CAMELOT, SCALE, HARMONIZE, VRAMP, DUB, DEVICE) = range(16)
 
@@ -32,7 +33,7 @@ class Conf(ctypes.Structure):
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'punch.so')
     subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
-                           '-o', out, SRC])
+                           '-I', INC, '-o', out, SRC])
     g = ctypes.CDLL(out)
     for f, a, r in (('punch_step', [ctypes.c_int] * 3, ctypes.c_int),
                     ('punch_word', [ctypes.c_int, ctypes.c_uint, ctypes.c_int], ctypes.c_uint),
@@ -257,7 +258,7 @@ def cross_size():
     o = os.path.join(tempfile.mkdtemp(), 'punch.o')
     try:
         subprocess.check_call([cc, '-mcpu=54455', '-O2', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-pic',
-                               '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Wextra', '-Werror', '-c', '-o', o, SRC])
+                               '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Wextra', '-Werror', '-I', INC, '-c', '-o', o, SRC])
         sz = subprocess.check_output([cc.replace('gcc', 'size'), o]).decode().splitlines()[1].split()
         und = [ln.split()[1] for ln in subprocess.check_output([cc.replace('gcc', 'nm'), o]).decode().splitlines()
                if ln.split()[:1] == ['U']]

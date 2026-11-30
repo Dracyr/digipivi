@@ -14,7 +14,8 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import remote_sysex  # noqa: E402
 
-SRC = os.path.join(here, '..', 'src', 'remote.c')
+INC = os.path.join(here, '..', 'src')
+SRC = os.path.join(INC, 'remote', 'remote.c')
 OFF, MIRROR, REMOTE = range(3)
 STOCK = ctypes.CFUNCTYPE(None, ctypes.c_int)
 MIDI, BANK = (0, 1), (5, 0)  # [group, bit] (src/remote.h)
@@ -34,7 +35,7 @@ class Remote:
     def __init__(self):
         out = os.path.join(tempfile.mkdtemp(), 'remote.so')
         subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
-                               '-o', out, SRC])
+                               '-I', INC, '-o', out, SRC])
         self.g = g = ctypes.CDLL(out)
         for f, a, r in (('rm_init', [STOCK], None), ('rm_want', [ctypes.c_int], None), ('rm_mode', [], ctypes.c_int),
                         ('rm_rx', [ctypes.c_int], None), ('rm_sync', [ctypes.c_int], None),
@@ -166,7 +167,7 @@ def cross_size():
     o = os.path.join(tempfile.mkdtemp(), 'remote.o')
     try:
         subprocess.check_call([cc, '-mcpu=54455', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-pic',
-                               '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Wextra', '-Werror', '-c', '-o', o, SRC])
+                               '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Wextra', '-Werror', '-I', INC, '-c', '-o', o, SRC])
         sz = subprocess.check_output([cc.replace('gcc', 'size'), o]).decode().splitlines()[1].split()
         und = [ln.split()[1] for ln in subprocess.check_output([cc.replace('gcc', 'nm'), o]).decode().splitlines()
                if ln.split()[:1] == ['U']]

@@ -10,7 +10,7 @@
  "os": "1.44",
  "sources": [
   "glue.c",
-  "remote.c"
+  "src/remote/remote.c"
  ],
  "cflags": [
   "-Os"

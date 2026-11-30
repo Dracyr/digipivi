@@ -2,7 +2,7 @@
 /* gentest: generators the tests check against their references (DN2's full
  * generator, pv.wtf's density to pulses) that no mod uses, so no mod.json
  * lists this file: a mod links every function of its sources. */
-#include "gen.h"
+#include "rhythm/pattern.h"
 
 int gen_clamp_rot(int r, int n)
 {

@@ -22,17 +22,17 @@ const ALL_SETS = "pv,base,rhythm,pitch,punch,perform,remote"
 // change reruns nothing). The TS introspector evaluates decorator arguments without
 // module-level bindings, so the literal is repeated. Keep in sync:
 // [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**",
-//  "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"]
+//  "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"]
 
 @object()
 export class Digipivi {
   /**
    * Host tests (generators, parts, live engine, pitch) with the ColdFire size checks. On the
-   * refs: src/pv.h includes elekloader's core3.h.
+   * refs: src/base/pv.h includes elekloader's core3.h.
    */
   @func()
   async test(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     return await this.emulator(src, platform)
@@ -46,7 +46,7 @@ export class Digipivi {
    */
   @func()
   async release(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     return await this.emulator(src, platform)
@@ -63,7 +63,7 @@ export class Digipivi {
    */
   @func()
   async emu(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
     sets = "pv",
     jobs = EMU_JOBS,
@@ -117,7 +117,7 @@ export class Digipivi {
    */
   @func()
   async pr(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Promise<string> {
     const out = [await this.test(src, platform), await this.release(src, platform)]
@@ -131,7 +131,7 @@ export class Digipivi {
    */
   @func()
   mods(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Directory {
     return this.dist(src, platform).directory("/src/out/dist")
@@ -143,7 +143,7 @@ export class Digipivi {
    */
   @func()
   async publish(
-    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "src/dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
+    @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     tag: string,
     token: Secret,
     server = "https://git.pv.wtf",

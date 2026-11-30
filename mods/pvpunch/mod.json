@@ -10,7 +10,7 @@
  "os": "1.44",
  "sources": [
   "glue.c",
-  "punch.c"
+  "src/punch/punch.c"
  ],
  "cflags": [
   "-Os"

@@ -15,7 +15,7 @@
 #ifndef PARTS_H
 #define PARTS_H
 
-#include "gen.h"
+#include "rhythm/pattern.h"
 
 #define PARTS_N 4
 #define PARTS_WONE 1280

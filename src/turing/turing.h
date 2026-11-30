@@ -9,10 +9,10 @@
 #ifndef TUR_H
 #define TUR_H
 
-#include "gen.h"
-#include "pitch.h"
-#include "clock.h"
-#include "sreg.h"
+#include "turing/shiftreg.h"
+#include "turing/pitch.h"
+#include "base/clock.h"
+#include "turing/lookahead.h"
 
 #define TUR_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH) */
 #define TUR_DEFAULT_NOTE 60

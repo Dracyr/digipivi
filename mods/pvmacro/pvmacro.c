@@ -23,7 +23,7 @@
  *   and FUNC+YES/NO pass through to stock while MACROS stays open.
  */
 #include "digitone-mk1/core3.h"
-#include "dn1_144.h"
+#include "target/dn1_144.h"
 
 /* ---- hardware / OS 1.44 addresses ([V] verified in digiemu) ------------ */
 #define ENGINE_SET      0x4009c250u /* void (void *base, int track, int val)  */

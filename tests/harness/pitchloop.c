@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pv.wtf's loop over pitch.c, for tools/test_pitch.py only (pvturing runs its own: sreg.c). */
-#include "pitch.h"
+#include "turing/pitch.h"
 
 #define ANCHOR_WRAP 27720   /* lcm(1..12): the loop counter wraps without moving the anchor */
 

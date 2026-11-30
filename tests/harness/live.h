@@ -13,13 +13,14 @@
 #ifndef LIVE_H
 #define LIVE_H
 
-#include "gen.h"
-#include "parts.h"
-#include "pitch.h"
-#include "clock.h"
-#include "sreg.h"
-#include "euc.h"
-#include "tur.h"
+#include "rhythm/pattern.h"
+#include "rhythm/parts.h"
+#include "rhythm/rhythm.h"
+#include "turing/shiftreg.h"
+#include "turing/pitch.h"
+#include "turing/lookahead.h"
+#include "turing/turing.h"
+#include "base/clock.h"
 
 #define LIVE_TRACKS 4
 

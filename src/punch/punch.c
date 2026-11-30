@@ -22,7 +22,7 @@
  * real step is on the grid (step, beat = 4, bar = 16), on the tracks in
  * punch_conf.tracks (none: nothing happens).
  * Writers: the UI task punch_conf and punch_want; the interrupt the rest. */
-#include "punch.h"
+#include "punch/punch.h"
 
 struct punch_conf punch_conf;
 volatile unsigned short punch_want;

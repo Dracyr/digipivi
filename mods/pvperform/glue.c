@@ -47,10 +47,10 @@
  * Project data 'PVPF': the scenes, the macros' destinations, B, the fader,
  *   the fade, mode and scope, per-pattern assignments; the knobs are live,
  *   not saved (the kit saves the sound). */
-#include "dn1_144.h"
-#include "pv.h"
-#include "perform.h"
-#include "pvassert.h"
+#include "target/dn1_144.h"
+#include "base/pv.h"
+#include "perform/perform.h"
+#include "base/assert.h"
 
 #define KEY_PTN 4                       /* PTN, BANK: held, the trig keys pick a pattern */
 #define KEY_BANK 5

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* tur: see tur.h. Moved out of live.c (split step 4); tools/test_live.py
  * checks it, through live.c's facade, against tools/live_ref.py. */
-#include "tur.h"
+#include "turing/turing.h"
 #include <stddef.h>
 
 struct tur_track tur_tracks[TUR_TRACKS];

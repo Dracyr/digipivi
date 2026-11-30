@@ -11,9 +11,9 @@
 #ifndef SREG_H
 #define SREG_H
 
-#include "gen.h"
-#include "pitch.h"
-#include "clock.h"
+#include "turing/shiftreg.h"
+#include "turing/pitch.h"
+#include "base/clock.h"
 
 struct sreg_track {
     struct pitch_cfg pq;            /* the quantizer */

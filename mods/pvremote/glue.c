@@ -9,9 +9,9 @@
  *     OUT driver (it copies the buffer; the UI task may wait on it).
  *   ev_draw: REMOTE covers the screen with how to leave; MIRROR tags it.
  *   The Mod Menu > REMOTE: OFF, MIRROR or REMOTE. Never saved: a boot is OFF. */
-#include "dn1_144.h"
-#include "pv.h"
-#include "remote.h"
+#include "target/dn1_144.h"
+#include "base/pv.h"
+#include "remote/remote.h"
 
 typedef void (*midi_send_fn)(int len, const void *buf);
 

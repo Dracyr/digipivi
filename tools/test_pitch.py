@@ -22,6 +22,7 @@ import pitch_ref as P  # noqa: E402
 import gen_ref as G  # noqa: E402
 
 SRC = os.path.join(here, '..', 'src')
+HARNESS = os.path.join(here, '..', 'tests', 'harness')
 C = ctypes.c_byte
 
 
@@ -41,8 +42,10 @@ class SR(ctypes.Structure):
 
 def load():
     out = os.path.join(tempfile.mkdtemp(), 'pitch.so')
-    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-o', out,
-                           os.path.join(SRC, 'pitch.c'), os.path.join(SRC, 'pitchloop.c'), os.path.join(SRC, 'gen.c'), os.path.join(SRC, 'gensr.c')])
+    subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC',
+                           '-I', SRC, '-o', out,
+                           os.path.join(SRC, 'turing', 'pitch.c'), os.path.join(HARNESS, 'pitchloop.c'),
+                           os.path.join(SRC, 'turing', 'shiftreg.c')])
     g = ctypes.CDLL(out)
     pc, pk, ps = ctypes.POINTER(Cfg), ctypes.POINTER(Contour), ctypes.POINTER(SR)
     for name, args, res in (('pitch_degrees', [pc], ctypes.c_int),
@@ -69,7 +72,7 @@ def cross_size():
     try:
         subprocess.check_call([cc, '-mcpu=54455', '-O2', '-ffreestanding', '-fno-builtin', '-nostdlib',
                                '-fno-pic', '-fno-pie', '-fomit-frame-pointer', '-Wall', '-Werror',
-                               '-c', '-o', obj, os.path.join(SRC, 'pitch.c')])
+                               '-I', SRC, '-c', '-o', obj, os.path.join(SRC, 'turing', 'pitch.c')])
         out = subprocess.check_output([cc.replace('gcc', 'size'), obj]).decode().splitlines()[1].split()
         sec = subprocess.check_output([cc.replace('gcc', 'size'), '-A', obj]).decode()
         ro = sum(int(l.split()[1]) for l in sec.splitlines() if l.startswith('.rodata'))
@@ -93,7 +96,7 @@ def main():
             fails.append('%s %s: C %s, want %s' % (kind, name, got, want))
 
     if open(P.TPATH).read() != P.table_source():
-        fails.append('src/pitch_table.h is stale: python3 tools/pitch_ref.py --write-table')
+        fails.append('src/turing/pitch_table.h is stale: python3 tools/pitch_ref.py --write-table')
 
     # every interval lookup, and bits above the 6 ignored
     for d in range(P.GRID):

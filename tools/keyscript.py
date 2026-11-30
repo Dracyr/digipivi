@@ -69,16 +69,18 @@ from unicorn.m68k_const import (UC_M68K_REG_A7, UC_M68K_REG_D1, UC_M68K_REG_D3, 
                                 UC_M68K_REG_SR)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-LIVE_H = os.path.join(ROOT, 'src', 'live.h')
+LIVE_H = os.path.join(ROOT, 'tests', 'harness', 'live.h')
 
 
 def params():
     """-> {'LP': {name: value}, 'LPP', 'EP', 'EPP', 'TP': ...} from the headers' enums"""
     out = {}
-    for h, enum, pre in (('live.h', 'live_param', 'LP'), ('live.h', 'live_part_param', 'LPP'),
-                         ('euc.h', 'euc_param', 'EP'), ('euc.h', 'euc_part_param', 'EPP'),
-                         ('tur.h', 'tur_param', 'TP')):
-        text = open(os.path.join(ROOT, 'src', h)).read()
+    for path, enum, pre in (('tests/harness/live.h', 'live_param', 'LP'),
+                            ('tests/harness/live.h', 'live_part_param', 'LPP'),
+                            ('src/rhythm/rhythm.h', 'euc_param', 'EP'),
+                            ('src/rhythm/rhythm.h', 'euc_part_param', 'EPP'),
+                            ('src/turing/turing.h', 'tur_param', 'TP')):
+        text = open(os.path.join(ROOT, path)).read()
         body = re.search(r'enum %s \{(.*?)\};' % enum, text, re.S).group(1)
         body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
         names = [n.strip() for n in body.split(',') if n.strip()]

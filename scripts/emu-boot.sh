@@ -4,7 +4,7 @@
 # Usage: scripts/emu-boot.sh SYX SET [--full]
 #   --full: fwcheck's strict boot and its timed run (the render margin), several minutes.
 # Needs only the image (and its .map.json next to it) and tests/smoke-dn1.keys, so CI can
-# cache a boot by the image's bytes (src/dagger). Exit 1 if the boot fails or the run shows a
+# cache a boot by the image's bytes (dagger). Exit 1 if the boot fails or the run shows a
 # violation other than stock's own 0x12a read (docs/findings/seqpage09.md).
 set -uo pipefail
 cd "$(dirname "$0")/.."

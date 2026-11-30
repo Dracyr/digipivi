@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* sreg: see sreg.h. tools/test_live.py checks it (with live.c) against
  * tools/live_ref.py. */
-#include "sreg.h"
+#include "turing/lookahead.h"
 
 /* Field by field: a struct assignment would compile to memcpy, and a mod has no C library. */
 static void sr_copy(struct gen_sr *d, const struct gen_sr *s)

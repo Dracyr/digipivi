@@ -11,10 +11,10 @@
  "sources": [
   "glue.c",
   "sec_turing.c",
-  "tur.c",
-  "sreg.c",
-  "pitch.c",
-  "gensr.c"
+  "src/turing/turing.c",
+  "src/turing/lookahead.c",
+  "src/turing/pitch.c",
+  "src/turing/shiftreg.c"
  ],
  "cflags": [
   "-Os"

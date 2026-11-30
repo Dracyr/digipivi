@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* euc: see euc.h. tools/test_live.py checks it, through live.c's facade,
  * against tools/live_ref.py. */
-#include "euc.h"
+#include "rhythm/rhythm.h"
 #include <stddef.h>
-#include "pvassert.h"
+#include "base/assert.h"
 
 struct euc_track euc_tracks[EUC_TRACKS];
 unsigned euc_gen;

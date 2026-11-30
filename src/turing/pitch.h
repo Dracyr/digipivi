@@ -11,7 +11,7 @@
 #ifndef PITCH_H
 #define PITCH_H
 
-#include "gen.h"
+#include "turing/shiftreg.h"
 
 enum pitch_scale {      /* pv.wtf SCALE_KEYS; modes come from modal */
     PITCH_CHROMATIC, PITCH_MAJOR, PITCH_HARMONIC_MIN, PITCH_MELODIC_MIN,
@@ -70,16 +70,5 @@ void pitch_contour_tick(const struct pitch_cfg *q, struct pitch_contour *c, unsi
  * intervals: the contour, c may be 0 in absolute mode). Not clamped: can leave 0..127
  * (e.g. base 72 + 4 octaves), as in pv.wtf. */
 int pitch_note(const struct pitch_cfg *q, unsigned bits, int length, const struct pitch_contour *c);
-
-/* pitchloop.c (the host tests'): */
-/* Call at the start of each loop, before that step's tick: the anchor. */
-void pitch_contour_cycle(const struct pitch_cfg *q, struct pitch_contour *c);
-/* One step: tick sr, move the contour, return pitch_note. */
-int pitch_step(const struct pitch_cfg *q, struct gen_sr *sr, struct pitch_contour *c);
-
-/* One loop of n steps from sr and c (both advanced to the next loop's start):
- * notes[i] = step i's note, clamped to 0..127. Step 0 starts the loop (pitch_contour_cycle). */
-void pitch_loop(const struct pitch_cfg *q, struct gen_sr *sr, struct pitch_contour *c,
-                int n, unsigned char *notes);
 
 #endif /* PITCH_H */

@@ -11,9 +11,9 @@
  "sources": [
   "glue.c",
   "sec_euclid.c",
-  "euc.c",
-  "parts.c",
-  "gen.c"
+  "src/rhythm/rhythm.c",
+  "src/rhythm/parts.c",
+  "src/rhythm/pattern.c"
  ],
  "cflags": [
   "-Os",

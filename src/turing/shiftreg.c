@@ -1,11 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* gensr: the shift register of gen.h (gen_sr_*), apart from the rhythm
- * generators in gen.c so the rhythm and the register can be separate mods
- * (docs/plans/split.md). It mirrors tools/gen_ref.py line for line;
+/* shiftreg: see shiftreg.h. Mirrors tools/gen_ref.py line for line;
  * tools/test_gen.py checks the two against each other. */
-#include "gen.h"
-
-#define BIT(i) ((gen_mask)1 << (i))
+#include "turing/shiftreg.h"
 
 /* ---- shift register ---- */
 

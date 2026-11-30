@@ -18,8 +18,8 @@
  *                     the keyboard's (SCALE, ROOT), the octave the track's
  *                     NOTE (TRIG page). */
 
-#include "pv.h"
-#include "tur.h"
+#include "base/pv.h"
+#include "turing/turing.h"
 
 enum { K_MAIN, K_RANGE, K_DIR };
 #define SLOT_PROB 2                     /* SHIFT REG C */

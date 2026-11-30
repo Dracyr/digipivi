@@ -46,10 +46,10 @@
  *     address, synth blue, MIDI purple; half while the track is in play, full
  *     while an effect is on (held or latched) and it is in play, off out of
  *     play. MIDI: white while T1-T4 address the MIDI tracks (as stock's). */
-#include "dn1_144.h"
-#include "pv.h"
-#include "punch.h"
-#include "pvassert.h"
+#include "target/dn1_144.h"
+#include "base/pv.h"
+#include "punch/punch.h"
+#include "base/assert.h"
 
 #define KEY_MIDI 2                      /* digiemu devices/digitone.toml: 2 = MIDI */
 #define KEY_PTN 4                       /* PTN, BANK: held, the trig keys stay stock's */

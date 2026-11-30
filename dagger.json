@@ -4,5 +4,5 @@
   "sdk": {
     "source": "typescript"
   },
-  "source": "src/dagger"
+  "source": "dagger"
 }

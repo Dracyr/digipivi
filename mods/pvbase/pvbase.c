@@ -4,7 +4,7 @@
  * and audio-block parameters: the SEQUENCER page frame (seqpage.c: each
  * mod's Mod Menu entry opens it on its section, its keys lit first in the
  * key-LED frame), the transport, and the Mod Menu's key. */
-#include "pv.h"
+#include "base/pv.h"
 
 int pv_playing(void)
 {

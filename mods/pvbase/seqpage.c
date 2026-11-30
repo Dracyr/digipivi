@@ -32,9 +32,9 @@
  * The firmware's drawing, fonts and active track are core-dn1's exports
  * (src/pv.h). */
 
-#include "pv.h"
-#include "pvassert.h"
-#include "dn1_144.h"
+#include "base/pv.h"
+#include "base/assert.h"
+#include "target/dn1_144.h"
 
 #define FONT_MSG ((const void *)fw_font_title)   /* stock's top-bar message font */
 

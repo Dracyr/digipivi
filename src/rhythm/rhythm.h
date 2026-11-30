@@ -16,9 +16,10 @@
 #ifndef EUC_H
 #define EUC_H
 
-#include "gen.h"
-#include "parts.h"
-#include "clock.h"
+#include "rhythm/pattern.h"
+#include "rhythm/parts.h"
+#include "base/clock.h"
+#include "base/reg.h"
 
 #define EUC_TRACKS 4                    /* the synth tracks (pv.h PV_SYNTH): the gate runs for these */
 
@@ -47,14 +48,7 @@ enum euc_part_param {
     EPP_COUNT
 };
 
-/* A shift register (pvturing's tur.h through pvbase's table), or none. */
-struct euc_reg {
-    const unsigned *(*buf)(int t, unsigned b);      /* buffer b: the register as each step plays */
-    int (*len)(int t);                              /* its length */
-    unsigned (*builds)(int t);                      /* bumped on every rebuild */
-    void (*use)(int t);                             /* the track switched on (a seed) */
-    int (*pending)(int t);                          /* a rebuild is due (its buffers are stale) */
-};
+/* Shift register reader interface: struct euc_reg (base/reg.h). */
 
 struct euc_track {
     int on;                     /* EP_ON */

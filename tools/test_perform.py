@@ -13,7 +13,7 @@ to this engine. Ported from the scenes spike's test_scenes.py.
 import ctypes, os, subprocess, sys, tempfile
 
 here = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(here, '..', 'src', 'perform.c')
+SRC = os.path.join(here, '..', 'src', 'perform', 'perform.c')
 FULL, SLOTS, VOICES, FX = 4096, 79, 8, 4
 SCENES, MACROS, DESTS = 16, 8, 4
 fails = []

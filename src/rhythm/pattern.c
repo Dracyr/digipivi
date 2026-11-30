@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* gen: see gen.h. Each function mirrors tools/gen_ref.py line for line;
  * tools/test_gen.py checks the two against each other. */
-#include "gen.h"
+#include "rhythm/pattern.h"
 
 #define BIT(i) ((gen_mask)1 << (i))
 

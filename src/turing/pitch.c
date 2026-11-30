@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pitch: see pitch.h. Mirrors tools/pitch_ref.py; tools/test_pitch.py checks the two
  * against each other and against PV's own code (tests/pvwtf_pitch_vectors.json). */
-#include "pitch.h"
-#include "pitch_table.h"
+#include "turing/pitch.h"
+#include "turing/pitch_table.h"
 
 static const unsigned char scale_notes[PITCH_NSCALES][12] = {
     { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 },  /* chromatic */

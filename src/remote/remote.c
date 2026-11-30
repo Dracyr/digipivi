@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* remote: see remote.h. tools/test_remote.py checks it. */
-#include "remote.h"
-#include "pvassert.h"
+#include "remote/remote.h"
+#include "base/assert.h"
 
 static rm_stock_fn stock;
 

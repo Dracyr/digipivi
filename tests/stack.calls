@@ -2,7 +2,7 @@
 # the mods contribute to table T (through their data), T@i only word i of each entry's struct;
 # data:MOD:SYM, the functions SYM's data points to; fn:MOD:NAME, one function; fw, a firmware
 # call (outside the bound). A new indirect call fails the check until it is listed here.
-# pv_register's words (src/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
+# pv_register's words (src/base/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
 # 5 note, 6 pitch, 7 baked. pv_rhythm's: 0 on.
 pvbase:seqp_draw        fw table:pv_sections    # FILLRECT, TEXTF, TEXTBOX; a section's draw, title, slots
 pvbase:seqp_enc         table:pv_sections

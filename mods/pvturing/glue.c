@@ -11,10 +11,10 @@
  *   The seed of a track's first use: DMA timer 0's free-running counter,
  *     which the firmware itself reads as a timestamp (docs/findings/seqpage08.md).
  *   Project data: block 'PVTU' (src/pdblock.h; tur.h's TP_* numbering). */
-#include "dn1_144.h"
-#include "pv.h"
-#include "tur.h"
-#include "pdblock.h"
+#include "target/dn1_144.h"
+#include "base/pv.h"
+#include "turing/turing.h"
+#include "base/pdblock.h"
 
 #define DTCN0_AT 0xfc07000cu            /* MCF5441x DTCN0: free-running, read only */
 #define TUR_PD_SIZE 52                  /* 4-byte variable length + 48 bytes (15 entries) */

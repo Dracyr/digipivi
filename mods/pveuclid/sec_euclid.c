@@ -36,8 +36,8 @@
  * Split 2=10/32"): DENS as the hits it plays, CLUS as Euclid or how far
  * towards a cluster. */
 
-#include "pv.h"
-#include "euc.h"
+#include "base/pv.h"
+#include "rhythm/rhythm.h"
 
 enum { K_MAIN, K_PART, K_NONE, K_SPLIT, K_PARTK };
 enum { A_ANY, A_LOCKED, A_BOOLEAN, A_BOOL24, A_EUC };

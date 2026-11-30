@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* parts: see parts.h. Mirrors tools/parts_ref.py; tools/test_parts.py checks it. */
-#include "parts.h"
+#include "rhythm/parts.h"
 
 static int clampi(int v, int lo, int hi)
 {

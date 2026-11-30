@@ -7,8 +7,8 @@
  * glides the fader and the knobs; when the list or a glide has moved it
  * plans each destination's offset (once a change), then runs only the plan
  * of each voice's track. With nothing compiled, a block costs a test. */
-#include "perform.h"
-#include "pvassert.h"
+#include "perform/perform.h"
+#include "base/assert.h"
 
 struct perform_dest perform_dests[PERFORM_MACROS][PERFORM_DESTS];
 unsigned char perform_scene[PERFORM_SCENES][PERFORM_MACROS];

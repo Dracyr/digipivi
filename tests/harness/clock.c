@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* clock: see clock.h. */
-#include "clock.h"
+#include "base/clock.h"
 
 void clock_reset(struct live_clock *ck)
 {

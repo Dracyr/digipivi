@@ -18,9 +18,9 @@
 #ifndef PV_H
 #define PV_H
 
-#include "gen.h"
-#include "clock.h"
-#include "euc.h"
+#include "base/defs.h"
+#include "base/clock.h"
+#include "base/reg.h"
 
 /* core-dn1 (elekloader's SDK, on the include path): core's descriptors (struct
  * core_menu_item, core_projdata), its events and the firmware as exports the linker

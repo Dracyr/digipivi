@@ -2,7 +2,7 @@
 # One emulator check on a booted image (scripts/emu-boot.sh), its output on stdout and in
 # out/emu-logs/SET-NAME.log, its result in out/emu-results/NAME.json (name, set, ok, seconds, the
 # summary line; tools/emu-report.py prints them); exit 1 if it fails. Each set's checks are
-# listed here, so the suite (scripts/emu-suite.sh) and CI (src/dagger: a step per check) run
+# listed here, so the suite (scripts/emu-suite.sh) and CI (dagger: a step per check) run
 # the same ones.
 # Usage: scripts/emu-check.sh SET NAME [--update]   NAME: golden-STORY or a model check
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)

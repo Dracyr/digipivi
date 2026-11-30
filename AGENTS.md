@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `pvmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `pvmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -51,19 +51,19 @@ the others, each with its Mod Menu entry:
   `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup"), and
   the Mod Menu's key: FUNC+TRIG twice (over stock's SOUND menu, back with
   FUNC+TRIG again; a track key held alone opens nothing): docs/findings/menukey.md.
-- `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/euc.c`: pv.wtf-style
+- `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/rhythm/rhythm.c`: pv.wtf-style
   parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
   EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, generated trigs
   blue; EUCLID and SPLIT sections.
 - `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
-  melody, `src/tur.c`: PTCH OFF/ABS/WALK/ABS+/WALK+ (ABS, WALK: a rhythm's
+  melody, `src/turing/turing.c`: PTCH OFF/ABS/WALK/ABS+/WALK+ (ABS, WALK: a rhythm's
   trigs, or every trig on a track with none; +: every trig), WALK back to
   the centre as the pattern restarts (master length; INF never), in the
   keyboard's key (SCALE, ROOT; NOTE the octave), RNGE; WALK's SPRD and DIR
   (our own interval table, even per knob step) drawn as a ladder in column
   D/H; one section, SHIFT REG (KILL).
 - `mods/pvpunch` (PUNCH FX): 16 performance effects on the trig keys,
-  `src/punch.c`, a pipeline over what each fire reads and plays (repeat,
+  `src/punch/punch.c`, a pipeline over what each fire reads and plays (repeat,
   fragment, reverse, half-time; gate, thin, thicken, force conditions;
   octaves, Camelot, scale swap; harmonize, velocity ramp, dub throw, FM
   shock), held or latched, on the tracks of one mask (FUNC + T1-T4, MIDI for
@@ -74,7 +74,7 @@ the others, each with its Mod Menu entry:
   with the latches playing on (an FX tag).
   Wraps the rhythm and the register: docs/findings/punch.md.
 - `mods/pvperform` (PERFORM): 8 macros and scenes over the synth tracks'
-  sound parameters and the global FX, `src/perform.c`, applied every audio
+  sound parameters and the global FX, `src/perform/perform.c`, applied every audio
   block (never written to the kit); its own page: macros A-H with setup
   (stock's MODULATION SETUP layout, a destination list by name), 16 scenes
   on the trig keys, each a value for any macro (hold a trig, turn A-H;
@@ -84,10 +84,10 @@ the others, each with its Mod Menu entry:
 
 Beside them, a tool: `mods/pvremote` (REMOTE): the panel's raw messages out of MIDI OUT
 as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or REMOTE: the
-unit ignores its own keys until MIDI+BANK), `src/remote.c`; digiemu's side is the
+unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
-Their interface is `src/pv.h` (tables pvbase declares). `src/live.c` is a
+Their interface is `src/base/pv.h` (tables pvbase declares). `tests/harness/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
 0.9 history: docs/findings/seqpage08.md, seqpage09.md, plocks.md.
 
@@ -123,7 +123,7 @@ scripts/emu-suite.sh --update [names]              # a changed feature: record i
 ```
 
 CI (Forgejo, `.forgejo/workflows/`) runs the same targets in a Dagger module
-(`src/dagger/README.md`): `dagger call pr --src=.` locally, on every pull
+(`dagger/README.md`): `dagger call pr --src=.` locally, on every pull
 request and push to `main`. The emulator suite is three scripts both use:
 `scripts/emu-build.sh SET` (the image), `scripts/emu-boot.sh` (fwcheck's boot,
 cached in CI by the image's bytes), `scripts/emu-check.sh SET NAME` (one check,
@@ -173,7 +173,7 @@ one fails until listed), and `scripts/dist.sh` writes the resource report modwer
 `scripts/build-mod.sh` runs `tools/ucbug.py`: it refuses code that Unicorn's
 ARM64 JIT (digiemu on a Mac, stock Unicorn too) dies on with SIGILL, a `subx`
 borrowing from a constant, which gcc makes of `((u64)1 << n) - 1`. Use
-`gen_low(n)` (gen.h) for such masks.
+`gen_low(n)` (`src/rhythm/pattern.h`) for such masks.
 
 Emulator: sessions run in parallel (`make emu` runs 8; a session takes ~1.5
 cores and only reads its work folder). Our tools run digiemu with
@@ -188,8 +188,8 @@ Emulator tools (DNOS=1.44, a settled fwcheck work folder; scripts as
 of a track vs the model of the engine's settings read from RAM, plus notes),
 `tools/srcheck.py --pitch` (the register's rhythm and melody vs the model;
 the quantizer read from RAM per note), `tools/freezecheck.py`, `tools/punchcheck.py`
-(each effect, fire by fire, synth and MIDI tracks, vs src/punch.c), `tools/performcheck.py`
-(audio blocks, every voice's and the FX's words, vs src/perform.c),
+(each effect, fire by fire, synth and MIDI tracks, vs `src/punch/punch.c`), `tools/performcheck.py`
+(audio blocks, every voice's and the FX's words, vs `src/perform/perform.c`),
 `tools/costprobe.py` (executed bytes per call of the mod's entry points, against
 `tests/cost-s1.ceil`, `tests/cost-fires.ceil`, `tests/cost-perform.ceil`), `tools/loadprobe.py` (each mod's share of core cycles), `tools/abicheck.py`
 (each patch site keeps the registers, SR and stack its caller relies on), `tools/ledsnap.py`,

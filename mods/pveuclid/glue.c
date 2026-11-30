@@ -12,11 +12,11 @@
  *     the track's trigs.
  *   Project data: block 'PVEU' (src/pdblock.h; euc.h's EP_* then the parts'
  *     EPP_*, never EP_LEN: the track's length is used). */
-#include "dn1_144.h"
-#include "pv.h"
-#include "euc.h"
-#include "tur.h"
-#include "pdblock.h"
+#include "target/dn1_144.h"
+#include "base/pv.h"
+#include "rhythm/rhythm.h"
+#include "turing/turing.h"
+#include "base/pdblock.h"
 
 typedef int (*stepflag_fn)(void *, int);
 typedef unsigned (*getter_fn)(void);   /* the firmware returns pointers in d0 */
