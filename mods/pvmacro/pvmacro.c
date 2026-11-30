@@ -10,6 +10,7 @@
  * UI (Mod Menu > MACROS):
  *   A-D             T1-T4 Breath Controller (0..127; FUNC+turn 4x)
  *   E-H             T1-T4 Aftertouch (0..127; FUNC+turn 4x)
+ *   LEVEL turn      move all 8 macros together (FUNC+turn 4x)
  *   A-H push        open stock's MODULATION SETUP for that track's BC/AT
  *                   (NO returns to MACROS; a page key leaves both)
  *   FUNC + A-H push reset that macro to 0
@@ -19,7 +20,7 @@
  *   FUNC + CLEAR    clear all 4 tracks' BC & AT routings (again: undo)
  *   NO              close MACROS
  *   PLAY/STOP/REC (without FUNC), T1-T4, FUNC, PTN/BANK, trig 1-16, arrows,
- *   FUNC+YES/NO, and LEVEL turn pass through to stock while MACROS stays open.
+ *   and FUNC+YES/NO pass through to stock while MACROS stays open.
  */
 #include "digitone-mk1/core3.h"
 #include "dn1_144.h"
@@ -70,6 +71,7 @@
 
 #define ENC_A           1
 #define ENC_H           8
+#define ENC_LEVEL       9
 
 #define TRACKS          4
 #define SRCS            2           /* 0 = BC, 1 = AT */
@@ -523,13 +525,22 @@ int32_t macro_enc(void *brain, void *ev)
     sync_setup_state();
     if (macro_in_setup)
         return 0;
+
+    step = func_held ? 4 : 1;
+    if (n == ENC_LEVEL) {
+        int s, t;
+        for (s = 0; s < SRCS; s++)
+            for (t = 0; t < TRACKS; t++)
+                macro_write_val(s, t, macro_read_val(s, t) + (int)d * step);
+        dirty = 1;
+        return 1;
+    }
     if (n < ENC_A || n > ENC_H)
-        return 0;                   /* LEVEL passes through to stock */
+        return 0;
 
     k = (int)(n - ENC_A);
     src = k >> 2;
     trk = k & 3;
-    step = func_held ? 4 : 1;
     v = macro_read_val(src, trk) + (int)d * step;
     macro_write_val(src, trk, v);
     dirty = 1;
@@ -628,25 +639,39 @@ static const char *const msg_str[] = {
     "NOTHING COPIED"
 };
 
+/* Invert a rounded pill box [x0..x1] x [54..63] (stock Digitone header style). */
+static void finish_pill(void *bmp, int x0, int x1)
+{
+    fw_fillrect(bmp, x0, 54, x1, 63, -1);
+    fw_fillrect(bmp, x0, 63, x0, 63, 0);
+    fw_fillrect(bmp, x1, 63, x1, 63, 0);
+    fw_fillrect(bmp, x0, 54, x0, 54, 0);
+    fw_fillrect(bmp, x1, 54, x1, 54, 0);
+}
+
 static void draw_header(void *bmp)
 {
     int pat = current_pattern();
     char bank = (char)('A' + (pat >> 4));
-    fw_fillrect(bmp, 0, 55, 127, 63, 1);
-    fw_fillrect(bmp, 1, 56, 126, 62, 0);
+
+    /* Left pattern pill (x 0..17, y 54..63), black on rounded white box */
+    if (bank_held)
+        fw_textbox(bmp, fw_font5, 9, 57, 1, 0, "XXX", "%c--", bank);
+    else if (ptn_held)
+        fw_textbox(bmp, fw_font5, 9, 57, 1, 0, "XXX", "%c??", bank);
+    else
+        fw_textbox(bmp, fw_font5, 9, 57, 1, 0, "XXX", "%c%02d", bank, (pat & 15) + 1);
+    finish_pill(bmp, 0, 17);
+
+    /* Right title pill (x 20..127, y 54..63), stock title font */
     if (msg_ticks > 0 && msg_id < (uint8_t)(sizeof(msg_str) / sizeof(msg_str[0]))) {
-        fw_textbox(bmp, fw_font5, 64, 57, 1, 0, "XXXXXXXXXXXXXXXX", "%s", msg_str[msg_id]);
+        fw_textf(bmp, fw_font_title, 23, 56, -1, "%s", msg_str[msg_id]);
     } else if (func_held) {
-        fw_textf(bmp, fw_font5, 3, 57, -1, "PUSH=0 LVL=0 CPY/PST/CLR");
+        fw_textf(bmp, fw_font5, 23, 57, -1, "PUSH=0  CPY/PST/CLR");
     } else {
-        if (bank_held)
-            fw_textf(bmp, fw_font5, 3, 57, -1, "%c-- MACROS", bank);
-        else if (ptn_held)
-            fw_textf(bmp, fw_font5, 3, 57, -1, "%c?? MACROS", bank);
-        else
-            fw_textf(bmp, fw_font5, 3, 57, -1, "%c%02d MACROS", bank, (pat & 15) + 1);
-        fw_textf(bmp, fw_font5, 86, 57, -1, "PUSH:SETUP");
+        fw_textf(bmp, fw_font_title, 23, 56, -1, "MACROS");
     }
+    finish_pill(bmp, 20, 127);
 }
 
 /* Preserve stock's centered PTN/BANK popup box from the framebuffer before
@@ -730,7 +755,7 @@ static void draw_cell(void *bmp, int src, int trk)
 
 void macro_draw(void *bmp, void *ctrl)
 {
-    int t, x, s;
+    int t, s;
     int32_t act = fw_active_track;
     int has_popup, has_toast;
     uint8_t *fb;
@@ -766,12 +791,10 @@ void macro_draw(void *bmp, void *ctrl)
             fw_fillrect(bmp, x0 + 6, 46, x0 + 19, 46, 1);
     }
 
-    /* Row labels + vertical divider + dotted horizontal divider */
+    /* Row labels + vertical divider */
     fw_textf(bmp, fw_font5, 2, 33, -1, "BC");
     fw_textf(bmp, fw_font5, 2, 9, -1, "AT");
     fw_fillrect(bmp, 12, 2, 12, 46, 1);
-    for (x = 1; x <= 126; x += 2)
-        fw_fillrect(bmp, x, 24, x, 24, 1);
 
     for (s = 0; s < SRCS; s++)
         for (t = 0; t < TRACKS; t++)
