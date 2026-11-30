@@ -87,7 +87,7 @@ as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or RE
 unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
-The shop release (`scripts/build-shop.sh`): `mods/dulcarnon`, pvbase + pveuclid +
+The shop release (`make shop`): `mods/dulcarnon`, pvbase + pveuclid +
 pvturing as one mod (`tools/combine.py`) on elekloader's core-dn1 5.4, so without
 the Mod Menu's key (a held track key opens it), beside `mods/bactmacro` (BACT
 MACROS: BC and AT of tracks 1-4 as 8 macros); `EMU_SET=shop` tests it.

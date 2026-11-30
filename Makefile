@@ -19,6 +19,10 @@ test:
 release:
 	scripts/build-release.sh
 
+# the shop release: out/shop/ to publish, out/dn144-shop.syx to flash
+shop:
+	scripts/build-shop.sh
+
 # the emulator suite on the release image: goldens (tests/golden), model checks, cost ceilings, ~3 min
 emu:
 	scripts/emu-suite.sh
@@ -39,4 +43,4 @@ load:
 	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
 	  tests/cost-perform.keys --json out/load-perform-pattern.json
 
-.PHONY: smoke test release emu emu-full load
+.PHONY: smoke test release shop emu emu-full load
