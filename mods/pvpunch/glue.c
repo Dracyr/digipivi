@@ -277,8 +277,12 @@ int punch_key(void *brain, void *ev)
         return 1;
     }
     if (id >= DN_KEY_TRIG && id <= DN_KEY_LFO) {    /* the firmware opens its page */
-        if (press)
-            punch_peek = 1;
+        if (press) {
+            if (func && id == DN_KEY_TRIG)
+                leave();                /* FUNC+TRIG: leave FX mode (latches stay) for SOUND / Mod Menu */
+            else
+                punch_peek = 1;
+        }
         return 0;
     }
     if (id >= DN_KEY_T1 && id <= KEY_T4) {
@@ -305,16 +309,13 @@ int punch_key(void *brain, void *ev)
     return 0;
 }
 
-/* core-dn1 asks only for a track key held alone: in FX mode no effect was
- * pressed during the hold, so it was not a one-off pick. Leave FX mode, the
- * latches playing on; pvbase's pv_hold (last) takes the hold, and the Mod
- * Menu is FUNC+TRIG twice, where PUNCH FX comes back to the same latches. */
+/* In FX mode a track key is held to target that track for one-off punches;
+ * keep FX mode open no matter how long the user holds it waiting for a beat.
+ * Use FUNC+TRIG to leave FX mode with latches playing on. */
 int punch_hold(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;
-    if (punch_mode)
-        leave();
-    return 0;
+    return punch_mode ? 1 : 0;
 }
 
 static int s32_at(const unsigned char *p)   /* unaligned, big-endian */

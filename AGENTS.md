@@ -70,7 +70,7 @@ the others, each with its Mod Menu entry:
   the MIDI tracks; one per project, saved) or of T1-T4 held; FX mode, its own
   screen (the 8 tracks, the quantize, a legend of the 16 effects, the
   running ones inverted) and T1-T4/MIDI LEDs, no page section; a page
-  key peeks at its stock page, a track key held alone leaves FX mode
+  key peeks at its stock page, FUNC+TRIG leaves FX mode
   with the latches playing on (an FX tag).
   Wraps the rhythm and the register: docs/findings/punch.md.
 - `mods/pvperform` (PERFORM): 8 macros and scenes over the synth tracks'
