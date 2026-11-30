@@ -1,0 +1,66 @@
+{
+ "id": "bactmacro",
+ "version": "0.1",
+ "title": "BACT Macros",
+ "category": "Sequencer",
+ "author": "digipivi",
+ "license": "GPL-2.0-or-later",
+ "description": "Combine the existing Breath Control (BC) and Aftertouch (AT) into one screen of eight BACT Macros. Copy, paste and clear them across patterns with existing functionality, so routings save as on stock without extra pattern storage. Use LEVEL to control all 8 macros at once.",
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "bactmacro.c"
+ ],
+ "cflags": [
+  "-Os"
+ ],
+ "subscribe": [
+  {
+   "event": "ev_key",
+   "fn": "macro_key",
+   "order": 36
+  },
+  {
+   "event": "ev_enc",
+   "fn": "macro_enc",
+   "order": 36
+  },
+  {
+   "event": "ev_tick",
+   "fn": "macro_tick",
+   "order": 44
+  },
+  {
+   "event": "ev_hold",
+   "fn": "macro_hold",
+   "order": 38
+  },
+  {
+   "event": "ev_draw",
+   "fn": "macro_draw",
+   "order": 91
+  }
+ ],
+ "contribute": [
+  {
+   "to": "core_menu",
+   "order": 52,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:macro_menu",
+     0
+    ]
+   ]
+  }
+ ],
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "names": [],
+  "core": "3.3"
+ }
+}

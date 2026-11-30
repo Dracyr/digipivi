@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pvmacro: 8 per-track macros built directly on Digitone mk1 OS 1.44's
+/* bactmacro: 8 per-track macros built directly on Digitone mk1 OS 1.44's
  * Breath Controller (BC) and Aftertouch (AT) modulation engines.
  *
  * Zero core_projdata bytes (routings live in stock SoundModConf inside each
@@ -7,7 +7,7 @@
  * BC and AT every 32-sample block), zero firmware patch sites (pure core-dn1
  * event subscriber).
  *
- * UI (Mod Menu > MACROS):
+ * UI (Mod Menu > BACT MACROS):
  *   A-D             T1-T4 Breath Controller (0..127; FUNC+turn 4x)
  *   E-H             T1-T4 Aftertouch (0..127; FUNC+turn 4x)
  *   LEVEL turn      move all 8 macros together (push+turn 4x)
@@ -673,7 +673,7 @@ static void draw_header(void *bmp)
     } else if (func_held) {
         fw_textf(bmp, fw_font5, 23, 57, -1, "PUSH=0  CPY/PST/CLR");
     } else {
-        fw_textf(bmp, fw_font_title, 23, 56, -1, "MACROS");
+        fw_textf(bmp, fw_font_title, 23, 56, -1, "BACT MACROS");
     }
     finish_pill(bmp, 20, 127);
 }
@@ -836,5 +836,5 @@ static const uint16_t macro_icon[16] = {
 };
 
 const struct core_menu_item macro_menu = {
-    "MACROS", menu_open, CORE_MENU_ICON, macro_icon
+    "BACT MACROS", menu_open, CORE_MENU_ICON, macro_icon
 };

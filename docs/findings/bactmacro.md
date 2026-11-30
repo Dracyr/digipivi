@@ -1,6 +1,6 @@
-# pvmacro: BC/AT per-track macros and stock overlays (DN OS 1.44)
+# bactmacro: BC/AT per-track macros and stock overlays (DN OS 1.44)
 
-Status: **prototype verified in digiemu on OS 1.44** (`TARGET=dn1 scripts/build-mod.sh pvmacro`;
+Status: **prototype verified in digiemu on OS 1.44** (`TARGET=dn1 scripts/build-mod.sh bactmacro`;
 not yet in `make release`). Stock overlay compositing (`pv_popup_*`, `pv_toast_*`) ported to
 `pvbase`, `pvperform`, and `pvpunch`. Tags: **[V]** two independent checks, **[D]** read once,
 **[O]** open.
@@ -57,7 +57,7 @@ each) gives:
   `0x401c8ae4` at `*view` (offset `+0x0`, unlike `SoundSetupMenuView` at `-0x38`). It stays in
   `VIEW_LIST` underneath its destination picker list until popped on `NO`/`YES`. **[V]**
 
-## Stock overlays over mod pages (`pvbase`, `pvperform`, `pvpunch`, `pvmacro`)
+## Stock overlays over mod pages (`pvbase`, `pvperform`, `pvpunch`, `bactmacro`)
 
 - **`PTN` / `BANK` modal popup**: tapping `PTN` (`BANK A : SELECT PTN`) or `BANK`
   (`SELECT BANK A..H`) pushes vtable `0x401c68dc` at the head of `VIEW_LIST` (`0x41a0a7f4`,

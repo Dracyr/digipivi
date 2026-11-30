@@ -35,7 +35,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `pvmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `bactmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -115,7 +115,7 @@ make release  # the release image: core + pvbase + pvturing + pvpunch + pvperfor
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (pvmacro alone)
+                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (bactmacro alone)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only

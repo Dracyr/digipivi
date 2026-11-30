@@ -17,7 +17,7 @@ case $mset in                           # pv: the release image (scripts/build-r
   punch)   built=pvpunch; { SYX=0 b pvbase && b pvpunch out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
   perform) built=pvperform; { SYX=0 b pvbase && b pvperform out/pvbase-$ver.elemod; } 2>&1 | logto out/emu-build.log || ok= ;;
   remote)  built=pvremote; b pvremote 2>&1 | logto out/emu-build.log || ok= ;;
-  macro)   built=pvmacro; b pvmacro 2>&1 | logto out/emu-build.log || ok= ;;
+  macro)   built=bactmacro; b bactmacro 2>&1 | logto out/emu-build.log || ok= ;;
   *)       echo "EMU_SET: pv, base, rhythm, pitch, punch, perform, remote or macro" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
