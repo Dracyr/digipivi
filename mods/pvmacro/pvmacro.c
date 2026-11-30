@@ -10,7 +10,7 @@
  * UI (Mod Menu > MACROS):
  *   A-D             T1-T4 Breath Controller (0..127; FUNC+turn 4x)
  *   E-H             T1-T4 Aftertouch (0..127; FUNC+turn 4x)
- *   LEVEL turn      move all 8 macros together (FUNC+turn 4x)
+ *   LEVEL turn      move all 8 macros together (push+turn 4x)
  *   A-H push        open stock's MODULATION SETUP for that track's BC/AT
  *                   (NO returns to MACROS; a page key leaves both)
  *   FUNC + A-H push reset that macro to 0
@@ -106,6 +106,7 @@ enum {
 uint8_t macro_on;                   /* 1 while the MACROS page is active      */
 uint8_t macro_in_setup;             /* 1 while yielding to stock ModSetupView */
 static uint8_t func_held;
+static uint8_t level_held;
 static uint8_t ptn_held;
 static uint8_t bank_held;
 static uint8_t swallow_no_release;
@@ -335,6 +336,7 @@ static void leave(void)
 {
     macro_on = 0;
     macro_in_setup = 0;
+    level_held = 0;
     msg_ticks = 0;
     wipe = 1;
 }
@@ -492,17 +494,16 @@ int32_t macro_key(void *brain, void *ev)
     }
 
     if (id == KEY_PUSH_LEVEL) {
-        if (func) {
-            if (press && !repeat) {
-                int s, t;
-                for (s = 0; s < SRCS; s++)
-                    for (t = 0; t < TRACKS; t++)
-                        macro_write_val(s, t, 0);
-                dirty = 1;
-            }
-            return 1;
+        if (!repeat)
+            level_held = (uint8_t)press;
+        if (func && press && !repeat) {
+            int s, t;
+            for (s = 0; s < SRCS; s++)
+                for (t = 0; t < TRACKS; t++)
+                    macro_write_val(s, t, 0);
+            dirty = 1;
         }
-        return 0;
+        return 1;
     }
 
     /* Any other key (page keys TRIG..LFO, SETTINGS, etc.): close MACROS and
@@ -526,9 +527,9 @@ int32_t macro_enc(void *brain, void *ev)
     if (macro_in_setup)
         return 0;
 
-    step = func_held ? 4 : 1;
     if (n == ENC_LEVEL) {
         int s, t;
+        step = level_held ? 4 : 1;
         for (s = 0; s < SRCS; s++)
             for (t = 0; t < TRACKS; t++)
                 macro_write_val(s, t, macro_read_val(s, t) + (int)d * step);
@@ -537,6 +538,8 @@ int32_t macro_enc(void *brain, void *ev)
     }
     if (n < ENC_A || n > ENC_H)
         return 0;
+
+    step = func_held ? 4 : 1;
 
     k = (int)(n - ENC_A);
     src = k >> 2;
@@ -595,6 +598,7 @@ void macro_tick(void *ctrl)
         if (pat1 != last_pat1) {
             last_pat1 = pat1;
             undo_kind = UNDO_NONE;
+            msg_ticks = 0;
             dirty = 1;
         }
         if (msg_ticks > 0) {
@@ -811,6 +815,7 @@ static void menu_open(void *brain, void *ev, int32_t track)
     (void)brain; (void)ev; (void)track;
     macro_on = 1;
     macro_in_setup = 0;
+    level_held = 0;
     last_track1 = (uint8_t)(fw_active_track + 1);
     last_pat1 = (uint8_t)(current_pattern() + 1);
     last_popup = (uint8_t)popup_view_up();

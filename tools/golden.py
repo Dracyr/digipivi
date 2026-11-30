@@ -165,7 +165,10 @@ if __name__ == '__main__':
         out = os.path.join(ROOT, 'out', 'golden', os.path.basename(gdirs), name)
         shutil.rmtree(out, ignore_errors=True)
         os.makedirs(out)
-        snaps = record(folder, os.path.join(ROOT, 'tests', 'golden', name + '.keys'), out)
+        script = os.path.join(gdirs, name + '.keys')
+        if not os.path.exists(script):
+            script = os.path.join(ROOT, 'tests', 'golden', name + '.keys')
+        snaps = record(folder, script, out)
         with open(os.path.join(out, 'golden.json'), 'w') as fh:     # a snap per line: diffs read well
             fh.write('[\n' + ',\n'.join(json.dumps(x) for x in snaps) + '\n]\n')
         gdir = os.path.join(gdirs, name)

@@ -1,0 +1,84 @@
+# pvmacro (MACROS): open from the Mod Menu (hold T1 > YES), turn an individual
+# macro (A), move all 8 together with LEVEL, move 4x faster with LEVEL pushed
+# and turned, reset all 8 with FUNC + LEVEL push, open stock MODULATION SETUP
+# via knob A push and return via NO, copy/clear/undo-clear routings on A01,
+# peek at the PTN popup and switch to A02, paste/undo-paste routings on A02,
+# and close with NO.
+press T1
+await hold
+release T1
+await screen
+snap menu
+
+tap YES
+await screen
+snap open
+
+turn A +10
+await screen
+snap turn-a
+
+turn 9 +5
+await screen
+snap level
+
+press LEVEL/DATA
+turn 9 +5
+release LEVEL/DATA
+await screen
+snap level-fast
+
+press FUNC
+tap LEVEL/DATA
+release FUNC
+await screen
+snap reset-all
+
+tap A
+await screen
+snap setup
+
+tap NO
+await screen
+snap back-setup
+
+press FUNC
+tap RECORD
+release FUNC
+await screen
+snap copied
+
+press FUNC
+tap PLAY
+release FUNC
+await screen
+snap cleared
+
+press FUNC
+tap PLAY
+release FUNC
+await screen
+snap undo-clear
+
+tap PTN
+await screen
+snap ptn
+tap 2
+await screen
+snap ptn-a02
+
+press FUNC
+tap STOP
+release FUNC
+await screen
+snap pasted
+
+press FUNC
+tap STOP
+release FUNC
+await screen
+snap undo-paste
+
+tap NO
+await screen
+snap closed

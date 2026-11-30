@@ -16,7 +16,7 @@ const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
 // Emulator checks at once: a session takes ~1.5 cores (the main CPU and the DSP's thread).
 const EMU_JOBS = 6
-const ALL_SETS = "pv,base,rhythm,pitch,punch,perform,remote"
+const ALL_SETS = "pv,base,rhythm,pitch,punch,perform,remote,macro"
 
 // Source filter for every `src` argument (docs/ and AGENTS.md: no check reads them, so a docs
 // change reruns nothing). The TS introspector evaluates decorator arguments without

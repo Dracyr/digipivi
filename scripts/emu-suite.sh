@@ -24,6 +24,7 @@
 #   perform      pvbase + pvperform;                 tests/golden-perform/, the scenes' and macros' model check
 #   remote       pvremote alone;                     its SysEx against the panel, and a second unit
 #                                                    played by it (tools/remotecheck.py, remotepair.py)
+#   macro        pvmacro alone;                      tests/golden-macro/
 # Each set boots in its own out/check-emu-SET.
 # Exit 1 if anything differs or fails.
 set -uo pipefail

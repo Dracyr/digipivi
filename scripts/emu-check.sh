@@ -19,8 +19,8 @@ export DNOS=1.44 PATH="$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform or remote" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote|macro) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform, remote or macro" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
@@ -31,6 +31,7 @@ stories() {
     punch)  echo plain punch punchmask punchnav ;;
     perform) echo plain perform performmacro performscene performsave performswitch ;;
     remote) ;;                           # no goldens: the remote check snaps its own
+    macro)  echo macro ;;
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI

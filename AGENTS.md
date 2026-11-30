@@ -115,7 +115,7 @@ make release  # the release image: core + pvbase + pvturing + pvpunch + pvperfor
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # perform (+pvperform), pv (all; default), remote (pvremote alone)
+                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (pvmacro alone)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
