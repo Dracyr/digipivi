@@ -118,13 +118,13 @@ class Await:
         s, v = self.spec, self.v
         k = s['kind']
         if k == 'screen':
-            return len(v.frames) > self.base_frames and v.now - v.frames[-1][0] >= s['quiet']
+            return len(v.frames) > self.base_frames and v.now - max(v.frames[-1][0], self.t0) >= s['quiet']
         if k == 'leds':
-            return len(v.led_changes) > self.base_leds and v.now - v.led_changes[-1] >= s['quiet']
+            return len(v.led_changes) > self.base_leds and v.now - max(v.led_changes[-1], self.t0) >= s['quiet']
         if k == 'still':
             times = [v.frames[-1][0]] if v.frames else []
             times += [v.led_changes[-1]] if v.led_changes else []
-            return v.now - max(times + [self.base_ms]) >= s['quiet']
+            return v.now - max(times + [self.base_ms, self.t0]) >= s['quiet']
         if k == 'hold':
             return any(f & 8 for _, _, f in v.keys[self.base_keys:])
         if k == 'mem':

@@ -108,6 +108,12 @@ def test_screen():
     v.run(10)
     wait('await screen 1200', v)
     assert v.now >= 1030 + 1200, v.now
+    # a multi-detent turn that spans > QUIET: an intermediate frame does not let await return
+    # before the final detent's frame after t0 has rendered and settled
+    v = View([(10, 'input', 0), (50, 'frame', 1), (365, 'frame', 2)])
+    v.run(350)
+    wait('await screen', v)
+    assert v.now >= 365 + A.QUIET_MS, v.now
     # never still: a timeout naming the changes
     v = View([(10, 'input', 0)] + [(t, 'frame', t) for t in range(20, 3000, 100)])
     v.run(10)
