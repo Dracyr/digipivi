@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pvperform: macros and scenes (src/perform.c) on pvbase's audio-block
- * event (src/pv.h; docs/findings/perform.md), and the PERFORM page.
+/* pvperform: macros and scenes (src/perform.c) on core-dn1's audio-block
+ * event (docs/findings/perform.md), and the PERFORM page.
  *
  * Audio interrupt: perform_block, ev_render_params' handler: the engine on
  *   the block's words, nothing else.
  * UI task (the one writer of the engine's settings):
- *   Mod Menu (FUNC+TRIG twice, pvbase) > PERFORM opens the page, the only place the
+ *   Mod Menu > PERFORM opens the page, the only place the
  *   mod takes keys (ev_key, after pvpunch's FX mode, before the SEQUENCER
  *   page; both are closed while it is open: docs/findings/perform.md).
  *   On the page:
@@ -49,6 +49,7 @@
  *   not saved (the kit saves the sound). */
 #include "target/dn1_144.h"
 #include "base/pv.h"
+#include "base/overlay.h"
 #include "perform/perform.h"
 #include "base/assert.h"
 
@@ -99,6 +100,7 @@ unsigned char perform_mode, perform_scope, perform_fade;   /* fade: steps */
 unsigned char perform_armed1;           /* DROP: the scene that fires on the next bar + 1 */
 unsigned perform_fires;                 /* evidence */
 static int ready, selecting, swallow_no_release;
+static int func_held;                   /* FUNC is down */
 static unsigned char last_popup, toast_arm;
 static unsigned short stock_trigs;      /* trig keys whose press went to stock PTN/BANK */
 static int dirty;                       /* the page changed: a redraw while it is shown */
@@ -477,6 +479,8 @@ int perform_key(void *brain, void *ev)
     (void)brain;
     if (!ready)
         init();
+    if (id == PV_KEY_FUNC && !repeat)
+        func_held = press;              /* on the page or not: a release is never missed */
     if ((id == KEY_PTN || id == KEY_BANK) && !repeat)
         selecting = press ? selecting | (1 << (id - KEY_PTN)) : selecting & ~(1 << (id - KEY_PTN));
     if (!perform_on) {
@@ -550,7 +554,7 @@ static int detents(int n, int d)
 static void level_turn(int d)
 {
     int f, k;
-    if (pv_func_held) {                 /* the DROP fade, a step a detent */
+    if (func_held) {                 /* the DROP fade, a step a detent */
         if ((k = detents(ENC_LEVEL, d)) != 0) {
             f = perform_fade + k;
             perform_fade = (unsigned char)(f < 0 ? 0 : f > FADE_MAX ? FADE_MAX : f);
@@ -574,7 +578,7 @@ int perform_enc(void *brain, void *ev)
     dirty = 1;
     if (perform_view == VIEW_LIST && (n == ENC_LEVEL || n == perform_slot + 1)) {
         if ((k = detents(n, d)) != 0)
-            list_scroll(pv_func_held ? k * LIST_ROWS : k);
+            list_scroll(func_held ? k * LIST_ROWS : k);
     } else if (n == ENC_LEVEL && perform_view != VIEW_SETUP)
         level_turn(d);
     else if (perform_view == VIEW_MACRO && held1) {   /* trig n held: scene n's value, from the knob's */
@@ -692,6 +696,7 @@ void perform_tick(void *ctrl)
 {
     if (!ready)
         init();
+    pv_popup = (unsigned char)(perform_on && pv_popup_up());    /* read only on the page */
     pattern_tick();
     step_tick();
     if (perform_on) {
@@ -710,7 +715,7 @@ void perform_tick(void *ctrl)
     }
 }
 
-/* a track key held: the page takes it (pvbase's pv_hold would anyway) */
+/* a track key held: the page takes it (no Mod Menu over it) */
 int perform_hold(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;
@@ -922,7 +927,7 @@ void perform_draw(void *bmp, void *ctrl)
         pv_popup_restore(bmp);
 }
 
-/* ---- the trig keys' LEDs (UI task, pvbase's LED frame) -------------------- */
+/* ---- the trig keys' LEDs (UI task, core-dn1's LED frame) ------------------ */
 void perform_leds(void *mgr)
 {
     int k, mode, colour, dark;
@@ -951,8 +956,8 @@ static void menu_open(void *brain, void *ev, int track)
     (void)brain; (void)ev; (void)track;
     if (!ready)
         init();
-    if (seqpage_is_open())
-        seqpage_close();
+    if (PV_HAVE(seqpage_is_open) && seqpage_is_open())
+        seqpage_close();                /* dulcarnon's SEQUENCER page */
     perform_on = 1;
     perform_view = VIEW_MACRO;
     held1 = 0;

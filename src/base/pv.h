@@ -33,6 +33,17 @@
 extern int32_t core_menu_show(int32_t track);   /* -> 1 opened at its root, 0 no entries */
 extern int32_t core_menu_shown(void);           /* -> 1 while it (or a submenu) is open */
 
+/* A weak import (mod.json "weak") that no mod provides resolves to core's core_zero
+ * (elekloader's docs/FORMAT.md). gcc takes two declared symbols for two addresses and
+ * folds the compare, even for weak ones: the asm hides where sym points. */
+extern const unsigned char core_zero[];
+static inline int pv_have(const void *sym)
+{
+    __asm__("" : "+r"(sym));
+    return sym != (const void *)core_zero;
+}
+#define PV_HAVE(sym) pv_have((const void *)(sym))
+
 #define PV_TRACKS SQ_TRACKS             /* synth 0-3, MIDI 4-7 */
 #define PV_SYNTH SQ_AUDIO
 #define PV_VOICES 8
@@ -43,8 +54,43 @@ extern int32_t core_menu_shown(void);           /* -> 1 while it (or a submenu) 
 typedef char pv_clock_layout[sizeof(struct live_clock) == sizeof(struct sq_clock) ? 1 : -1];
 #define PV_CLOCKS ((const struct live_clock *)sq_clock)
 
-int pv_playing(void);
-int pv_stopped(void);                   /* STOP (a pause is neither) */
+static inline int pv_playing(void)
+{
+    return fw_transport == 1;
+}
+
+static inline int pv_stopped(void)      /* STOP (a pause is neither: 2, the playheads kept) */
+{
+    return fw_transport == 0;
+}
+
+static inline int pv_track(void)        /* the active synth track, 0..3 */
+{
+    int t = fw_active_track;
+    return (t >= 0 && t < 4) ? t : 0;
+}
+
+/* stock's views (1.44): the key dispatcher's view list, its sentinel's nodes {prev, next, view} */
+#define PV_VIEW_LIST 0x41a0a7f4u
+#define PV_SOUND_VT  0x401a6a04u        /* SoundSetupMenuView's vtable, at a node's view - 0x38 */
+#define PV_VIEWS_MAX 8u                 /* the list held 1-2 views in every state probed; room */
+
+/* -> 1 while stock's SOUND menu (FUNC+TRIG) is in the view list (a submenu or FUNC's own
+ * view may be above it): the walk stops at the sentinel, or at PV_VIEWS_MAX views (a list
+ * we do not know: no) */
+static inline int pv_sound_menu_up(void)
+{
+    const volatile unsigned *node = (const volatile unsigned *)PV_VIEW_LIST;
+    unsigned i;
+    for (i = 0; i < PV_VIEWS_MAX; i++) {
+        node = (const volatile unsigned *)node[1];
+        if ((unsigned)node == PV_VIEW_LIST)
+            return 0;
+        if (*(const volatile unsigned *)(node[2] - 0x38) == PV_SOUND_VT)
+            return 1;
+    }
+    return 0;
+}
 
 /* ---- the register (a descriptor through a table) ---- */
 
@@ -136,17 +182,8 @@ extern const struct pv_section *const pv_sections[];
 void seqpage_open(int section);         /* page key 0..5; not installed: the first installed */
 void seqpage_close(void);
 int seqpage_is_open(void);
-int pv_sound_menu_up(void);             /* stock's SOUND menu (FUNC+TRIG) is up: pvbase.c */
-extern unsigned char pv_popup;          /* cached once per UI tick: pv_popup_up() */
-int pv_popup_up(void);                  /* stock's PTN/BANK modal popup (0x401c68dc) is up */
-int pv_popup_save(void *bmp);           /* save the popup box from bmp if up; -> 1 saved */
-void pv_popup_restore(void *bmp);       /* composite the saved popup box back onto bmp */
-int pv_toast_up(void);                  /* stock's top-bar toast timer (0x41a5b6ee) is nonzero */
-int pv_toast_save(void *bmp);           /* save stock's top bar (y 54..63) if toast up; -> 1 */
-void pv_toast_restore(void *bmp);       /* composite stock's top bar back onto bmp */
 extern int pv_func_held;                /* FUNC is down */
 extern const char *const pv_pc[12];     /* pitch-class names */
-int pv_track(void);                     /* the active synth track, 0..3 */
 void pv_redraw(void);
 
 typedef void (*fillrect_t)(void *bmp, int x0, int y0, int x1, int y1, int colour);

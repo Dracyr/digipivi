@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* pvpunch: 16 performance effects on the trig keys (src/punch.c) on
- * pvbase's fire filters (src/pv.h; docs/findings/punch.md).
+ * seq-events' fire filters (docs/findings/punch.md).
  *
- * Interrupt level (pvbase's step fires, every track): the handlers of
+ * Interrupt level (seq-events' step fires, every track): the handlers of
  *   ev_fire_step, ev_fire_trig, ev_fire_cond, ev_fire_notes, ev_fire_vel and
  *   ev_fire_locks. They read the transport and call punch.c, nothing else;
  *   while stopped they reset the engine and change nothing.
  * UI task (the one writer of punch_want and punch_conf):
- *   Mod Menu "PUNCH FX" (FUNC+TRIG twice, pvbase) turns FX mode on.
+ *   Mod Menu "PUNCH FX" turns FX mode on.
  *   punch_key (ev_key, before the SEQUENCER page), in FX mode:
  *     trig n held           effect n while held, on the tracks in play
  *     FUNC + trig n         latch / release effect n
@@ -29,8 +29,8 @@
  *   punch_hold (ev_hold): a track key held alone (core-dn1
  *     counts a hold only when no other key went down since it did: a hold
  *     that pressed an effect stays a one-off pick) leaves FX mode, latches
- *     playing on (pvbase's pv_hold, last, then takes the hold: the Mod Menu
- *     is FUNC+TRIG twice).
+ *     playing on (with dulcarnon on core-dn1 5.4-pv1 the hold then opens
+ *     nothing: the Mod Menu is FUNC+TRIG twice).
  *   punch_tick (ev_tick): a pattern change releases the latches (the mask
  *     stays); a change of what the screen shows asks for a redraw.
  *   punch_draw (ev_draw, after the SEQUENCER page): FX mode's screen: the 8
@@ -48,6 +48,7 @@
  *     play. MIDI: white while T1-T4 address the MIDI tracks (as stock's). */
 #include "target/dn1_144.h"
 #include "base/pv.h"
+#include "base/overlay.h"
 #include "punch/punch.h"
 #include "base/assert.h"
 
@@ -348,6 +349,7 @@ void punch_tick(void *ctrl)
     unsigned now;
     if (!ready)
         init();
+    pv_popup = (unsigned char)(punch_mode && pv_popup_up());    /* read only in FX mode */
     pattern_tick();
     if (quant_shown)
         quant_shown--;
@@ -544,7 +546,7 @@ void punch_draw(void *bmp, void *ctrl)
         pv_popup_restore(bmp);
 }
 
-/* ---- the key LEDs (UI task, pvbase's LED frame) ------------------------- */
+/* ---- the key LEDs (UI task, core-dn1's LED frame) ----------------------- */
 static void led(void *mgr, int id, int colour)
 {
     ((ledset_fn)DN_LED_SET)(mgr, id, colour == DN_LED_OFF ? DN_LED_MODE_OFF : DN_LED_MODE_ON, colour);

@@ -555,8 +555,8 @@ PD_STUB = r"""
 extern const struct pv_register tur_register;
 struct sq_clock sq_clock[SQ_TRACKS];
 uint8_t *volatile fw_pattern, *volatile fw_project;
-int pv_playing(void) { return 0; }
-int pv_stopped(void) { return 1; }
+volatile uint32_t fw_transport;
+volatile int32_t fw_active_track;
 int32_t sq_track_info(int32_t t, struct sq_track *out, uint32_t size) { (void)t; (void)out; (void)size; return -1; }
 uint64_t sq_stored(int32_t t) { (void)t; return 0; }
 void sq_rearm(uint32_t tracks) { (void)tracks; }

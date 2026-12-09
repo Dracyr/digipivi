@@ -5,7 +5,7 @@
  "category": "Sequencer",
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
- "description": "Macros and scenes over the synth tracks' sound parameters and the global FX, applied every audio block on top of what the pattern plays, before the stock controllers and LFOs; the kit is never written (needs pvbase). Mod Menu (FUNC+TRIG twice) > PERFORM opens its page, the only place it takes keys: A-H are 8 macros, push one for its setup, laid out as the stock MODULATION SETUP (4 destinations from a list of the stock controller destinations and the FX by name, previewed as you scroll; T1-T4 pick the track; E-H depths; LEVEL the macro). The trig keys hold 16 scenes, each a value for any of the macros: hold a trig key and turn A-H to set its scene's values (push one to clear it); a trig key puts its scene on B (JUMP) or arms it for the next bar (DROP, YES switches); LEVEL fades each macro from its knob to B's value (FUNC + LEVEL: DROP's fade in steps, from the scene it leaves). Trig + NO clears a scene. LEVEL push: B global or per pattern. The scenes, the destinations and B are saved with the project; the knobs are live. Needs core-dn1 5.4-pv1 (pvbase's) and seq-events.",
+ "description": "Macros and scenes over the synth tracks' sound parameters and the global FX, applied every audio block on top of what the pattern plays, before the stock controllers and LFOs; the kit is never written. Mod Menu > PERFORM opens its page, the only place it takes keys: A-H are 8 macros, push one for its setup, laid out as the stock MODULATION SETUP (4 destinations from a list of the stock controller destinations and the FX by name, previewed as you scroll; T1-T4 pick the track; E-H depths; LEVEL the macro). The trig keys hold 16 scenes, each a value for any of the macros: hold a trig key and turn A-H to set its scene's values (push one to clear it); a trig key puts its scene on B (JUMP) or arms it for the next bar (DROP, YES switches); LEVEL fades each macro from its knob to B's value (FUNC + LEVEL: DROP's fade in steps, from the scene it leaves). Trig + NO clears a scene. LEVEL push: B global or per pattern. The scenes, the destinations and B are saved with the project; the knobs are live. Needs core-dn1 4.2 and seq-events.",
  "device": "digitone-mk1",
  "os": "1.44",
  "sources": [
@@ -84,13 +84,16 @@
  ],
  "requires": [
   "core",
-  "seq-events",
-  "pvbase"
+  "seq-events"
  ],
  "resources": {
   "names": [
    "projdata:PVPF"
   ],
   "core": "4.2"
- }
+ },
+ "weak": [
+  "seqpage_is_open",
+  "seqpage_close"
+ ]
 }

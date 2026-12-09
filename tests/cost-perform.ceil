@@ -8,6 +8,7 @@ perform_block 10950    # 9122 with all 8 voices sounding when the plan is redone
 perform_key    9860    # 8216 (21206 with scenes of locks): a key on the PERFORM page; a scene jumped to compiles
 perform_enc   10700    # 8908 (208 before a turn could compile): a turn; one that edits a scene (a trig held) or
                        # ends a fade (the fader, A cleared) compiles
-perform_tick    245    # 202: the UI tick (a pattern change, DROP on the switch step)
+perform_tick    485    # 404 (was 202): the UI tick (a pattern change, DROP on the switch step; +stock's
+                       # popup on the page, pvbase's check before pvperform stood alone)
 perform_draw   3830    # 3194: the page (firmware draws not counted)
 perform_leds   2070    # 1408 (1724 with RECORD): the trig keys (scenes)

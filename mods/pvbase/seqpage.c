@@ -91,12 +91,6 @@ void pv_redraw(void)
     dirty = 1;
 }
 
-int pv_track(void)
-{
-    int t = fw_active_track;
-    return (t >= 0 && t < 4) ? t : 0;      /* synth tracks only */
-}
-
 static void acc_reset(void)
 {
     int i;
