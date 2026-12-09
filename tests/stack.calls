@@ -2,36 +2,34 @@
 # the mods contribute to table T (through their data), T@i only word i of each entry's struct;
 # data:MOD:SYM, the functions SYM's data points to; fn:MOD:NAME, one function; fw, a firmware
 # call (outside the bound). A new indirect call fails the check until it is listed here.
-# pv_register's words (src/base/pv.h struct pv_register): 0 buf, 1 len, 2 builds, 3 use, 4 pending,
-# 5 note, 6 pitch, 7 baked. pv_rhythm's: 0 on.
-pvbase:seqp_draw        fw table:pv_sections    # FILLRECT, TEXTF, TEXTBOX; a section's draw, title, slots
-pvbase:seqp_enc         table:pv_sections
-pvbase:seqp_key         table:pv_sections
-pvbase:seqp_tick        table:pv_sections
-pvbase:seqpage_close    table:pv_sections
-pvbase:seqp_leds        fw                      # the LED manager
-pvbase:draw_clus        fw                      # FILLRECT
-pveuclid:loop_of        table:pv_register@0 table:pv_register@1
-pveuclid:init           data:pveuclid:pd
-pveuclid:cells          fw
-pveuclid:draw_pattern   fw
-pveuclid:euclid_draw    fw
-pveuclid:part_title     fw
-pveuclid:euc_ev_tick    data:pveuclid:pd
-pveuclid:euc_freeze     table:pv_register@5 table:pv_register@6 table:pv_register@7 fw    # trig set/clear
-pveuclid:euc_led_trig   fw
-pveuclid:euc_part_rows  table:pv_register@4
-pveuclid:euc_pd_loaded  data:pveuclid:pd
-pveuclid:euc_set        table:pv_register@3
-pveuclid:euc_snapshot   table:pv_register@4
-pveuclid:shown_past     table:pv_register@4
-pveuclid:euc_tick       table:pv_register@1 table:pv_register@2
-pvturing:init           data:pvturing:pd
-pvturing:tur_ev_notes    table:pv_rhythm
-pvturing:shift_draw     fw
-pvturing:tur_ev_tick    data:pvturing:pd
-pvturing:tur_pd_loaded  data:pvturing:pd
-pvturing:tur_use        fn:pvturing:entropy
+# The rhythm reads the register through struct euc_reg (src/base/reg.h): shift.c's tur_reg.
+dulcarnon:seqp_draw        fw data:dulcarnon:pv_sections    # FILLRECT, TEXTF, TEXTBOX; a section's draw, title, slots
+dulcarnon:seqp_enc         data:dulcarnon:pv_sections
+dulcarnon:seqp_key         data:dulcarnon:pv_sections
+dulcarnon:seqp_tick        data:dulcarnon:pv_sections
+dulcarnon:seqpage_close    data:dulcarnon:pv_sections
+dulcarnon:seqp_leds        fw                      # the LED manager
+dulcarnon:draw_clus        fw                      # FILLRECT
+dulcarnon:loop_of        fn:dulcarnon:tur_buf fn:dulcarnon:tur_len
+dulcarnon:euc_setup      data:dulcarnon:euc_pdb
+dulcarnon:cells          fw
+dulcarnon:draw_pattern   fw
+dulcarnon:euclid_draw    fw
+dulcarnon:part_title     fw
+dulcarnon:euc_ev_tick    data:dulcarnon:euc_pdb
+dulcarnon:euc_freeze     fw    # trig set/clear
+dulcarnon:euc_led_trig   fw
+dulcarnon:euc_part_rows  fn:dulcarnon:pending
+dulcarnon:euc_pd_loaded  data:dulcarnon:euc_pdb
+dulcarnon:euc_set        fn:dulcarnon:tur_use
+dulcarnon:euc_snapshot   fn:dulcarnon:pending
+dulcarnon:shown_past     fn:dulcarnon:pending
+dulcarnon:euc_tick       fn:dulcarnon:tur_len fn:dulcarnon:tur_builds
+dulcarnon:tur_setup      data:dulcarnon:tur_pdb
+dulcarnon:shift_draw     fw
+dulcarnon:tur_ev_tick    data:dulcarnon:tur_pdb
+dulcarnon:tur_pd_loaded  data:dulcarnon:tur_pdb
+dulcarnon:tur_use        fn:dulcarnon:timer_entropy
 pvpunch:punch_leds      fw                      # the LED manager
 pvpunch:punch_draw      fw                      # FILLRECT, TEXTF: FX mode's screen
 pvpunch:outline         fw

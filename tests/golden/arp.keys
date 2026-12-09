@@ -1,6 +1,6 @@
 # The arpeggiator (FUNC + SYN1) on generated trigs: their notes join the
-# arp's held notes for the trig's length; then PTCH WALK (a set line: skipped
-# without pvturing) and the register's melody too.
+# arp's held notes for the trig's length; then PTCH WALK (a set line) and the
+# register's melody too.
 include tests/golden/_open.keys
 turn A +4
 await screen

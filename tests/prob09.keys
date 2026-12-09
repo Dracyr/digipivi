@@ -5,7 +5,7 @@
 # (tools/runkeys.py), and tools/livecheck.py for the fires.
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 turn A +4
 await screen
 tap FLTR

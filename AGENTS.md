@@ -35,28 +35,35 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `bactmacro`) or 4.2 (`pveuclid`, `pvturing`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; pvbase needs 5.4-pv1 (the Mod Menu's key), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `bactmacro`) or 4.2 (`dulcarnon`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; on 5.4-pv1 dulcarnon has the Mod Menu's key (weak imports), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
-The sequencer: five mods, 0.12 (continuing leuclid 0.9's numbering; split
-from it: docs/plans/split.md, docs/findings/split.md), each working without
-the others, each with its Mod Menu entry:
+The sequencer: three mods, 0.12 (continuing leuclid 0.9's numbering;
+docs/plans/split.md, docs/findings/split.md), each standalone, none
+declaring a table (TELOS's store refuses a mod that does: E7), each with its
+Mod Menu entries. Every one loads from TELOS's store on a build with
+seq-events flashed.
 
-- `mods/pvbase`: on seq-events' step fire (its events: generators, then
-  effects, every track; its step clocks `sq_clock` and the pattern's facts
-  `sq_track_info`, `sq_stored`: docs/plans/upstream.md) and core-dn1's key
-  LEDs and audio-block parameters, the SEQUENCER page frame (section keys: open one green, installed ones blue;
-  a turned knob's full name and value in the title bar, as stock's
-  `Frequency=105.50`: docs/findings/seqpage.md, "The parameter popup"), and
-  the Mod Menu's key: FUNC+TRIG twice (over stock's SOUND menu, back with
-  FUNC+TRIG again; a track key held alone opens nothing): docs/findings/menukey.md.
-- `mods/pveuclid` (EUCLID SEQ in the Mod Menu): the rhythm, `src/rhythm/rhythm.c`: pv.wtf-style
-  parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
-  EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, firing trigs
-  blue and silenced ones dark; EUCLID and SPLIT sections.
-- `mods/pvturing` (TURING MACHINE): a live Turing-style register and its
-  melody, `src/turing/turing.c`: PTCH OFF/TUR/WALK/TUR+/WALK+ (TUR, WALK: a rhythm's
+- `mods/dulcarnon` (EUCLID SEQ and TURING MACHINE), on seq-events' step
+  fire (its events: generators, then effects, every track; its step clocks
+  `sq_clock` and the pattern's facts `sq_track_info`, `sq_stored`:
+  docs/plans/upstream.md) and core-dn1's key LEDs:
+  - the SEQUENCER page frame (`seqpage.c`; section keys: open one green,
+    the others blue; a turned knob's full name and value in the title bar,
+    as stock's `Frequency=105.50`: docs/findings/seqpage.md, "The parameter
+    popup");
+  - the Mod Menu's key (`base.c`): on 5.4-pv1, FUNC+TRIG twice (over
+    stock's SOUND menu, back with FUNC+TRIG again; a track key held alone
+    opens nothing): docs/findings/menukey.md; on another core (its
+    `core_menu_show` a weak import that resolves to `core_zero`: `PV_HAVE`)
+    a held track key opens it, as core has it;
+  - the rhythm (`euclid.c`, `sec_euclid.c`), `src/rhythm/rhythm.c`: pv.wtf-style
+    parts (splits in the UI, layers in BOOL), SPLT1-4/BOOL1-4, sources
+    EUC/SR/TRK (SPLT1 by default), DENS in pulses, CLUS, freeze, firing trigs
+    blue and silenced ones dark; EUCLID and SPLIT sections;
+  - the register (`shift.c`, `sec_turing.c`): a live Turing-style register and its
+    melody, `src/turing/turing.c`: PTCH OFF/TUR/WALK/TUR+/WALK+ (TUR, WALK: a rhythm's
   trigs, or every trig on a track with none; +: every trig), WALK back to
   the root as the pattern restarts (master length; INF never), in the
   keyboard's key (SCALE, ROOT; NOTE the octave), RNGE up from the root or below it
@@ -88,12 +95,16 @@ as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or RE
 unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
-The shop release (`make shop`): `mods/dulcarnon`, pvbase + pveuclid +
-pvturing as one mod (`tools/combine.py`) on elekloader's core-dn1 5.4, so without
-the Mod Menu's key (a held track key opens it), beside `mods/bactmacro` (BACT
-MACROS: BC and AT of tracks 1-4 as 8 macros); `EMU_SET=shop` tests it.
+The shop release (`make shop`): the release's own `dulcarnon` file on
+elekloader's core-dn1 5.4, so without the Mod Menu's key (a held track key
+opens it), beside `mods/bactmacro` (BACT MACROS: BC and AT of tracks 1-4 as 8
+macros); `EMU_SET=shop` tests it.
 
-Their interface is `src/base/pv.h` (tables pvbase declares). `tests/harness/live.c` is a
+What they share is `src/base/pv.h` (constants, the transport, the active
+track) and `src/base/overlay.h` (stock's popups over a mod page: a copy per
+mod, as a shared global would clash between mods). A key script's
+`include tests/_menu.keys` holds a track key instead where FUNC+TRIG twice
+opens nothing (`tools/keyscript.py`, `menu_by_keys`). `tests/harness/live.c` is a
 facade with leuclid 0.9's API over the two engines, for the host tests. The
 0.9 history: docs/findings/seqpage08.md, seqpage09.md, plocks.md.
 
@@ -116,12 +127,12 @@ python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch, punch, perform), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # the release image: core + pvbase + pvturing + pvpunch + pvperform + pveuclid -> out/dn144-pv-0.12.syx
+make release  # the release image: core + dulcarnon + pvpunch + pvperform -> out/dn144-pv-0.12.syx
               # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
-EMU_SET=rhythm make emu       # one combination: base, rhythm (+pveuclid), pitch (+pvturing), punch (+pvpunch),
-                              # perform (+pvperform), pv (all; default), remote (pvremote alone), macro (bactmacro alone), shop
+EMU_SET=punch make emu        # one set: pv (all; default), punch (pvpunch alone), perform (pvperform alone),
+                              # remote (pvremote alone), macro (bactmacro alone), shop
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
@@ -152,7 +163,7 @@ input, `await screen` (it changed, then held still 250 ms), `await leds`,
 `await still` (nothing changed for 250 ms: a key that shows nothing),
 `await hold` (the firmware's hold repeat: the Mod Menu, a grid: stories move
 through it with RIGHT, a tile each, stopping at the last), `await mem SYM OP V`
-(RAM at a map symbol, e.g. `pvbase:open_`, `sw_shown`, or `fw:title`, the
+(RAM at a map symbol, e.g. `dulcarnon:open_`, `sw_shown`, or `fw:title`, the
 stock header's title timer), `await fire T [S]`, `await ticks N`; each fails
 the run after 5 s, saying what it saw. Key lines have no after-time (each
 key is waited for at the UI's dispatch). While the sequencer plays, wait in

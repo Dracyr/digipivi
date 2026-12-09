@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=$1 server=$2 repo=$3
-ver=$(python3 -c 'import json; print(json.load(open("mods/pvbase/mod.json"))["version"])')
-[[ $tag == "v$ver" ]] || { echo "tag $tag is not v$ver (mods/pvbase/mod.json)" >&2; exit 2; }
+ver=$(python3 -c 'import json; print(json.load(open("mods/dulcarnon/mod.json"))["version"])')
+[[ $tag == "v$ver" ]] || { echo "tag $tag is not v$ver (mods/dulcarnon/mod.json)" >&2; exit 2; }
 for f in out/dist/*; do
   case $f in *.elemod|*/SHA256SUMS|*/NOTES.md|*/RESOURCES.md|*/resources.json) ;; *) echo "refusing to publish $f" >&2; exit 2 ;; esac
 done

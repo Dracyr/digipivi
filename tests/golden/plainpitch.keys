@@ -1,10 +1,10 @@
-# The register's melody on the track's own trigs, no rhythm (pvturing alone
-# works too): SHIFT REG PTCH WALK on track 1 of the factory pattern (its trigs
-# on steps 6 and 16); with no rhythm on the track each trig that fires plays
-# the register's note. With pveuclid installed EUCL stays off.
+# The register's melody on the track's own trigs, no rhythm: SHIFT REG PTCH
+# WALK on track 1 of the factory pattern (its trigs on steps 6 and 16); with
+# no rhythm on the track each trig that fires plays the register's note. EUCL
+# stays off.
 include tests/golden/_open.keys
 tap SYN2
-await still                 # pvturing alone opens on SHIFT REG: no change
+await still
 snap shift-reg
 turn A +4
 await screen

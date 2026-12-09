@@ -51,9 +51,10 @@ CALLER = 64
 
 
 def sites():
-    ver = json.load(open(os.path.join(ROOT, 'mods', 'pvbase', 'mod.json')))['version']
+    ver = json.load(open(os.path.join(ROOT, 'mods', 'dulcarnon', 'mod.json')))['version']
     out = []
     files = glob.glob(os.path.join(ROOT, 'out', 'pv*-%s.elemod' % ver)) + \
+        glob.glob(os.path.join(ROOT, 'out', 'dulcarnon-%s.elemod' % ver)) + \
         glob.glob(os.path.join(ROOT, 'out', 'seq-events-*-os1.44.elemod'))
     for f in files + sorted(glob.glob(os.path.join(ROOT, 'out', 'core-*-os1.44.elemod')))[-1:]:  # the newest: the build's
         for st in json.load(open(f))['sites']:

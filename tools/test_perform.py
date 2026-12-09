@@ -3,7 +3,7 @@
 
     python3 tools/test_perform.py
 
-Drives perform_apply the way pvbase's audio-block event does (src/pv.h): 8 voices x 79
+Drives perform_apply the way core-dn1's audio-block event does: 8 voices x 79
 parameter words and the global FX record after them, a voice -> track table, one call per
 block, the block refilled from the pattern's values before each (the firmware rebuilds it
 from its smoothing every block). Also cross-compiles perform.c for the ColdFire

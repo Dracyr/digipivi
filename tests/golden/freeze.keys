@@ -1,7 +1,7 @@
 # Freeze: FUNC held while turning EUCL off asks FREEZE TO TRIGS?; NO keeps
 # it on; asked again, YES writes the loop (and its melody) into the track's
 # trigs and turns EUCL off, so the track plays them as a plain sequence.
-# PTCH WALK as a set line (skipped without pvturing: generated trigs then play
+# PTCH WALK as a set line (skipped without dulcarnon: generated trigs then play
 # the track's NOTE, and the frozen trigs keep the steps' own notes)
 set 0 PITCH 2
 include tests/golden/_open.keys

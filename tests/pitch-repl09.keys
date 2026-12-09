@@ -14,14 +14,14 @@ set 0 PITCH 2
 set 0 ON 1
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 tap SYN2
-await mem pvbase:section == 2
+await mem dulcarnon:section == 2
 turn A +8
 await screen
 snap page-repl
 tap NO
-await mem pvbase:open_ == 0
+await mem dulcarnon:open_ == 0
 tap PLAY
 steps 120
 snap playing

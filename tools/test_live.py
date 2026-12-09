@@ -10,7 +10,7 @@ Each scenario also has a stored trig pattern (the step words the gate reads),
 which changes while playing (live recording): parts with source TRK play it.
 Also the seed (taken at the first ON), NOTE (the octave) and the keyboard (the key),
 the master length (WALK's anchor) and a stop,
-and the split mods' project blocks on the host (pveuclid, pvturing glue).
+and dulcarnon's project blocks on the host (euclid.c, shift.c).
 Also cross-compiles live.c + parts.c + gen.c for the ColdFire.
 """
 import ctypes
@@ -552,7 +552,6 @@ def check_seed_note(g, fails):
 
 PD_STUB = r"""
 #include "base/pv.h"
-extern const struct pv_register tur_register;
 struct sq_clock sq_clock[SQ_TRACKS];
 uint8_t *volatile fw_pattern, *volatile fw_project;
 volatile uint32_t fw_transport;
@@ -560,9 +559,6 @@ volatile int32_t fw_active_track;
 int32_t sq_track_info(int32_t t, struct sq_track *out, uint32_t size) { (void)t; (void)out; (void)size; return -1; }
 uint64_t sq_stored(int32_t t) { (void)t; return 0; }
 void sq_rearm(uint32_t tracks) { (void)tracks; }
-const struct pv_register *const pv_register[2] = { &tur_register, 0 };
-extern const struct pv_rhythm euc_rhythm;
-const struct pv_rhythm *const pv_rhythm[2] = { &euc_rhythm, 0 };
 int seqpage_open_calls;
 void seqpage_open(int k) { (void)k; seqpage_open_calls++; }
 void pv_redraw(void) {}
@@ -570,8 +566,8 @@ void pv_redraw(void) {}
 
 
 def check_pd_split(fails):
-    """The split mods' project blocks (pveuclid 'PVEU', pvturing 'PVTU'; src/pdblock.h) on the
-    host: versions 2 and 3, sparse, never EP_LEN; a seed rolled at ON is in pvturing's block;
+    """dulcarnon's project blocks (the rhythm's 'PVEU', the register's 'PVTU'; src/pdblock.h) on
+    the host: versions 2 and 3, sparse, never EP_LEN; a seed rolled at ON is in the register's block;
     a round trip restores both; a version 1 'PVEU' (0.11) loads onto 0.11's defaults (SPLT4);
     another version is not read (an older 'PVTU' neither)."""
     import re
@@ -593,7 +589,7 @@ def check_pd_split(fails):
              '-Wno-void-pointer-to-int-cast', '-Wno-int-to-void-pointer-cast']
     sdk = os.path.join(here, '..', 'ref', 'elekloader', 'elekloader', 'sdk', 'include')   # core3.h
     subprocess.check_call([os.environ.get('CC', 'cc'), '-O2', '-Wall', '-Werror', '-shared', '-fPIC', '-I', SRC, '-I', sdk, '-o', out] + defs +
-                          [stub, os.path.join(mods, 'pveuclid', 'glue.c'), os.path.join(mods, 'pvturing', 'glue.c')] +
+                          [stub, os.path.join(mods, 'dulcarnon', 'euclid.c'), os.path.join(mods, 'dulcarnon', 'shift.c')] +
                           [os.path.join(ROOT, f) for f in ENGINE_FILES])
     h = ctypes.CDLL(out)
     for f in ('euc_get', 'euc_get_part', 'tur_get'):
@@ -635,7 +631,7 @@ def check_pd_split(fails):
     if int.from_bytes(bytes(eu)[:4], sys.byteorder) != 8 or int.from_bytes(bytes(tu)[:4], sys.byteorder) != 8:
         fails.append('pd split: fresh variable lengths not 8')
     h.euc_set(0, EP['DENS'], 96)
-    h.euc_set(1, EP['ON'], 1)                   # takes a seed (through pv_register's use)
+    h.euc_set(1, EP['ON'], 1)                   # takes a seed (through tur_reg's use)
     h.euc_set(3, EP['MODE'], 1)
     h.euc_set_part(2, 1, EPP['DENS'], -40)
     h.euc_set(0, EP['LEN'], 16)                 # never saved

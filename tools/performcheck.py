@@ -5,9 +5,9 @@ the engine (src/perform.c).
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/performcheck.py FOLDER SCRIPT [--png DIR]
         [--every N] [--kit-back] [--expect-writes]
 
-FOLDER: a settled fwcheck work folder of a build with pvperform (the release, or pvbase +
-pvperform). SCRIPT: a key script (tools/keyscript.py). Every Nth audio block (default 15,
-~100 a second) the tool takes, at the entry of perform_block (pvbase's ev_render_params), the
+FOLDER: a settled fwcheck work folder of a build with pvperform (the release, or pvperform
+alone). SCRIPT: a key script (tools/keyscript.py). Every Nth audio block (default 15,
+~100 a second) the tool takes, at the entry of perform_block (core-dn1's ev_render_params), the
 block's words as the firmware smoothed them (8 voices and the FX record, 79 each), the voice
 -> track table, and the fader, the knobs and the glide state in RAM; and at the controller
 stage the site's tail jump enters (0x4009c078), the words as pvperform left them; and which
@@ -23,7 +23,7 @@ change the glue did not compile would play stale values.
 A skipped voice must not be heard: its peak after the amp envelope, in this interrupt's mix
 and the two that use the block's words (the filter and the envelope run a block behind, the
 second CPU's render two), stays below -90 dB of full scale.
-So the check holds the mod's integration to the engine: the words pvbase passes, the voice
+So the check holds the mod's integration to the engine: the words core-dn1 passes, the voice
 -> track table, the FX record's place, a compiled list in step with the settings (a stale
 one plays other values), and no other code touching the words between. Per snap it prints
 the page's state, track 1's first voice's words where something is routed, and

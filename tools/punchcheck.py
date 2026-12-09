@@ -3,10 +3,10 @@
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/punchcheck.py FOLDER [SCENARIO ...] [--json DIR]
 
-FOLDER: a settled fwcheck work folder of a build with pvpunch (the release, or pvbase +
-pvpunch). Per scenario a fresh session: MIDI track 5 (t 4) gets note trigs on steps 0 4 8 12
+FOLDER: a settled fwcheck work folder of a build with pvpunch (the release, or pvpunch
+alone). Per scenario a fresh session: MIDI track 5 (t 4) gets note trigs on steps 0 4 8 12
 (notes 60 62 64 65, 16 steps) and MIDI channel 1 (the factory's MIDI tracks are off: no
-note-ons); PLAY once pvbase has read that (two UI ticks); 12 steps later the scenario's
+note-ons); PLAY once seq-events has read that (two UI ticks); 12 steps later the scenario's
 effects go on (punch_want, the track mask tracks 1 and 5, its settings: written as the UI
 task would), off 21 steps after; STOP 9 steps after that (~2, 3.5, 1.5 s at the factory's
 90 BPM; counted in steps, so every run's window holds the same steps).
@@ -15,7 +15,7 @@ plays, the synth event (notes, velocity, locks), the MIDI payload (notes, veloci
 MIDI engine's messages (0x400f3e70).
 
 The model replays the recorded real steps through the host build of punch.c
-(tools/test_punch.py), with punch_want changed when the run changed it and pvbase's part
+(tools/test_punch.py), with punch_want changed when the run changed it and seq-events' part
 in between (a generated trig plays the track's NOTE; a forced condition asks with
 probability 100; velocity clamped). The run must match it: the step read at every fire of
 every track; track 1's synth events (read step, notes, velocity, our locks); track 5's MIDI
@@ -135,7 +135,7 @@ def run(folder, sym, name, want):
                      'vel': list(rd(tr + 0x80, 64)), 'def': list(rd(tr + 0x3c0, 3)), 'root': rd(tr + 0x3cb, 1)[0],
                      'len': struct.unpack('>h', rd(tr + 0x3c5, 2))[0], 'cond': list(rd(tr + 0x140, 64)),
                      'prob': rd(tr + 0x3c8, 1)[0]}
-    keyscript.run(s, sym, 'await ticks 2\ntap PLAY')     # pvbase has read the track's new data
+    keyscript.run(s, sym, 'await ticks 2\ntap PLAY')     # seq-events has read the track's new data
     play = s.ms
     keyscript.run(s, sym, 'steps %d' % ON_STEPS)
     on = s.ms
@@ -196,7 +196,7 @@ def model(g, rec, name):
         notes = None
         if fire and (w2 & 1):
             raw = bytes(tr['notes'][8 * read:8 * read + 8])
-            if not (word & 1):          # generated: pvbase gives it the track's NOTE
+            if not (word & 1):          # generated: seq-events gives it the track's NOTE
                 raw = bytes([tr['def'][0]] + [0] * 7)
             p = g.punch_notes(t, raw, tr['root'])
             b = [p[i] for i in range(8)] if p else [s8(x) for x in raw]

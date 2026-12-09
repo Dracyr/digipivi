@@ -16,7 +16,7 @@ test:
 	python3 tools/test_remote.py
 	python3 tools/test_awaits.py
 
-# the release image: core + pvbase + pvturing + pveuclid + pvpunch + pvperform -> out/dn144-pv-<version>.syx
+# the release image: core + dulcarnon + pvpunch + pvperform -> out/dn144-pv-<version>.syx
 release:
 	scripts/build-release.sh
 

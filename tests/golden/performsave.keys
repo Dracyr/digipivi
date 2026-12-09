@@ -1,5 +1,5 @@
 # pvperform's project data ('PVPF', 208 bytes of core's room: with
-# pveuclid's, pvturing's and pvpunch's blocks it must still fit). Macro 1 to
+# dulcarnon's and pvpunch's blocks it must still fit). Macro 1 to
 # a destination, scene 3 setting macro 1 (trig 3 held, A) and put on B, the
 # fader up; then GLOBAL > SAVE PROJECT AS 002, LOAD 001 (no block: the page
 # empty), LOAD 002: the macro's destination, scene 3 on B with its value and

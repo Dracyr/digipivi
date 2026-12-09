@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pveuclid: the Euclidean rhythm (src/euc.c) on pvbase (src/pv.h).
+/* euclid: the Euclidean rhythm (src/rhythm/rhythm.c).
  *   ev_tick (order 40, after the register's): the stored note trigs from
- *     pvbase -> euc_tick; re-arm while stopped. A part with source SR reads
- *     pvturing's register (pv_register), or is silent without one.
+ *     seq-events -> euc_tick; re-arm while stopped. A part with source SR reads
+ *     the shift register (shift.c's tur_reg).
  *   ev_gen_trig: a track whose EUCL is on fires where its pattern has a hit.
  *   The Mod Menu entry: the page on EUCLID.
  *   The trig-key LEDs of a gated track (grid view): what fires in the loop
@@ -28,46 +28,38 @@ typedef void (*trig_fn)(void *track, int step, int on);
 #define EUC_PD_SIZE 124                 /* 4-byte variable length + 120 bytes (global + pat_on) */
 #define PD_FIELDS (EP_COUNT + PARTS_N * EPP_COUNT)
 
-static int inited;
+static int euc_ready;
 
-static int u16_at(const unsigned char *p)  /* unaligned, big-endian */
-{
-    return (p[0] << 8) | p[1];
-}
-
-static int current_pattern(void)
+int pv_pattern(void)
 {
     const unsigned char *pat = fw_pattern;
     int n;
     if (!IN_DDR(pat))
         return -1;
-    n = (int)((unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF) << 16 |
-              (unsigned)u16_at(pat + DN_PATDATA_CURPAT_OFF + 2));
+    n = (int)((unsigned)pat[DN_PATDATA_CURPAT_OFF] << 24 |     /* unaligned, big-endian */
+              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 1] << 16 |
+              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 2] << 8 |
+              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 3]);
     return (unsigned)n < PDB_PATTERNS ? n : -1;
-}
-
-static const struct euc_reg *reg_now(void)
-{
-    return pv_register[0] ? &pv_register[0]->reg : 0;
 }
 
 /* ---- project data ------------------------------------------------------- */
 unsigned euc_pd_data[EUC_PD_SIZE / 4];  /* core copies this to/from the project */
-static unsigned pd_tmp[EUC_PD_SIZE / 4];
-static short pd_def[PDB_TRACKS * PD_FIELDS];
+static unsigned euc_pd_tmp[EUC_PD_SIZE / 4];
+static short euc_pd_def[PDB_TRACKS * PD_FIELDS];
 static unsigned short pat_on[PDB_PATTERNS]; /* bit t = track t EUCL ON on pattern p */
-static int cur_pat1;                    /* current pattern + 1; 0 before first sync */
+static int euc_pat1;                    /* current pattern + 1; 0 before first sync */
 static unsigned char last_on;           /* bit t = euc_tracks[t].on at last sync */
-static unsigned pd_gen1;                /* euc_gen + 1 when the block was packed; 0 never */
-static unsigned pd_full;                /* entries left out at the last packing (evidence) */
+static unsigned euc_pd_gen1;                /* euc_gen + 1 when the block was packed; 0 never */
+static unsigned euc_pd_full;                /* entries left out at the last packing (evidence) */
 unsigned euc_pd_loads, euc_pd_found;    /* evidence */
 
-static int pd_skip(int f)
+static int euc_pd_skip(int f)
 {
     return f == EP_LEN;
 }
 
-static int pd_get(int t, int f)
+static int euc_pd_get(int t, int f)
 {
     if (f < EP_COUNT)
         return euc_get(t, f);
@@ -75,7 +67,7 @@ static int pd_get(int t, int f)
     return euc_get_part(t, f / EPP_COUNT, f % EPP_COUNT);
 }
 
-static void pd_set(int t, int f, int v)
+static void euc_pd_set(int t, int f, int v)
 {
     if (f < EP_COUNT)
         euc_set(t, f, v);
@@ -94,8 +86,8 @@ static void pd_prior(int on)
             euc_set_part(t, k, EPP_EN, 1);
 }
 
-static const struct pdb pd = { euc_pd_data, pd_tmp, pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
-                         pd_get, pd_set, pd_skip, &pd_full, pd_prior, pat_on, EP_ON };
+static const struct pdb euc_pdb = { euc_pd_data, euc_pd_tmp, euc_pd_def, EUC_PD_SIZE, PD_FIELDS, 2,
+                         euc_pd_get, euc_pd_set, euc_pd_skip, &euc_pd_full, pd_prior, pat_on, EP_ON };
 
 static unsigned char pack_on(void)
 {
@@ -115,17 +107,17 @@ static void apply_pat_on(unsigned short mask)
     last_on = (unsigned char)(mask & 0xf);
 }
 
-static void init(void)
+static void euc_setup(void)
 {
     int p;
     euc_init(PV_CLOCKS);
-    euc_set_reg(reg_now());
-    pdb_defaults(&pd);
+    euc_set_reg(&tur_reg);
+    pdb_defaults(&euc_pdb);
     for (p = 0; p < PDB_PATTERNS; p++)
         pat_on[p] = 0;
-    cur_pat1 = 0;
+    euc_pat1 = 0;
     last_on = 0;
-    inited = 1;
+    euc_ready = 1;
 }
 
 /* core: after a project's data is in RAM or a new project (found 0): the
@@ -134,23 +126,23 @@ void euc_pd_loaded(int found)
 {
     int r = 0, p;
     euc_pd_loads++;
-    init();
+    euc_setup();
     if (found) {
-        r = pdb_apply(&pd);
+        r = pdb_apply(&euc_pdb);
         if (r)
             euc_pd_found++;
     }
-    p = current_pattern();
+    p = pv_pattern();
     if (p < 0)
         p = 0;
-    cur_pat1 = p + 1;
+    euc_pat1 = p + 1;
     if (r == 2)
         apply_pat_on(pat_on[p]);
     else {
         last_on = pack_on();            /* legacy block (or fresh): apply EP_ON to current pattern */
         pat_on[p] = last_on;
     }
-    pd_gen1 = 0;
+    euc_pd_gen1 = 0;
 }
 
 const struct core_projdata euc_pd = { 0x50564555u /* 'PVEU' */, EUC_PD_SIZE | CORE_PROJDATA_VARIABLE,
@@ -162,23 +154,23 @@ static int have_pattern;                /* the last tick had one: the LED hook r
 
 static void pattern_sync(void)
 {
-    int p = current_pattern();
+    int p = pv_pattern();
     unsigned char mask;
     if (p < 0)
         p = 0;
-    if (cur_pat1 && p + 1 != cur_pat1) {
-        cur_pat1 = p + 1;
+    if (euc_pat1 && p + 1 != euc_pat1) {
+        euc_pat1 = p + 1;
         apply_pat_on(pat_on[p]);
         pv_redraw();
         return;
     }
-    if (!cur_pat1)
-        cur_pat1 = p + 1;
+    if (!euc_pat1)
+        euc_pat1 = p + 1;
     mask = pack_on();
     if (mask != last_on || pat_on[p] != mask) {
         pat_on[p] = mask;
         last_on = mask;
-        pd_gen1 = 0;
+        euc_pd_gen1 = 0;
     }
 }
 
@@ -187,13 +179,12 @@ void euc_ev_tick(void *ctrl)
     struct sq_track info;
     int t;
     (void)ctrl;
-    if (!inited)
-        init();
-    euc_set_reg(reg_now());
+    if (!euc_ready)
+        euc_setup();
     pattern_sync();
-    if (euc_gen + 1 != pd_gen1) {       /* a save holds the settings as they are */
-        pd_gen1 = euc_gen + 1;
-        pdb_store(&pd);
+    if (euc_gen + 1 != euc_pd_gen1) {       /* a save holds the settings as they are */
+        euc_pd_gen1 = euc_gen + 1;
+        pdb_store(&euc_pdb);
     }
     have_pattern = 0;
     for (t = 0; t < PV_SYNTH; t++) {
@@ -210,8 +201,8 @@ void euc_ev_tick(void *ctrl)
 /* ---- the step fire (interrupt level) ------------------------------------ */
 static int active_on(int t)
 {
-    int p = current_pattern();
-    if (p >= 0 && cur_pat1 && p + 1 != cur_pat1)
+    int p = pv_pattern();
+    if (p >= 0 && euc_pat1 && p + 1 != euc_pat1)
         return (pat_on[p] >> t) & 1;
     return euc_tracks[t].on;
 }
@@ -220,23 +211,21 @@ void euc_ev_trig(int t, int step, int first, unsigned *trig)
 {
     int fires;
     (void)first;
-    if (!inited || (unsigned)t >= EUC_TRACKS || !active_on(t))
+    if (!euc_ready || (unsigned)t >= EUC_TRACKS || !active_on(t))
         return;                         /* EUCL off on this pattern: the stored step */
     if ((fires = euc_gate(t, step, sq_clock[t].parity)) < 0)
         return;
     *trig = fires ? *trig | SQ_TRIG : *trig & ~SQ_TRIG;
 }
 
-/* ---- the rhythm, for the register's PTCH (pv_rhythm) --------------------- */
-static int rhythm_on(int t)
+/* ---- the rhythm, for the register's PTCH -------------------------------- */
+int euc_rhythm_on(int t)
 {
-    return inited && (unsigned)t < EUC_TRACKS && active_on(t);
+    return euc_ready && (unsigned)t < EUC_TRACKS && active_on(t);
 }
 
-const struct pv_rhythm euc_rhythm = { rhythm_on };
-
 /* ---- the Mod Menu entry (core_menu): the page on EUCLID ----------------- */
-static void menu_open(void *brain, void *ev, int track)
+static void euc_menu_open(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
     seqpage_open(0);
@@ -249,7 +238,7 @@ static const unsigned short euc_icon[16] = {
     0x380e, 0x380e, 0x0000, 0x1c1c, 0x1ddc, 0x1d5c, 0x01c0, 0x0000
 };
 
-const struct core_menu_item euc_menu = { "EUCLID SEQ", menu_open, CORE_MENU_ICON, euc_icon };
+const struct core_menu_item euc_menu = { "EUCLID SEQ", euc_menu_open, CORE_MENU_ICON, euc_icon };
 
 /* ---- the trig-key LEDs -------------------------------------------------- */
 /* UI task: the grid view's LED update (1.44 0x4004842c) calls this in place
@@ -264,7 +253,7 @@ int euc_led_trig(void *trk, int step)
 {
     int stored = ((stepflag_fn)DN_TRACK_HAS_TRIG)(trk, step) & 0xff, t, on, colour;
     void *mgr;
-    if (!inited || !have_pattern || !IN_DDR(trk))
+    if (!euc_ready || !have_pattern || !IN_DDR(trk))
         return stored;
     t = *(int *)((char *)trk + DN_TRACK_OBJ_INDEX_OFF);
     if ((unsigned)t >= PV_SYNTH || (unsigned)step >= 64 || !euc_get(t, EP_ON))
@@ -297,13 +286,12 @@ gen_mask euc_frozen_mask;               /* evidence: the last freeze's loop */
 int euc_freeze(int t)
 {
     unsigned char *pat = fw_pattern, *proj = fw_project, *trk, *tobj;
-    const struct pv_register *r = pv_register[0];
     gen_mask m, next;
     unsigned par;
     int cur, len, s, repl;
     if ((unsigned)t >= PV_SYNTH || !IN_DDR(pat) || !IN_DDR(proj))
         return -1;
-    cur = current_pattern();
+    cur = pv_pattern();
     if (cur < 0)
         return -1;
     tobj = proj + DN_PROJ_PATTERN0_OFF + DN_PATTERN_OBJ_SIZE * cur + DN_PAT_TRACK0_OFF + DN_TRACK_OBJ_SIZE * t;
@@ -314,10 +302,10 @@ int euc_freeze(int t)
     if (len != lens[t])
         return -1;                      /* built for another length: the next tick fixes it */
     par = sq_clock[t].parity & 1;
-    repl = r && tur_pitch_all(r->pitch(t));
+    repl = tur_pitch_all(tur_get(t, TP_PITCH));
     for (s = 0; s < len; s++) {
         int has = trk[DN_TR_STEPS + 2 * s + 1] & DN_STEP_TRIG, want = (int)(m >> s & 1), i;
-        int note = r ? r->note(t, (next >> s & 1) ? par ^ 1 : par, s) : -1;
+        int note = tur_note(t, (next >> s & 1) ? par ^ 1 : par, s);
         unsigned char *nb = trk + DN_TR_NOTE_LOCK + 8 * s;
         if (want && !has)
             ((trig_fn)DN_SET_TRIG)(tobj, s, 1);     /* a new trig: the step's defaults */
@@ -332,7 +320,7 @@ int euc_freeze(int t)
     euc_frozen_mask = m;
     euc_frozen++;
     euc_set(t, EP_ON, 0);
-    if (r && r->pitch(t))
-        r->baked(t);
+    if (tur_get(t, TP_PITCH))
+        tur_set(t, TP_PITCH, TUR_PITCH_OFF);   /* the trigs hold the melody: the register leaves them */
     return 0;
 }

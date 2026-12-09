@@ -1,6 +1,6 @@
 name: Release
 
-# A tag v<version> (mods/pvbase/mod.json): every check, then a Forgejo release with the mods'
+# A tag v<version> (mods/dulcarnon/mod.json): every check, then a Forgejo release with the mods'
 # .elemod files, SHA256SUMS and the notes (the OS and core they are built against). Never a .syx.
 on:
   push:

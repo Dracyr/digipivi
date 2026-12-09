@@ -21,7 +21,7 @@ from emu.session import run_script
 from unicorn import UC_HOOK_BLOCK
 import glob
 
-MODS = ('core-5.4-pv1-os1.44', 'pvbase', 'pveuclid', 'pvperform', 'pvpunch', 'pvturing', 'seq-events')   # link order (build-release.sh)
+MODS = ('core-5.4-pv1-os1.44', 'dulcarnon', 'pvperform', 'pvpunch', 'seq-events')   # link order (build-release.sh)
 
 
 def ranges(out, run):

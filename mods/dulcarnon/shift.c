@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pvturing: the shift register and its melody (src/tur.c) on pvbase
- * (src/pv.h).
+/* shift: the shift register and its melody (src/turing/turing.c).
  *   ev_tick (order 30, before a rhythm reads the register): the track's
- *     NOTE and keyboard, the lengths from pvbase -> tur_tick; re-arm while
+ *     NOTE and keyboard, the lengths from seq-events -> tur_tick; re-arm while
  *     stopped; a stop -> tur_stop.
  *   ev_gen_notes: the register's note for the trigs PTCH picks (ABS, WALK:
  *     a rhythm's generated trigs, every trig on a track with none; ABS+,
  *     WALK+: every trig; its locks kept, a chord made one note).
- *   pv_register: the register for a rhythm's SR parts and freeze.
+ *   tur_reg: the register for a rhythm's SR parts.
  *   The seed of a track's first use: DMA timer 0's free-running counter,
  *     which the firmware itself reads as a timestamp (docs/findings/seqpage08.md).
  *   Project data: block 'PVTU' (src/pdblock.h; tur.h's TP_* numbering). */
@@ -20,53 +19,40 @@
 #define DTCN0_AT 0xfc07000cu            /* MCF5441x DTCN0: free-running, read only */
 #define PAT_PITCH_GET(v, t) (((v) >> (3 * (t))) & 7)
 
-static int current_pattern(void)
-{
-    const unsigned char *pat = fw_pattern;
-    int n;
-    if (!IN_DDR(pat))
-        return -1;
-    n = (int)((unsigned)pat[DN_PATDATA_CURPAT_OFF] << 24 |
-              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 1] << 16 |
-              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 2] << 8 |
-              (unsigned)pat[DN_PATDATA_CURPAT_OFF + 3]);
-    return (unsigned)n < PDB_PATTERNS ? n : -1;
-}
-
-static unsigned entropy(void)
+static unsigned timer_entropy(void)
 {
     unsigned v = *(volatile unsigned *)DTCN0_AT;
     return v ^ (v >> 15);               /* the low bits move fastest: mix in the high ones */
 }
 
-static int inited, was_stopped;
+static int tur_ready, was_stopped;
 unsigned tur_played;                    /* notes given (tests) */
 
 /* ---- project data ------------------------------------------------------- */
 unsigned tur_pd_data[TUR_PD_SIZE / 4];  /* core copies this to/from the project */
-static unsigned pd_tmp[TUR_PD_SIZE / 4];
-static short pd_def[PDB_TRACKS * TP_COUNT];
+static unsigned tur_pd_tmp[TUR_PD_SIZE / 4];
+static short tur_pd_def[PDB_TRACKS * TP_COUNT];
 static unsigned short pat_pitch[PDB_PATTERNS]; /* 3 bits/track: TP_PITCH per pattern */
-static int cur_pat1;                    /* current pattern + 1; 0 before first sync */
+static int tur_pat1;                    /* current pattern + 1; 0 before first sync */
 static unsigned short last_pitch;       /* packed TP_PITCH at last sync */
-static unsigned pd_gen1;                /* tur_gen + 1 when the block was packed; 0 never */
-static unsigned pd_full;                /* entries left out at the last packing (evidence) */
+static unsigned tur_pd_gen1;                /* tur_gen + 1 when the block was packed; 0 never */
+static unsigned tur_pd_full;                /* entries left out at the last packing (evidence) */
 unsigned tur_pd_loads, tur_pd_found;    /* evidence */
 
-static int pd_skip(int f)
+static int tur_pd_skip(int f)
 {
     (void)f;
     return 0;
 }
 
-static void pd_set(int t, int f, int v)
+static void tur_pd_set(int t, int f, int v)
 {
     tur_set(t, f, v);
 }
 
 /* Version 3: PTCH holds P.MODE; no QUANTIZER. Older blocks are not read. */
-static const struct pdb pd = { tur_pd_data, pd_tmp, pd_def, TUR_PD_SIZE, TP_COUNT, 3,
-                         tur_get, pd_set, pd_skip, &pd_full, 0, pat_pitch, TP_PITCH };
+static const struct pdb tur_pdb = { tur_pd_data, tur_pd_tmp, tur_pd_def, TUR_PD_SIZE, TP_COUNT, 3,
+                         tur_get, tur_pd_set, tur_pd_skip, &tur_pd_full, 0, pat_pitch, TP_PITCH };
 
 static unsigned short pack_pitch(void)
 {
@@ -85,17 +71,17 @@ static void apply_pat_pitch(unsigned short packed)
     last_pitch = packed;
 }
 
-static void init(void)
+static void tur_setup(void)
 {
     int p;
     tur_init(PV_CLOCKS);
-    tur_set_entropy(entropy);
-    pdb_defaults(&pd);
+    tur_set_entropy(timer_entropy);
+    pdb_defaults(&tur_pdb);
     for (p = 0; p < PDB_PATTERNS; p++)
         pat_pitch[p] = 0;
-    cur_pat1 = 0;
+    tur_pat1 = 0;
     last_pitch = 0;
-    inited = 1;
+    tur_ready = 1;
 }
 
 /* core: after a project's data is in RAM (a load, the boot's working copy,
@@ -105,23 +91,23 @@ void tur_pd_loaded(int found)
 {
     int r = 0, p;
     tur_pd_loads++;
-    init();
+    tur_setup();
     if (found) {
-        r = pdb_apply(&pd);
+        r = pdb_apply(&tur_pdb);
         if (r)
             tur_pd_found++;
     }
-    p = current_pattern();
+    p = pv_pattern();
     if (p < 0)
         p = 0;
-    cur_pat1 = p + 1;
+    tur_pat1 = p + 1;
     if (r == 2)
         apply_pat_pitch(pat_pitch[p]);
     else {
         last_pitch = pack_pitch();      /* legacy block (or fresh): apply TP_PITCH to current pattern */
         pat_pitch[p] = last_pitch;
     }
-    pd_gen1 = 0;
+    tur_pd_gen1 = 0;
 }
 
 const struct core_projdata tur_pd = { 0x50565455u /* 'PVTU' */, TUR_PD_SIZE | CORE_PROJDATA_VARIABLE,
@@ -132,23 +118,23 @@ int tur_master;                         /* the master length the engine was give
 
 static void pattern_sync(void)
 {
-    int p = current_pattern();
+    int p = pv_pattern();
     unsigned short packed;
     if (p < 0)
         p = 0;
-    if (cur_pat1 && p + 1 != cur_pat1) {
-        cur_pat1 = p + 1;
+    if (tur_pat1 && p + 1 != tur_pat1) {
+        tur_pat1 = p + 1;
         apply_pat_pitch(pat_pitch[p]);
         pv_redraw();
         return;
     }
-    if (!cur_pat1)
-        cur_pat1 = p + 1;
+    if (!tur_pat1)
+        tur_pat1 = p + 1;
     packed = pack_pitch();
     if (packed != last_pitch || pat_pitch[p] != packed) {
         pat_pitch[p] = packed;
         last_pitch = packed;
-        pd_gen1 = 0;
+        tur_pd_gen1 = 0;
     }
 }
 
@@ -157,12 +143,12 @@ void tur_ev_tick(void *ctrl)
     struct sq_track info;
     int lens[PV_SYNTH], t, stopped;
     (void)ctrl;
-    if (!inited)
-        init();
+    if (!tur_ready)
+        tur_setup();
     pattern_sync();
-    if (tur_gen + 1 != pd_gen1) {       /* a save holds the settings as they are */
-        pd_gen1 = tur_gen + 1;
-        pdb_store(&pd);
+    if (tur_gen + 1 != tur_pd_gen1) {       /* a save holds the settings as they are */
+        tur_pd_gen1 = tur_gen + 1;
+        pdb_store(&tur_pdb);
     }
     for (t = 0; t < PV_SYNTH; t++) {    /* only a change rebuilds */
         if (sq_track_info(t, &info, sizeof info))
@@ -180,23 +166,16 @@ void tur_ev_tick(void *ctrl)
 }
 
 /* ---- the step fire (interrupt level) ------------------------------------ */
-/* a rhythm plays track t (pveuclid installed and on) */
-static int rhythm_on(int t)
-{
-    const struct pv_rhythm *r = pv_rhythm[0];
-    return r && r->on(t);
-}
-
 void tur_ev_notes(int t, int step, int generated, signed char notes[8])
 {
     int mode, n, i, p;
-    if ((unsigned)t >= PV_SYNTH || !inited)
+    if ((unsigned)t >= PV_SYNTH || !tur_ready)
         return;
-    p = current_pattern();
-    if (p >= 0 && cur_pat1 && p + 1 != cur_pat1 && PAT_PITCH_GET(pat_pitch[p], t) == TUR_PITCH_OFF)
+    p = pv_pattern();
+    if (p >= 0 && tur_pat1 && p + 1 != tur_pat1 && PAT_PITCH_GET(pat_pitch[p], t) == TUR_PITCH_OFF)
         return;                         /* PTCH off on the new pattern (before UI tick catches up) */
     mode = tur_tracks[t].reg.pitch;
-    if (mode == TUR_PITCH_OFF || (!tur_pitch_all(mode) && !generated && rhythm_on(t)))
+    if (mode == TUR_PITCH_OFF || (!tur_pitch_all(mode) && !generated && euc_rhythm_on(t)))
         return;                         /* a stored trig among a rhythm's keeps its own notes */
     n = tur_note(t, sq_clock[t].parity, step);
     if (n < 0)
@@ -213,15 +192,4 @@ static int pending(int t)
     return tur_tracks[t].reg.dirty;
 }
 
-static int pitch_of(int t)
-{
-    return tur_get(t, TP_PITCH);
-}
-
-static void baked(int t)
-{
-    tur_set(t, TP_PITCH, TUR_PITCH_OFF);
-}
-
-const struct pv_register tur_register = { { tur_buf, tur_len, tur_builds, tur_use, pending }, tur_note, pitch_of,
-                                          baked };
+const struct euc_reg tur_reg = { tur_buf, tur_len, tur_builds, tur_use, pending };

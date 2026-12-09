@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* seqpage: the SEQUENCER page's frame, a full-screen page in "overlay mode".
- * The page knows nothing about how it is opened: the mods' Mod Menu entries
- * only call seqpage_open(); nor about its sections: each is
- * a descriptor other mods put in the table pv_sections (src/pv.h struct
- * pv_section; pveuclid, pvturing), found by its page key. A page key no
- * installed mod fills is the stock page's (it closes the page, as any stock
- * key).
+ * The page knows nothing about how it is opened: the Mod Menu entries only
+ * call seqpage_open(); nor about its sections: each is a descriptor in
+ * pv_sections (src/pv.h struct pv_section; sec_euclid.c, sec_turing.c),
+ * found by its page key. A page key no section fills is the stock page's
+ * (it closes the page, as any stock key).
  * While open:
  *   ev_draw clears the composed frame and draws the top (the track, the
  *     section's title on a white bar), the
@@ -53,6 +52,10 @@
 #define ENC_FAST  4                     /* steps per detent with the encoder pushed */
 
 const char *const pv_pc[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+extern const struct pv_section sec_euclid, sec_part, sec_shift;
+
+const struct pv_section *const pv_sections[] = { &sec_euclid, &sec_part, &sec_shift, 0 };
 
 /* the section of page key k: the first in pv_sections with it, or 0 */
 static const struct pv_section *sec_of(int k)

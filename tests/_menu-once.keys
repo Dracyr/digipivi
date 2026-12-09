@@ -1,6 +1,7 @@
 # The Mod Menu when the SETUP menu is already on screen (right after a mod
 # page's NO: the SETUP menu was under it): one FUNC+TRIG opens the Mod Menu
-# over it. tests/_menu.keys is the full chord for anywhere else.
+# over it. tests/_menu.keys is the full chord for anywhere else. In a build
+# without the chord, tools/keyscript.py includes tests/_menu-hold.keys instead.
 press FUNC
 tap TRIG
 release FUNC

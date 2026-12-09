@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The emulator suite on the release image (pvbase + pvturing + pveuclid + pvpunch + pvperform, DN 1.44): build, boot it in digiemu
+# The emulator suite on the release image (dulcarnon + pvpunch + pvperform, DN 1.44): build, boot it in digiemu
 # (scripts/emu-boot.sh: fwcheck, ~75 s; skipped when out/check-emu already holds this build), then each
 # check (scripts/emu-check.sh, which lists every set's; CI runs the same ones as Dagger steps):
 #   golden checks: tests/golden/*.keys, what a user sees and hears per feature
@@ -14,14 +14,11 @@
 # scripts/emu-suite.sh [--full] [--update] [--golden-only] [names...] (names: features).
 # --full (make emu-full: after a bigger change, before handing a build over): fwcheck with
 # strict mode in the boot and the timed run (the render margin), and the cost probe's table.
-# EMU_SET: which mods (split step 5: each works without the others):
-#   pv (default) the release image (make release): all five; goldens tests/golden/, every story
+# EMU_SET: which mods (each works without the others):
+#   pv (default) the release image (make release): all three; goldens tests/golden/, every story
 #                and model check
-#   base         pvbase alone: plays as stock;       tests/golden-base/
-#   rhythm       pvbase + pveuclid;                  tests/golden-rhythm/, the rhythm's model checks
-#   pitch        pvbase + pvturing;                  tests/golden-pitch/
-#   punch        pvbase + pvpunch;                   tests/golden-punch/, the effects' model check
-#   perform      pvbase + pvperform;                 tests/golden-perform/, the scenes' and macros' model check
+#   punch        pvpunch alone;                      tests/golden-punch/, the effects' model check
+#   perform      pvperform alone;                    tests/golden-perform/, the scenes' and macros' model check
 #   remote       pvremote alone;                     its SysEx against the panel, and a second unit
 #                                                    played by it (tools/remotecheck.py, remotepair.py)
 #   macro        bactmacro alone;                    tests/golden-macro/

@@ -22,7 +22,7 @@ step), so NOTE, keyboard and PTCH changes in the script are modelled; a
 note at the step where the quantizer changed is counted apart (the engine
 rebuilds at its next UI tick). The engine's root/base/kmask are checked
 against the NOTE/keyboard rule (live_ref.Track.qcfg). WALK anchors as
-pvturing's tur_master says (read at the end; the factory pattern's INF: never).
+dulcarnon's tur_master says (read at the end; the factory pattern's INF: never).
 Steps with a stored note trig keep their own notes and are left out, unless
 --repl (the script sets PTCH WALK+ before PLAY): then they must play the
 register's note too.

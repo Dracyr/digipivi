@@ -1,8 +1,9 @@
 # The Mod Menu: FUNC+TRIG on the SETUP menu opens it, as if pushed on the view
-# stack; FUNC+TRIG again closes it back onto the SETUP menu (pvbase's gesture on
+# stack; FUNC+TRIG again closes it back onto the SETUP menu (dulcarnon's gesture on
 # core-dn1 5.4-pv1, docs/findings/menukey.md). Stock's own FUNC+TRIG opens the
 # SETUP menu first, and eats the TRIG release (keyscript's untaken allows it,
-# sound_menu_up).
+# sound_menu_up). In a build without that gesture, tools/keyscript.py includes
+# tests/_menu-hold.keys here instead.
 press FUNC
 tap TRIG
 release FUNC

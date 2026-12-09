@@ -1,7 +1,12 @@
 # The release image's Mod Menu: FUNC+TRIG twice opens only stock's SETUP menu
 # and its SYN1 page; a track key held opens it, with every mod's entry.
 include tests/fixed-seed.keys
-include tests/_menu.keys
+press FUNC                   # the release's Mod Menu chord (tests/_menu.keys)
+tap TRIG
+release FUNC
+press FUNC
+tap TRIG
+release FUNC
 await still
 snap func-trig
 tap NO

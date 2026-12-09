@@ -1,4 +1,4 @@
-# The Mod Menu over the SETUP menu (pvbase, core-dn1 5.4-pv1; docs/findings/menukey.md).
+# The Mod Menu over the SETUP menu (dulcarnon, core-dn1 5.4-pv1; docs/findings/menukey.md).
 # FUNC+TRIG on the stock pages opens the SETUP menu as ever; on the SETUP
 # menu it opens the Mod Menu; on the Mod Menu it goes back to the SETUP
 # menu; NO leaves the SETUP menu the stock way (the SYN1 machine page).

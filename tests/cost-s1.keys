@@ -6,7 +6,7 @@ include tests/splt4.keys
 include tests/fixed-seed.keys
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 turn A +4
 await screen
 turn D +16
@@ -17,7 +17,7 @@ turn G +4
 await screen
 snap part1-sr
 tap SYN2
-await mem pvbase:section == 2
+await mem dulcarnon:section == 2
 turn A +8
 await screen
 tap PLAY
@@ -26,7 +26,7 @@ snap setup
 steps 18                    # the stretch measured: playing, no input
 snap playing
 tap SYN2
-await mem pvbase:section == 2
+await mem dulcarnon:section == 2
 turn C -8 20
 steps 2
 turn C -8 20
@@ -35,7 +35,7 @@ turn C +8 20
 steps 2
 snap prob
 tap TRIG
-await mem pvbase:section == 0
+await mem dulcarnon:section == 0
 turn B +1
 steps 2
 turn B +1

@@ -1,4 +1,4 @@
-# Navigation with the SEQUENCER page open (mods/pvbase/seqpage.c): what each key does.
+# Navigation with the SEQUENCER page open (mods/dulcarnon/seqpage.c): what each key does.
 # Stay open, the key going to the firmware: RECORD (grid recording), the trig keys
 # (placing trigs; the trig LEDs show them), PAGE (the trig page), T1-T4 (the page
 # follows the track). Close the page, then stock as on its own page: a page key no
@@ -9,7 +9,7 @@
 include tests/golden/_open.keys
 turn A +4
 await mem sw_shown == 0
-await mem pvbase:popup_ticks == 0
+await mem dulcarnon:popup_ticks == 0
 await still
 tap RECORD
 await leds

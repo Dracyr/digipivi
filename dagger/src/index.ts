@@ -16,7 +16,7 @@ const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
 // Emulator checks at once: a session takes ~1.5 cores (the main CPU and the DSP's thread).
 const EMU_JOBS = 6
-const ALL_SETS = "pv,base,rhythm,pitch,punch,perform,remote,macro"
+const ALL_SETS = "pv,punch,perform,remote,macro"
 
 // Source filter for every `src` argument (docs/ and AGENTS.md: no check reads them, so a docs
 // change reruns nothing). The TS introspector evaluates decorator arguments without
@@ -41,7 +41,7 @@ export class Digipivi {
   }
 
   /**
-   * The release image (core + pvbase + pvturing + pvpunch + pvperform + pveuclid), with the Unicorn crash
+   * The release image (core + dulcarnon + pvpunch + pvperform), with the Unicorn crash
    * check. Returns the build's summary and hashes.
    */
   @func()
@@ -59,7 +59,7 @@ export class Digipivi {
    * (scripts/emu-boot.sh, cached by the image's bytes), then every check of the set
    * (scripts/emu-check.sh --list) its own step, `jobs` at a time, each with its own log. Returns
    * the report (tools/emu-report.py); fails with it if a check failed.
-   * sets: comma-separated EMU_SETs (pv, base, rhythm, pitch, punch, perform, remote).
+   * sets: comma-separated EMU_SETs (pv, punch, perform, remote, macro, shop).
    */
   @func()
   async emu(
@@ -113,7 +113,7 @@ export class Digipivi {
 
   /**
    * Everything CI runs: tests first (they fail fastest), then the release, then the
-   * emulator suite on every set (each mod alone with pvbase, and all together).
+   * emulator suite on every set (each mod alone, and all together).
    */
   @func()
   async pr(

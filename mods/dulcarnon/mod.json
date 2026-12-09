@@ -6,8 +6,164 @@
  "author": "digipivi",
  "license": "GPL-2.0-or-later",
  "description": "Euclidean and Turing sequencer. Clustered and subdivided Euclidean and boolean operators for rhythms, a Turing-style melody that walks or jumps with the quantizer. Freeze the rhythm into trigs when satisfied. Open EUCLID SEQ or TURING MACHINE from the Mod Menu. Saved with the project.",
- "parts": ["pvbase", "pveuclid", "pvturing"],
- "drop": ["pv_menu_key", "pv_menu_tick", "pv_hold"],
- "cflags": ["-DPV_STOCK_CORE"],
- "resources": {"core": "4.2"}
+ "device": "digitone-mk1",
+ "os": "1.44",
+ "sources": [
+  "base.c",
+  "seqpage.c",
+  "euclid.c",
+  "sec_euclid.c",
+  "shift.c",
+  "sec_turing.c",
+  "src/rhythm/rhythm.c",
+  "src/rhythm/parts.c",
+  "src/rhythm/pattern.c",
+  "src/turing/turing.c",
+  "src/turing/lookahead.c",
+  "src/turing/pitch.c",
+  "src/turing/shiftreg.c"
+ ],
+ "cflags": [
+  "-Os",
+  "-DLEDMGR_AT=0x4014a540"
+ ],
+ "sites": [
+  {
+   "addr": "0x40048954",
+   "stock": "4eb940034ace",
+   "op": "jsr",
+   "target": "euc_led_trig"
+  }
+ ],
+ "subscribe": [
+  {
+   "event": "ev_key",
+   "fn": "pv_menu_key",
+   "order": 1
+  },
+  {
+   "event": "ev_key",
+   "fn": "seqp_key",
+   "order": 40
+  },
+  {
+   "event": "ev_enc",
+   "fn": "seqp_enc",
+   "order": 40
+  },
+  {
+   "event": "ev_tick",
+   "fn": "seqp_tick",
+   "order": 60
+  },
+  {
+   "event": "ev_draw",
+   "fn": "seqp_draw",
+   "order": 90
+  },
+  {
+   "event": "ev_tick",
+   "fn": "pv_menu_tick",
+   "order": 10
+  },
+  {
+   "event": "ev_hold",
+   "fn": "pv_hold",
+   "order": 99
+  },
+  {
+   "event": "ev_key_leds",
+   "fn": "seqp_leds",
+   "order": 10
+  },
+  {
+   "event": "ev_tick",
+   "fn": "euc_ev_tick",
+   "order": 40
+  },
+  {
+   "event": "ev_gen_trig",
+   "fn": "euc_ev_trig",
+   "order": 50
+  },
+  {
+   "event": "ev_tick",
+   "fn": "tur_ev_tick",
+   "order": 30
+  },
+  {
+   "event": "ev_gen_notes",
+   "fn": "tur_ev_notes",
+   "order": 50
+  }
+ ],
+ "contribute": [
+  {
+   "to": "core_projdata",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_menu",
+   "order": 40,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:euc_menu",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_projdata",
+   "order": 39,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:tur_pd",
+     0
+    ]
+   ]
+  },
+  {
+   "to": "core_menu",
+   "order": 42,
+   "data": "00000000",
+   "relocs": [
+    [
+     0,
+     "abs32",
+     "sym:tur_menu",
+     0
+    ]
+   ]
+  }
+ ],
+ "weak": [
+  "core_menu_show",
+  "core_menu_shown"
+ ],
+ "requires": [
+  "core",
+  "seq-events"
+ ],
+ "resources": {
+  "names": [
+   "projdata:PVEU",
+   "projdata:PVTU"
+  ],
+  "core": "4.2"
+ }
 }

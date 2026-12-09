@@ -41,7 +41,7 @@ def layout(rd, sym):
     size, then the offsets of reg.pq, seed, reg.sr_now.length, reg.prob, reg.pitch)."""
     global EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ, TUR_SEED, TUR_SRLEN, TUR_PROB, TUR_PITCH
     EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED = struct.unpack('>4H', rd(sym['euc_layout'], 8))
-    if 'tur_layout' in sym:             # no register installed (pveuclid alone): its fields read as defaults
+    if 'tur_layout' in sym:             # no register in the build: its fields read as defaults
         TUR_SIZE, TUR_PQ, TUR_SEED, TUR_SRLEN, TUR_PROB, TUR_PITCH = struct.unpack('>6H', rd(sym['tur_layout'], 12))
     return EUC_SIZE, EUC_CFG, PART_SIZE, EUC_STORED, TUR_SIZE, TUR_PQ
 

@@ -10,7 +10,7 @@ steps 15
 snap stock
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 turn A +4
 steps 3
 snap page-on
@@ -19,9 +19,9 @@ steps 54
 snap locked
 include tests/_menu-once.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 tap SYN1
-await mem pvbase:section == 1
+await mem dulcarnon:section == 1
 tap SYN1
 await ticks 2
 turn A +4
@@ -32,9 +32,9 @@ steps 54
 snap part2-dens
 include tests/_menu-once.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 tap TRIG
-await mem pvbase:section == 0
+await mem dulcarnon:section == 0
 turn E +1
 steps 3
 snap page-bool1
@@ -43,9 +43,9 @@ steps 54
 snap bool1
 include tests/_menu-once.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 tap SYN1
-await mem pvbase:section == 1
+await mem dulcarnon:section == 1
 turn G +8
 steps 3
 snap page-trk

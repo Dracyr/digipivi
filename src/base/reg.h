@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* reg: the read-only shift-register contract between pvturing (producer) and
- * pveuclid (consumer), passed through pvbase's pv_register table. */
+/* reg: the read-only shift-register contract between the register (producer)
+ * and the rhythm (consumer). */
 #ifndef PV_BASE_REG_H
 #define PV_BASE_REG_H
 

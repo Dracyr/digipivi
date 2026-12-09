@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Digitone's keyboard scales vs pvturing's copy (tur_kbd_mask, sec_turing's names).
+"""The Digitone's keyboard scales vs dulcarnon's copy (tur_kbd_mask, sec_turing's names).
 
     DNOS=1.44 ref/digiemumac/.venv/bin/python tools/kbdtable.py FOLDER
 

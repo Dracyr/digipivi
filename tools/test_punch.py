@@ -3,7 +3,7 @@
 
     python3 tools/test_punch.py
 
-Drives punch.c the way pvbase's fire filters do (src/pv.h): punch_step once per step per
+Drives punch.c the way seq-events' fire filters do: punch_step once per step per
 track (plus the same step built again now and then, which must not advance anything), the
 word's two reads, the notes, velocity, lock and condition filters. Also cross-compiles
 punch.c for the ColdFire ($ELEKLOADER_CROSS) and prints its size. tools/punchcheck.py

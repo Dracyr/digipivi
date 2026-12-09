@@ -8,7 +8,7 @@
                                 before it or, with none, from its start (no change needed: a
                                 key that shows nothing, a frame drawn after a state)
     await mem SYM[+OFF][.b|.w|.l] OP V
-                                RAM at a symbol of the build's map (core:..., pveuclid:... for a
+                                RAM at a symbol of the build's map (core:..., dulcarnon:... for a
                                 static another mod also names) plus OFF (hex) holds OP V; OP is
                                 == != < <= > >= or & (any bit of V set); .l (4 bytes) by default;
                                 ordered comparisons are signed, e.g. await mem core:menu_open.b == 1

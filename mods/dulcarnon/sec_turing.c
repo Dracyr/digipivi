@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pvturing's section of pvbase's SEQUENCER page (src/pv.h descriptors),
+/* the register's section of the SEQUENCER page (src/pv.h descriptors),
  * bound to the register engine (src/tur.h) of the active synth track:
  *   SHIFT REG (SYN2): PTCH LEN PROB SPRD / WIN RNGE SEED DIR; the register's
  *                     bits (newest left) at the step playing. PTCH: OFF,
@@ -52,7 +52,7 @@ static const char *const shift_full[8] = {
 
 static int kill_track1;                 /* the track PROB's push writes 0s on, + 1; 0 none */
 
-static int get(const struct pv_slot *b)
+static int shift_get(const struct pv_slot *b)
 {
     int v = tur_get(pv_track(), b->param);
     int i = 0;
@@ -63,17 +63,17 @@ static int get(const struct pv_slot *b)
     return i;
 }
 
-static int applies(const struct pv_slot *b)
+static int shift_applies(const struct pv_slot *b)
 {
     (void)b;
     return 1;
 }
 
-static void add(const struct pv_slot *b, int steps)
+static void shift_add(const struct pv_slot *b, int steps)
 {
     int v;
     if (b->kind == K_RANGE) {
-        v = get(b) + steps;
+        v = shift_get(b) + steps;
         tur_set(pv_track(), b->param, rnge_semis[v < 0 ? 0 : v >= RNGES ? RNGES - 1 : v]);
         return;
     }
@@ -205,13 +205,13 @@ static void shift_draw(void *bmp)
 
 const struct pv_section sec_shift = {
     .name = "SHIFT REG", .slot = shift_slot, .rows = 2,
-    .get = get, .add = add, .applies = applies, .label = shift_label,
+    .get = shift_get, .add = shift_add, .applies = shift_applies, .label = shift_label,
     .draw = shift_draw, .push = shift_push, .close = kill_off, .full = shift_name, .value = shift_value,
     .per_step = 1, .page = 2,
 };
 
 /* the Mod Menu entry (core_menu): the page on SHIFT REG */
-static void menu_open(void *brain, void *ev, int track)
+static void shift_menu_open(void *brain, void *ev, int track)
 {
     (void)brain; (void)ev; (void)track;   /* the track key held is the active track */
     seqpage_open(2);
@@ -224,4 +224,4 @@ static const unsigned short tur_icon[16] = {
     0x7777, 0x0000, 0xffff, 0x0000, 0x0020, 0x0070, 0x00f8, 0x0000
 };
 
-const struct core_menu_item tur_menu = { "TURING MACHINE", menu_open, CORE_MENU_ICON, tur_icon };
+const struct core_menu_item tur_menu = { "TURING MACHINE", shift_menu_open, CORE_MENU_ICON, tur_icon };

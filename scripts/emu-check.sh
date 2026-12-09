@@ -7,9 +7,9 @@
 # Usage: scripts/emu-check.sh SET NAME [--update]   NAME: golden-STORY or a model check
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
 #        scripts/emu-check.sh --stories SET          the set's golden stories
-# SET (EMU_SET): pv the release image (all five mods), base pvbase alone, rhythm + pveuclid,
-# pitch + pvturing, punch + pvpunch, perform + pvperform, remote pvremote alone (no pvbase),
-# shop the shop release (scripts/build-shop.sh).
+# SET (EMU_SET): pv the release image (dulcarnon, pvpunch, pvperform), punch pvpunch alone,
+# perform pvperform alone, remote pvremote alone, macro bactmacro alone, shop the shop release
+# (scripts/build-shop.sh).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z ${NIX_CC:-} ]]; then            # outside devenv's cc-wrapper, nix's Apple SDK hides host cc
@@ -20,16 +20,13 @@ export DNOS=1.44 PATH="$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; base|rhythm|pitch|punch|perform|remote|macro|shop) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, base, rhythm, pitch, punch, perform, remote, macro or shop" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; punch|perform|remote|macro|shop) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, punch, perform, remote, macro or shop" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
     pv)     ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_' ;;
-    base)   echo page plain menukey ;;
-    rhythm) echo page plain euclid split bool leds freeze arp ;;
-    pitch)  echo page plain plainpitch ;;
-    punch)  echo plain punch punchmask punchnav ;;
+    punch)  echo plain punch punchmask ;;   # punchnav: beside dulcarnon's Mod Menu chord (pv)
     perform) echo plain perform performmacro performscene performsave performswitch ;;
     remote) ;;                           # no goldens: the remote check snaps its own
     macro)  echo macro ;;
@@ -37,7 +34,7 @@ stories() {
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI
-  case $1 in pv|rhythm) echo lock09 clus09 partsview09 dens09 prob09 freeze09 ;; esac
+  case $1 in pv) echo lock09 clus09 partsview09 dens09 prob09 freeze09 ;; esac
   case $1 in pv|punch) echo punch-pos punch-dens punch-pitch punch-expr ;; esac
   case $1 in pv|perform) echo perform-macro perform-scene perform-stress costperform costvoices ;; esac
   case $1 in pv) echo perform-punch sr pitch08 repl09 cost costfires abi ;; esac

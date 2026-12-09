@@ -35,7 +35,7 @@ await still
 tap SYN1
 await screen
 snap layer1
-turn G +8                   # without pvturing SRC skips SR: TRK at once, then no change
+turn G +8
 await still
 snap layer1-trk
 tap TRIG

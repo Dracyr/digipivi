@@ -4,13 +4,13 @@
 # the intervals' contour drifts, and the frozen steps already played are the
 # next loop's), playing; FUNC + A down asks FREEZE?, YES
 # writes the trigs (6 and 16 cleared) and turns EUCL off. tools/freezecheck.py --track 1.
-# PTCH as a set line (tools/keyscript.py; skipped without pvturing:
+# PTCH as a set line (tools/keyscript.py; skipped without dulcarnon:
 # the frozen trigs then keep the steps' own notes)
 include tests/splt4.keys
 set 0 PITCH 1
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 turn A +4
 await screen
 turn B +3
@@ -22,11 +22,11 @@ snap before
 press FUNC
 turn A -4
 release FUNC
-await mem pveuclid:freeze_t1 != 0   # FREEZE TO TRIGS? asked
+await mem dulcarnon:freeze_t1 != 0   # FREEZE TO TRIGS? asked
 steps 1
 snap prompt
 tap YES
-await mem pveuclid:freeze_t1 == 0
+await mem dulcarnon:freeze_t1 == 0
 steps 1
 snap frozen
 steps 141

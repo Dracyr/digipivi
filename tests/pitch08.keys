@@ -41,9 +41,9 @@ steps 2
 snap kbd-setup-closed
 include tests/_menu.keys
 tap YES
-await mem pvbase:open_ != 0
+await mem dulcarnon:open_ != 0
 tap SYN2
-await mem pvbase:section == 2
+await mem dulcarnon:section == 2
 turn A -4
 steps 3
 snap page-abs

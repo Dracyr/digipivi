@@ -5,8 +5,8 @@ default                 1024
 # seq-events' fire handlers (the sequencer interrupt): 256 for what seq-events runs at the site,
 # less its own frame and the call (sq_on_*'s, gcc 16 -Os: step 32, trig 36, cond 16 + cond_of 32,
 # prob 12 + cond_of 32, notes 44, vel 24, locks 84), so a fire stays within pvbase's old 256
-pveuclid:euc_ev_trig     216    # ev_gen_trig (sq_on_trig)
-pvturing:tur_ev_notes    208    # ev_gen_notes (sq_on_notes)
+dulcarnon:euc_ev_trig     216    # ev_gen_trig (sq_on_trig)
+dulcarnon:tur_ev_notes    208    # ev_gen_notes (sq_on_notes)
 pvpunch:punch_ev_step    220    # ev_fire_step (sq_on_step)
 pvpunch:punch_ev_trig    216    # ev_fire_trig (sq_on_trig)
 pvpunch:punch_ev_cond    200    # ev_fire_cond (sq_on_cond, sq_on_prob: cond_of)
@@ -14,4 +14,4 @@ pvpunch:punch_ev_notes   208    # ev_fire_notes (sq_on_notes)
 pvpunch:punch_ev_vel     228    # ev_fire_vel (sq_on_vel)
 pvpunch:punch_ev_locks   168    # ev_fire_locks (sq_on_locks)
 pvperform:perform_block  240    # core-dn1's ev_render_params (the audio interrupt)
-pveuclid:euc_led_trig   1024    # the trig-LED site
+dulcarnon:euc_led_trig   1024    # the trig-LED site

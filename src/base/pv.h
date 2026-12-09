@@ -1,19 +1,14 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pv: pvbase's interface to the mods built on it (docs/plans/split.md):
- * pveuclid (the rhythm), pvturing (the register and its melody), pvpunch
- * (performance effects) and pvperform (scenes and macros), each optional. Everything goes through tables
- * pvbase declares (mod.json collections: an entry per contributing mod,
- * sorted by order, ending in 0), so a mod that is not installed is simply
- * not in them.
+/* pv: what the mods share: dulcarnon (the sequencer: the rhythm, the register
+ * and its melody, the SEQUENCER page), pvpunch (performance effects) and
+ * pvperform (scenes and macros), each standalone. They share no tables:
+ * TELOS's store refuses a mod that declares one.
  *
  * The step fire is seq-events' (elekloader's mods/seq-events-dn1: its tables,
  * ev_fire_step ... ev_fire_locks, the step clocks sq_clock, sq_track_info,
  * sq_stored, sq_rearm; seq-events.h through digitone-mk1/seq.h); each audio
  * block's sound parameters (ev_render_params) and the key-LED frame
- * (ev_key_leds) are core-dn1's. pvbase adds, in the UI task:
- *   pv_sections   the SEQUENCER page's sections (struct pv_section), by key.
- *   pv_register   a shift register (pvturing): struct pv_register.
- *   pv_rhythm     a rhythm (pveuclid): struct pv_rhythm.
+ * (ev_key_leds) are core-dn1's.
  */
 #ifndef PV_H
 #define PV_H
@@ -29,7 +24,8 @@
 #include "digitone-mk1/seq.h"
 
 /* core-dn1 5.4-pv1, our fork of 5.4 (docs/findings/menukey.md): the Mod Menu from a key
- * handler. The fork's core3.h has them; the SDK on our include path (upstream ec10b58) not. */
+ * handler. The fork's core3.h has them; the SDK on our include path (upstream ec10b58) not.
+ * Weak imports (dulcarnon's mod.json): PV_HAVE says whether the core has them. */
 extern int32_t core_menu_show(int32_t track);   /* -> 1 opened at its root, 0 no entries */
 extern int32_t core_menu_shown(void);           /* -> 1 while it (or a submenu) is open */
 
@@ -92,23 +88,12 @@ static inline int pv_sound_menu_up(void)
     return 0;
 }
 
-/* ---- the register (a descriptor through a table) ---- */
+/* ---- between the rhythm and the register ---- */
 
-struct pv_register {
-    struct euc_reg reg;                 /* what the rhythm's SR parts read */
-    int (*note)(int t, unsigned b, int step);   /* the step's note in buffer b, -1 pitch off */
-    int (*pitch)(int t);                /* its PTCH mode (tur.h enum tur_pitch) */
-    void (*baked)(int t);               /* UI task: track t's trigs now hold its melody (a
-                                         * freeze): PTCH OFF, so the register leaves them */
-};
-extern const struct pv_register *const pv_register[];
-
-/* ---- the rhythm (a descriptor through a table) ---- */
-
-struct pv_rhythm {
-    int (*on)(int t);                   /* either thread: it plays track t's trigs */
-};
-extern const struct pv_rhythm *const pv_rhythm[];
+extern const struct euc_reg tur_reg;    /* the register, for the rhythm's SR parts (shift.c) */
+int euc_rhythm_on(int t);               /* either thread: a rhythm plays track t's trigs (euclid.c) */
+int euc_freeze(int t);                  /* UI task: track t's loop into its trigs (euclid.c) */
+int pv_pattern(void);                   /* the current pattern, 0..127, or -1 (euclid.c) */
 
 /* ---- the SEQUENCER page ---- */
 
@@ -177,7 +162,7 @@ struct pv_section {
     unsigned char per_step;             /* redraw at every step played */
     unsigned char page;                 /* its page key: 0 TRIG .. 5 LFO */
 };
-extern const struct pv_section *const pv_sections[];
+extern const struct pv_section *const pv_sections[];   /* by key, ending in 0 (seqpage.c) */
 
 void seqpage_open(int section);         /* page key 0..5; not installed: the first installed */
 void seqpage_close(void);

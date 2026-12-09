@@ -12,7 +12,9 @@ A script is digiemu's key script (emu.fwcompare.parse_script) plus lines
                             + OFF, at once, e.g. mem perform_knob 0 1 100
     sound T SLOT V          the active kit's Sound T, its parameter SLOT (s16, 8.8), at once, as
                             stored (the next note loads it; the page shows it), e.g. sound 0 69 0x7f00
-    include PATH            another script's lines here (PATH from the repo root)
+    include PATH            another script's lines here (PATH from the repo root); the Mod
+                            Menu's chord, tests/_menu.keys or _menu-once.keys, is _menu-hold.keys in a
+                            build where FUNC+TRIG twice opens nothing (menu_by_keys)
     steps N                 while the sequencer plays: wait for N more steps of track 1, to the
                             middle of the next
     await KIND ...          wait for what the firmware shows or holds: the screen or LEDs
@@ -88,19 +90,30 @@ def params():
     return out
 
 
-def expand(text, depth=0):
-    """text with its include lines replaced by the files' (expanded) text"""
+MENU_KEYS, MENU_HOLD = ('tests/_menu.keys', 'tests/_menu-once.keys'), 'tests/_menu-hold.keys'
+
+
+def menu_by_keys(sym):
+    """-> FUNC+TRIG twice opens the Mod Menu in this build: dulcarnon on core-dn1 5.4-pv1
+    (core_menu_show); else a held track key does (core's own)"""
+    return 'core:core_menu_show' in sym and any(k.endswith(':pv_sound_view') for k in sym)
+
+
+def expand(text, depth=0, hold=False):
+    """text with its include lines replaced by the files' (expanded) text; hold: the Mod
+    Menu's chord (tests/_menu.keys, _menu-once.keys) is a held track key (_menu-hold.keys)"""
     out = []
     for line in text.splitlines():
         tok = line.split('#')[0].split()
         if tok and tok[0] == 'include' and depth < 8:
-            out.append(expand(open(os.path.join(ROOT, tok[1])).read(), depth + 1))
+            path = MENU_HOLD if hold and tok[1] in MENU_KEYS else tok[1]
+            out.append(expand(open(os.path.join(ROOT, path)).read(), depth + 1, hold))
         else:
             out.append(line)
     return '\n'.join(out)
 
 
-def split(text):
+def split(text, hold=False):
     """-> [('keys', steps) | ('calls', [(fn, args)]) | ('poke', t, off, val) | ('mem', sym, off, n, val)
     | ('steps', n) | ('await', spec)]"""
     p, out, cur = params(), [], []
@@ -115,7 +128,7 @@ def split(text):
         if not out or out[-1][0] != 'calls':
             out.append(('calls', []))
         out[-1][1].append((fn, args))
-    for line in expand(text).splitlines():
+    for line in expand(text, hold=hold).splitlines():
         tok = line.split('#')[0].split()
         if tok and tok[0] == 'set':     # resolved per build in Calls: ('set', ...) names the engine later
             call('set', [int(tok[1]), tok[2], int(tok[3])])
@@ -277,9 +290,9 @@ def panel_clock_start(s):
 
 
 def sound_menu_up(s):
-    """-> stock's SOUND menu (FUNC+TRIG) is up: pvbase's own check (mods/pvbase/pvbase.c,
-    pv_sound_menu_up), its values read from pvbase's pv_sound_view at s.pv_sound_view (Watch
-    sets it from the map; None without pvbase)."""
+    """-> stock's SOUND menu (FUNC+TRIG) is up: dulcarnon's own check (src/base/pv.h,
+    pv_sound_menu_up), its values read from dulcarnon's pv_sound_view at s.pv_sound_view (Watch
+    sets it from the map; None without dulcarnon)."""
     at = getattr(s, 'pv_sound_view', None)
     if at is None:
         return False
@@ -364,7 +377,7 @@ class Watch:
     def __init__(self, s, sym):
         from ledsnap import Leds
         self.s, self.sym = s, sym
-        # untaken's SOUND-menu check; whichever mod holds pvbase's source
+        # untaken's SOUND-menu check; dulcarnon's
         s.pv_sound_view = next((v for k, v in sym.items() if k.endswith(':pv_sound_view')), None)
         self.leds = Leds(s)
         self.led_now, self.led_changes = self._led_state(), []
@@ -501,7 +514,7 @@ def run(s, sym, text, steps_fn=run_script, pat=None, wait_steps=None):
     calls, marks = None, []
     panel_clock_start(s)
     w = watch(s, sym)
-    for part in split(text):
+    for part in split(text, hold=not menu_by_keys(sym)):
         if part[0] == 'keys':
             marks += keys(s, part[1], steps_fn)
         elif part[0] == 'steps':

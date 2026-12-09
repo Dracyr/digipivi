@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* pveuclid's sections of pvbase's SEQUENCER page (src/pv.h descriptors),
+/* the rhythm's sections of the SEQUENCER page (src/pv.h descriptors),
  * bound to the rhythm engine (src/euc.h) of the active synth track
  * (leuclid 0.8/0.9, PV's layout; docs/findings/seqpage08.md, seqpage09.md):
  *   EUCLID (TRIG):  EUCL DENS CLUS MODE, E-H split 1-4's CLUS (FUNC: DENS;
@@ -16,7 +16,7 @@
  *                   bounds, BOOL a row per layer.
  *                   FUNC held while EUCL is turned off asks FREEZE? (as the
  *                   DN2's FUNC + Euclidean off): YES writes the loop into
- *                   the track's trigs and turns EUCL off (glue.c euc_freeze);
+ *                   the track's trigs and turns EUCL off (euclid.c euc_freeze);
  *                   NO, any other key or another knob cancels.
  *   SPLIT n (SYN1; LAYER n in BOOL): DENS LEN CLUS ROT / INV LOGIC SRC -,
  *                   what the split changes from the main values: DENS the
@@ -24,7 +24,7 @@
  *                   share and its length, +8(24), the next length every
  *                   LEN_DETENTS detents (euc_len_step), CLUS the slider
  *                   with the main value hollow and the split's solid; SRC
- *                   EUC, SR (with pvturing) or TRK: the track's own trigs;
+ *                   EUC, SR or TRK: the track's own trigs;
  *                   SYN1 again steps through the splits in play.
  * The engine calls splits and layers parts (src/parts.h). A value that does
  * not apply in the track's MODE shows "-" and ignores its knob: LEN (SPLT
@@ -88,7 +88,6 @@ static int sw_shown;                    /* ticks left showing EUCL's ON/OFF as i
 static int freeze_t1;                   /* FREEZE? asked for track freeze_t1 - 1; 0 none */
 static int swallow_yes_release;
 static int freeze_err;                  /* ticks left showing a failed freeze */
-int euc_freeze(int t);                  /* glue.c */
 
 /* MODE as a split (K_SPLIT): 0-3 locked with the first 1-4 parts enabled,
  * 4-7 boolean hearing part 1-4 */
@@ -219,8 +218,6 @@ static void add(const struct pv_slot *b, int steps)
         return;
     }
     v = raw_get(b) + steps * b->mult;
-    if (b->kind == K_PART && b->param == EPP_SRC && v == PARTS_SRC_SR && !pv_register[0])
-        v += steps < 0 ? -1 : 1;        /* no register installed (pvturing): no SR source */
     if (b->kind == K_PART)
         euc_set_part(t, part, b->param, v);    /* clamps */
     else
