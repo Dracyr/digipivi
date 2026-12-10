@@ -9,7 +9,8 @@ mk1), built as an elekloader format-2 mod on top of `core`.
    `.bin`, extracted sections, snapshots, `.elemod` builds. `firmware/` and
    `out/` are gitignored; check `git status` anyway. **Distribute only
    `.elemod` files** (they carry our bytes, hook fragments and hashes), and
-   only through CI (`scripts/dist.sh`: releases, `main`'s artifacts); never a
+   only through CI (`out/dist` of `make release`/`make prerelease`: releases,
+   `main`'s artifacts); never a
    `.syx` or `.bin`.
 2. **Never flash anything.** We produce `.elemod` files and build
    instructions. PV decides what goes on hardware.
@@ -35,7 +36,7 @@ many times; one source of truth per value.
 | unit | OS (PV's units are up to date) | core |
 |---|---|---|
 | Digitakt mk1 | 1.54 | `core-2.1-os1.54.elemod` |
-| Digitone mk1 | 1.44 | **core-dn1 5.4-pv1 and seq-events 0.1**: 5.4-pv1 is our fork of elekloader's 5.4 (ec10b58 + `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), seq-events elekloader's (ec10b58): `out/core-5.4-pv1-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship the core beside our mods. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `bactmacro`) or 4.2 (`dulcarnon`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events; on 5.4-pv1 dulcarnon has the Mod Menu's key (weak imports), and we build and test on it. `scripts/fetch-refs.sh` builds both into `out/` from a worktree of `ref/elekloader` and checks their hashes |
+| Digitone mk1 | 1.44 | **core-dn1 5.4 and seq-events 0.1**, elekloader's (ec10b58): `out/core-5.4-os1.44.elemod`, `out/seq-events-0.1-os1.44.elemod`; releases ship our mods only. `EMU_SET=fork` alone builds on 5.4-pv1, our fork of 5.4 (+ `core_menu_show`/`core_menu_shown`, nothing else: branch `pv/core-menu-show` on github.com/Dracyr/elekloader, docs/findings/menukey.md), where dulcarnon opens the Mod Menu with FUNC+TRIG. core-dn1 gives the key-LED frame (`ev_key_leds`), each audio block's sound parameters (`ev_render_params`), variable-size project data (`CORE_PROJDATA_VARIABLE`, 4.2) and the firmware's locations as exports (`fw_fillrect`, `fw_textbox`, `fw_pattern`, `fw_transport`, libgcc's shifts, ...: elekloader's `digitone-mk1/core3.h`, which `src/base/pv.h` includes); seq-events the step fire as events (`digitone-mk1/seq.h`). The mods need core-dn1 3.3 (`pvpunch`, `pvremote`, `bactmacro`) or 4.2 (`dulcarnon`, `pvperform`, for `CORE_PROJDATA_VARIABLE`), and seq-events. `scripts/fetch-refs.sh` builds the cores into `out/` from a worktree of `ref/elekloader` and checks their hashes |
 
 Mods are pinned to one OS by hash; elekloader refuses a mismatch.
 
@@ -95,10 +96,9 @@ as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or RE
 unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
-The shop release (`make release` builds it too): the same `dulcarnon` file on
-elekloader's core-dn1 5.4, so without the Mod Menu's key (a held track key
-opens it), beside `mods/bactmacro` (BACT MACROS: BC and AT of tracks 1-4 as 8
-macros); `EMU_SET=shop` tests it.
+Beside them, `mods/bactmacro` (BACT MACROS: BC and AT of tracks 1-4 as 8
+macros). A release (`make release`, the shop's too) is dulcarnon and
+bactmacro; a prerelease (`make prerelease`) adds pvpunch and pvperform.
 
 What they share is `src/base/pv.h` (constants, the transport, the active
 track) and `src/base/overlay.h` (stock's popups over a mod page: a copy per
@@ -127,13 +127,13 @@ python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch, punch, perform), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # every mod once, two images: core 5.4-pv1 + dulcarnon + pvpunch + pvperform -> out/dn144-pv-0.13.syx,
-              # core 5.4 + dulcarnon + bactmacro -> out/dn144-shop.syx; out/shop/ to publish; sha256 printed
-              # one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
-make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
+make release     # every mod once on core 5.4, two images: dulcarnon + bactmacro -> out/dn144-release.syx,
+make prerelease  # + pvpunch + pvperform -> out/dn144-prerelease.syx; out/dist/: what that kind publishes
+                 # one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
+make emu      # the emulator suite on the prerelease image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
-EMU_SET=punch make emu        # one set: pv (all; default), punch (pvpunch alone), perform (pvperform alone),
-                              # remote (pvremote alone), macro (bactmacro alone), shop
+EMU_SET=punch make emu        # one set: pv (the prerelease; default), release, fork (FUNC+TRIG on 5.4-pv1),
+                              # punch, perform, remote, macro (each mod alone)
 make emu-full # after a bigger change, before handing over: + strict boot, timed run, cost table, load
 make load     # each mod's CPU share on digiemu's cycle model, pvperform's worst case too (~25 min; releases run it)
 scripts/emu-suite.sh --golden-only euclid split    # some features only
@@ -147,8 +147,10 @@ request and push to `main`. The emulator suite is three scripts both use:
 cached in CI by the image's bytes), `scripts/emu-check.sh SET NAME` (one check,
 its result in `out/emu-results/`; `--list SET` the set's checks), and
 `tools/emu-report.py` prints the results as a test runner does; a push to `main` uploads the mods' `.elemod` files
-as an artifact (30 days). A tag `v<version>` runs the checks, then publishes a
-release with them (`scripts/dist.sh`).
+as an artifact (30 days). A tag `v<version>` runs the checks, then publishes
+`make release`'s out/dist on Forgejo and the GitHub mirror (the shop reads it;
+secret `MIRROR_GITHUB_TOKEN`); `v<version>-pre<n>` `make prerelease`'s, marked a
+prerelease (`scripts/publish-release.sh`).
 
 Tests run on the release build only (no test builds). A key script presets
 the engine with `set T NAME V` / `setpart T K NAME V` lines (the mod's own
@@ -185,7 +187,7 @@ installed). Goldens must replay the same with
 
 `make release` also bounds each entry point's stack (`tools/stackcheck.py`, from gcc's call
 graphs: budgets in `tests/stack.budget`, indirect calls resolved in `tests/stack.calls`; a new
-one fails until listed), and `scripts/dist.sh` writes the resource report modwerk asks for
+one fails until listed), and writes the resource report modwerk asks for
 (`tools/resources.py`: memory, stack, load).
 
 `scripts/build-mod.sh` runs `tools/ucbug.py`: it refuses code that Unicorn's

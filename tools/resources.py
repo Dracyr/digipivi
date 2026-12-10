@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """The mods' resource figures, as modwerk's module contract asks them: memory, stack, load.
 
-    python3 tools/resources.py OUTDIR      (after make release; the load after make load)
+    python3 tools/resources.py OUTDIR MOD...   (after make release; the load after make load)
 
 Writes OUTDIR/resources.json and OUTDIR/RESOURCES.md. Per mod: memoryBytes (.run + .bss +
 its table entries, from the .elemod; the link adds alignment only), fastBytes, the deepest
 stack of its entry points (out/stack.json, tools/stackcheck.py), and its load, method
-emulator (out/load.json, tools/loadprobe.py; omitted when there is none).
+emulator (out/load.json, tools/loadprobe.py, on out/dn144-prerelease.syx; omitted when there is none).
 """
 import glob, hashlib, json, os, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MODS = ('dulcarnon', 'pvpunch', 'pvperform')
 LOAD_CONDITIONS = ('digiemu 0.3 cycle model (MCF5441x manual timings, 250 MHz, zero-wait memory), '
                    'tests/cost-s1.keys: the factory pattern playing on Digitone mk1 OS 1.44, track 1 '
                    'with a BOOL part on SRC SR and PTCH TRIG, then PROB and DENS turned')
@@ -33,9 +32,9 @@ def memory(e):
             + sum(c['entry'] for c in e['collections'].values())), s.get('.fast', {}).get('len', 0)
 
 
-def main(out):
+def main(out, mods_shipped):
     stack = json.load(open(os.path.join(ROOT, 'out', 'stack.json')))
-    syx = sorted(glob.glob(os.path.join(ROOT, 'out', 'dn144-pv-*.syx')))[-1]
+    syx = sorted(glob.glob(os.path.join(ROOT, 'out', 'dn144-prerelease.syx')))[-1]
     build = 'dn1-' + hashlib.sha256(open(syx, 'rb').read()).hexdigest()[:10]
 
     def measured(name):
@@ -46,7 +45,7 @@ def main(out):
         return ld
     load = measured('load.json')
     mods = {}
-    for m in MODS:
+    for m in mods_shipped:
         e = elemod(m)
         mem, fast = memory(e)
         mine = [r for r in stack if r['entry'].startswith(m + ':')]
@@ -83,4 +82,4 @@ def main(out):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])

@@ -7,9 +7,10 @@
 # Usage: scripts/emu-check.sh SET NAME [--update]   NAME: golden-STORY or a model check
 #        scripts/emu-check.sh --list SET [STORY...]  the set's checks (the stories given, or all)
 #        scripts/emu-check.sh --stories SET          the set's golden stories
-# SET (EMU_SET): pv the release image (dulcarnon, pvpunch, pvperform), punch pvpunch alone,
-# perform pvperform alone, remote pvremote alone, macro bactmacro alone, shop the shop release
-# (scripts/build-release.sh).
+# SET (EMU_SET): pv the prerelease image (dulcarnon, bactmacro, pvpunch, pvperform), release
+# the release image (dulcarnon, bactmacro), fork pv's sequencer mods on core 5.4-pv1 (dulcarnon's
+# FUNC+TRIG), punch pvpunch alone, perform pvperform alone, remote pvremote alone, macro
+# bactmacro alone.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z ${NIX_CC:-} ]]; then            # outside devenv's cc-wrapper, nix's Apple SDK hides host cc
@@ -20,17 +21,18 @@ export DNOS=1.44 PATH="$PATH:$PWD/.devenv/profile/bin"
 py=$PWD/ref/digiemumac/.venv/bin/python
 
 gdir() {                                 # a set's goldens
-  case $1 in pv) echo tests/golden ;; punch|perform|remote|macro|shop) echo tests/golden-$1 ;;
-    *) echo "EMU_SET: pv, punch, perform, remote, macro or shop" >&2; exit 2 ;; esac
+  case $1 in pv) echo tests/golden ;; release|fork|punch|perform|remote|macro) echo tests/golden-$1 ;;
+    *) echo "EMU_SET: pv, release, fork, punch, perform, remote or macro" >&2; exit 2 ;; esac
 }
 stories() {
   case $1 in
     pv)     ls tests/golden/*.keys | xargs -n1 basename | sed 's/\.keys$//' | grep -v '^_' ;;
-    punch)  echo plain punch punchmask ;;   # punchnav: beside dulcarnon's Mod Menu chord (pv)
+    punch)  echo plain punch punchmask ;;
+    fork)   echo menukey punchnav ;;
     perform) echo plain perform performmacro performscene performsave performswitch ;;
     remote) ;;                           # no goldens: the remote check snaps its own
     macro)  echo macro ;;
-    shop)   echo menu seq turing ;;
+    release) echo menu seq turing ;;
   esac
 }
 models() {                               # the model checks: the rhythm's, the effects', the scenes', the register's, cost, ABI

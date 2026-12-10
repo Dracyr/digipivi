@@ -16,10 +16,11 @@ test:
 	python3 tools/test_remote.py
 	python3 tools/test_awaits.py
 
-# every mod, out/dn144-pv-<version>.syx (core 5.4-pv1 + dulcarnon + pvpunch + pvperform),
-# out/dn144-shop.syx (core 5.4 + dulcarnon + bactmacro) and out/shop/ to publish
-release shop:
-	scripts/build-release.sh
+# every mod on core-dn1 5.4, out/dn144-release.syx (dulcarnon, bactmacro) and
+# out/dn144-prerelease.syx (+ pvpunch, pvperform), and out/dist/: what a release of that kind
+# publishes (scripts/publish-release.sh)
+release prerelease:
+	scripts/build-release.sh $@
 
 # the emulator suite on the release image: goldens (tests/golden), model checks, cost ceilings, ~3 min
 emu:
@@ -41,4 +42,4 @@ load:
 	DNOS=1.44 ref/digiemumac/.venv/bin/python tools/loadprobe.py out/check-emu-pv/work/build/dn1-* \
 	  tests/cost-perform.keys --json out/load-perform-pattern.json
 
-.PHONY: smoke test release shop emu emu-full load
+.PHONY: smoke test release prerelease emu emu-full load

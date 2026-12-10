@@ -11,38 +11,39 @@ docs/findings/punch.md, perform.md.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.13.syx` | **the easy way**: stock 1.44 + core-dn1 5.4-pv1 + seq-events + the three mods 0.13, already built (`make release`) | sent with this guide |
-| `dulcarnon-0.13.elemod`, `pvpunch-0.13.elemod`, `pvperform-0.13.elemod` | the mods, for OS 1.44 (need core-dn1 5.4-pv1 and seq-events; each works alone) | sent with this guide (or built: section 6) |
-| `core-dn1-5.4-pv1-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 5.4-pv1 (our fork of elekloader's 5.4: two calls more, so dulcarnon can open the Mod Menu) and seq-events 0.1 for OS 1.44 (`out/core-5.4-pv1-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader ec10b58) | sent with this guide |
+| `dn144-prerelease.syx` | **the easy way**: stock 1.44 + core-dn1 5.4 + seq-events + the four mods, already built (`make prerelease`) | sent with this guide |
+| `dulcarnon-0.13.elemod`, `bactmacro-0.1.elemod`, `pvpunch-0.13.elemod`, `pvperform-0.13.elemod` | the mods, for OS 1.44 (need core-dn1 5.4 and seq-events; each works alone) | sent with this guide (or built: section 6) |
+| `core-dn1-5.4-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | elekloader's core-dn1 5.4 and seq-events 0.1 for OS 1.44 (`out/core-5.4-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader ec10b58) | sent with this guide |
 
 The mods:
 
 - **dulcarnon** (EUCLID SEQ and TURING MACHINE in the Mod Menu): a live
   Euclidean rhythm, and a shift register with a melody in the track's key,
   per synth track.
+- **bactmacro** (BACT MACROS): Breath Control and Aftertouch as one screen
+  of 8 macros.
 - **pvpunch** (PUNCH FX): 16 performance effects on the trig keys.
 - **pvperform** (PERFORM): 8 macros and 16 scenes over the synth tracks'
   sound parameters and the FX.
 
-**Why the core matters.** The mods are built for **core-dn1 5.4-pv1**, our
-fork of elekloader's core-dn1 5.4 (project data, the Mod Menu's grid, the
-firmware's locations as exports; and two calls more, so dulcarnon can open the
-Mod Menu with FUNC+TRIG) and **seq-events** (the step fire as events).
-elekloader 0.4.0 (the current release, Mac app and web) has core-dn1 2.0a
-built in, and the mods do not link on it. On a plain 5.4 they run, but a held
-track key opens the Mod Menu instead. Use the
-prebuilt `dn144-pv-0.13.syx` (recommended: go to section 2), or elekloader
-with core 5.4-pv1 and seq-events installed from file (section 3).
+**Why the core matters.** The mods are built for elekloader's **core-dn1
+5.4** (project data, the Mod Menu's grid, the firmware's locations as
+exports) and **seq-events** (the step fire as events). elekloader 0.4.0 (the
+current release, Mac app and web) has core-dn1 2.0a built in, and the mods
+do not link on it. Use the prebuilt `dn144-prerelease.syx` (recommended: go
+to section 2), or elekloader with core 5.4 and seq-events installed from
+file (section 3).
 
 Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
 5e0736f0241e8e9b2250fd32091a944f900006a62d213f6252b528886d29fe39  dulcarnon-0.13.elemod
+17743a444c1b01bfb366c09a1d5d4d75241e006ac609b063b6f892f6b47b2c30  bactmacro-0.1.elemod
 319cea530998469517fe88b8863c534682514650e734c6ef3f371f981e82f07c  pvpunch-0.13.elemod
 49091f8ed99576b9d2cc6dfd98c424b7766250a0fae98396eac3fe639486dc1b  pvperform-0.13.elemod
-63ee65ba7f3357bd2e88eabe4b6e9b2ff7f8fa742ac807dbc1421c62dac41aeb  dn144-pv-0.13.syx
-79b6b941eaf1b48d1b26b0cd02cccb6a602a398240ff61abb86b0b40740dd4af  core-dn1-5.4-pv1-os1.44.elemod (out/core-5.4-pv1-os1.44.elemod, renamed)
+37939a54970402343c81ca4dbb86258f2e4bbd58e343635e3b7afec0e4a7de14  dn144-prerelease.syx
+47293322d418ecdbbe2b41d9f74ee50cad100264fea52adf838058a79d70a1c6  core-dn1-5.4-os1.44.elemod (out/core-5.4-os1.44.elemod, renamed)
 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68  seq-events-0.1-os1.44.elemod
 ```
 
@@ -71,10 +72,10 @@ detents loses some in the firmware's own encoder handling.
    the browser version, <https://irpina.github.io/elekloader/>.
 2. The first time, give it the stock OS 1.44 file. **core** is built in and
    ticked: in 0.4.0 that is core-dn1 2.0a.
-3. **+ Install from file…** -> `core-dn1-5.4-pv1-os1.44.elemod`. It is listed as
-   a second **core**. **Untick the built-in core 2.0a and tick core 5.4-pv1**: a
+3. **+ Install from file…** -> `core-dn1-5.4-os1.44.elemod`. It is listed as
+   a second **core**. **Untick the built-in core 2.0a and tick core 5.4**: a
    build links exactly one core. Then `seq-events-0.1-os1.44.elemod`; tick it.
-4. **+ Install from file…** -> each of the three `*-0.13.elemod`; tick any
+4. **+ Install from file…** -> each of the four mods' `.elemod`; tick any
    of them.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
@@ -90,7 +91,7 @@ and sounds stock.
 
 ### The SEQUENCER page
 
-Open it: **FUNC+TRIG twice** (hold FUNC, press TRIG: the stock SOUND menu; again: over it) — the
+Open it: **hold a track key** (T1-T4) until the menu shows — the
 **MOD MENU**, a grid of icons, shows **1 EUCLID SEQ** and **2 TURING MACHINE**
 (the arrows move, **YES** or the trig key with the tile's number opens; EUCLID SEQ
 opens the page on EUCLID, TURING MACHINE on SHIFT REG). The top shows
@@ -153,7 +154,7 @@ title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
 
 ### Things to try
 
-1. **Play** the factory pattern. FUNC+TRIG twice, YES: **EUCL** (A) on: track 1
+1. **Play** the factory pattern. Hold T1, YES: **EUCL** (A) on: track 1
    plays the generated pattern.
 2. **DENS** a detent at a time, **CLUS**, **MODE** to SPLT2.
 3. **SYN1**: SPLIT 1, again: SPLIT 2 (in SPLT2+): its DENS, LEN, ROT.
@@ -189,7 +190,7 @@ stock OS files:
 
 ```bash
 scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 4.0, seq-events
-make release            # out/dn144-pv-0.13.syx and the .elemod files, sha256 printed
+make prerelease         # out/dn144-prerelease.syx and the .elemod files, sha256 printed
 make test               # host tests (no firmware needed)
 make emu                # the emulator suite on the release image
 ```

@@ -16,7 +16,7 @@ const UV_IMAGE = "ghcr.io/astral-sh/uv:0.12.17"
 const CROSS = "m68k-unknown-linux-gnu-"
 // Emulator checks at once: a session takes ~1.5 cores (the main CPU and the DSP's thread).
 const EMU_JOBS = 6
-const ALL_SETS = "pv,punch,perform,remote,macro"
+const ALL_SETS = "pv,release,fork,punch,perform,remote,macro"
 
 // Source filter for every `src` argument (docs/ and AGENTS.md: no check reads them, so a docs
 // change reruns nothing). The TS introspector evaluates decorator arguments without
@@ -41,8 +41,8 @@ export class Digipivi {
   }
 
   /**
-   * The release image (core + dulcarnon + pvpunch + pvperform), with the Unicorn crash
-   * check. Returns the build's summary and hashes.
+   * Every mod and both images (make prerelease: the release's and the prerelease's), with the
+   * Unicorn crash check. Returns the build's summary and hashes.
    */
   @func()
   async release(
@@ -50,7 +50,7 @@ export class Digipivi {
     platform?: Platform,
   ): Promise<string> {
     return await this.emulator(src, platform)
-      .withExec(["make", "release"])
+      .withExec(["make", "prerelease"])
       .stdout()
   }
 
@@ -59,7 +59,7 @@ export class Digipivi {
    * (scripts/emu-boot.sh, cached by the image's bytes), then every check of the set
    * (scripts/emu-check.sh --list) its own step, `jobs` at a time, each with its own log. Returns
    * the report (tools/emu-report.py); fails with it if a check failed.
-   * sets: comma-separated EMU_SETs (pv, punch, perform, remote, macro, shop).
+   * sets: comma-separated EMU_SETs (pv, release, fork, punch, perform, remote, macro).
    */
   @func()
   async emu(
@@ -126,44 +126,48 @@ export class Digipivi {
   }
 
   /**
-   * What a release distributes (scripts/dist.sh): the mods' .elemod files,
-   * SHA256SUMS, NOTES.md and the resource report (no load: that is the release's). Never a .syx.
+   * What a prerelease distributes (make prerelease's out/dist): the mods' .elemod files,
+   * SHA256SUMS, NOTES.md and the resource report (no load: that is a published one's). Never a .syx.
    */
   @func()
   mods(
     @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     platform?: Platform,
   ): Directory {
-    return this.dist(src, platform).directory("/src/out/dist")
+    return this.dist(src, "prerelease", platform).directory("/src/out/dist")
   }
 
   /**
-   * Run every check, then publish the mods as a Forgejo release of `tag` (v<version>).
-   * Returns the release's URL.
+   * Run every check, then publish out/dist as a release of `tag` on Forgejo, and on GitHub
+   * given `github` (scripts/publish-release.sh): v<version> make release's, v<version>-pre<n>
+   * make prerelease's. Returns the releases' URLs.
    */
   @func()
   async publish(
     @argument({ ignore: [".git/**", ".jj/**", "ref/**", "firmware/**", "out/**", ".devenv/**", ".direnv/**", "dagger/sdk/**", "**/node_modules/**", "**/__pycache__/**", "docs/**", "AGENTS.md"] }) src: Directory,
     tag: string,
+    commit: string,
     token: Secret,
+    github?: Secret,
     server = "https://git.pv.wtf",
     repo = "pv/digipivi",
+    githubRepo = "Dracyr/digipivi",
   ): Promise<string> {
     await this.pr(src)
-    return await this.dist(src, undefined, true)
+    let c = this.dist(src, tag.includes("-pre") ? "prerelease" : "release", undefined, true)
       .withSecretVariable("FORGEJO_TOKEN", token)
-      .withExec(["scripts/publish-release.sh", tag, server, repo])
-      .stdout()
+    if (github) c = c.withSecretVariable("GITHUB_TOKEN", github)
+    return await c.withExec(["scripts/publish-release.sh", tag, commit, server, repo, githubRepo]).stdout()
   }
 
   /**
-   * out/dist (scripts/dist.sh). load: with each mod's CPU share (make load, ~25 min on
-   * make emu's boot, the same exec as emu's so its cache holds), for releases.
+   * out/dist of `kind` (make release or make prerelease). load: with each mod's CPU share
+   * (make load, ~25 min on the pv set's boot, the same exec as emu's so its cache holds), for
+   * published ones.
    */
-  dist(src: Directory, platform?: Platform, load = false): Container {
-    const built = this.emulator(src, platform)
-    return (load ? this.booted(src, "pv", platform).withExec(["make", "load"]) : built.withExec(["make", "release"]))
-      .withExec(["scripts/dist.sh"])
+  dist(src: Directory, kind: string, platform?: Platform, load = false): Container {
+    const c = load ? this.booted(src, "pv", platform).withExec(["make", "load"]) : this.emulator(src, platform)
+    return c.withExec(["make", kind])
   }
 
   /**

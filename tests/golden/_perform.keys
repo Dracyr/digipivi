@@ -1,6 +1,15 @@
-# Open the PERFORM page from the Mod Menu: FUNC+TRIG twice, its last entry
-# (three RIGHTs, a tile each, land there with every set of mods), YES.
+# Open the PERFORM page from the Mod Menu, its fourth tile at most: the menu keeps its
+# cursor, so four LEFTs (each stops at the first tile) start from tile 1, then three
+# RIGHTs (each stops at the last), YES. BACT MACROS, after PERFORM, is never reached.
 include tests/_menu.keys
+tap LEFT
+await still
+tap LEFT
+await still
+tap LEFT
+await still
+tap LEFT
+await still
 tap RIGHT
 await still
 tap RIGHT

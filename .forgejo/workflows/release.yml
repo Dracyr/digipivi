@@ -1,7 +1,8 @@
 name: Release
 
-# A tag v<version> (mods/dulcarnon/mod.json): every check, then a Forgejo release with the mods'
-# .elemod files, SHA256SUMS and the notes (the OS and core they are built against). Never a .syx.
+# A tag v<version> (mods/dulcarnon/mod.json): every check, then make release's out/dist published
+# on Forgejo and the GitHub mirror (the shop reads it); v<version>-pre<n>: make prerelease's,
+# marked a prerelease. The .elemod files, SHA256SUMS and the notes; never a .syx.
 on:
   push:
     tags: ["v*"]
@@ -16,6 +17,8 @@ jobs:
     env:
       _EXPERIMENTAL_DAGGER_RUNNER_HOST: docker-container://dagger-engine
       FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # a GitHub token that may create releases on the mirror; unset: Forgejo only
+      MIRROR_TOKEN: ${{ secrets.MIRROR_GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,5 +26,6 @@ jobs:
 
       - name: Check and publish
         run: >
-          dagger call --progress=plain publish --src=. --tag=${{ github.ref_name }}
-          --token=env:FORGEJO_TOKEN --server=${{ github.server_url }} --repo=${{ github.repository }}
+          dagger call --progress=plain publish --src=. --tag=${{ github.ref_name }} --commit=${{ github.sha }}
+          --token=env:FORGEJO_TOKEN ${MIRROR_TOKEN:+--github=env:MIRROR_TOKEN}
+          --server=${{ github.server_url }} --repo=${{ github.repository }}

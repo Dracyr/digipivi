@@ -1,5 +1,5 @@
-# The PERFORM page (pvperform) and its keys. FUNC+TRIG twice: the Mod Menu lists
-# PERFORM last; YES opens the page: A and B empty and the crossfader at 0 on
+# The PERFORM page (pvperform) and its keys. The Mod Menu lists PERFORM after
+# PUNCH FX; YES opens the page: A and B empty and the crossfader at 0 on
 # top, JUMP GLB F0, the 8 macros at 0 with no destination; the trig keys
 # dark (no scene has locks). YES switches JUMP to DROP, LEVEL's push GLOBAL
 # to PATTERN, FUNC + LEVEL sets DROP's fade (a step a detent: F2). T2 is

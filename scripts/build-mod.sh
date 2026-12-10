@@ -3,10 +3,10 @@
 # Usage: [TARGET=dt1|dn1|dn143] [SYX=0] scripts/build-mod.sh <name> [extra .elemod ...]
 #   SYX=0: the .elemod only, no .syx (a mod a later build's image includes).
 #   dt1 (default): Digitakt mk1 1.54, core 2.1; dn1: Digitone mk1 1.44; dn143: Digitone mk1 1.43.
-#   The Digitone's core is core-dn1 5.4-pv1 (our fork of 5.4: a mod may open the Mod Menu,
-#   docs/findings/menukey.md) and its step fire seq-events 0.1, linked into every Digitone
-#   build: out/core-5.4-pv1-os1.44.elemod and out/seq-events-0.1-os1.44.elemod, which
-#   scripts/fetch-refs.sh builds (elekloader ec10b58, the fork's branch pv/core-menu-show).
+#   The Digitone's core is elekloader's core-dn1 5.4 (CORE=5.4-pv1: our fork, whose Mod Menu
+#   dulcarnon opens with FUNC+TRIG, docs/findings/menukey.md) and its step fire seq-events 0.1,
+#   linked into every Digitone build: out/core-CORE-os1.44.elemod and
+#   out/seq-events-0.1-os1.44.elemod, which scripts/fetch-refs.sh builds.
 # Prints the links line and the sha256, a step's output only when it fails; VERBOSE=1: all.
 # Writes out/<id>-<ver>[-osX].elemod and out/<dt154|dn144|dn143>-<name>.syx, and prints
 # their sha256.
@@ -19,7 +19,7 @@ quiet() {
   text=$("$@" 2>&1) || { printf '%s\n' "$text" | tail -n 30 | cut -c1-300 >&2; return 1; }
   grep '^OK: links' <<<"$text" || true
 }
-CORE=${CORE:-5.4-pv1}            # 5.4: elekloader's, the shop's (scripts/build-release.sh)
+CORE=${CORE:-5.4}
 SEQ=$PWD/out/seq-events-0.1-os1.44.elemod
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in

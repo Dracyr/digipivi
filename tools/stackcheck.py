@@ -24,8 +24,8 @@ LIBGCC = ('__ashldi3', '__lshrdi3', '__ashrdi3')   # core-dn1 exports the firmwa
 # seq-events' exports the mods call: each one's deepest stack, its calls included (gcc 16 -Os,
 # -fstack-usage: sq_track_info 40 + dev_track_len 4, sq_stored 36 + 4, sq_rearm 4)
 SEQ_EVENTS = {'sq_track_info': 48, 'sq_stored': 44, 'sq_rearm': 4}
-# core-dn1 5.4-pv1's exports the mods call (menu.s, no pushes): core_menu_show's bsr to
-# menu_root, then menu_count, each a return address
+# core-dn1 5.4-pv1's exports dulcarnon calls when the core has them (menu.s, no pushes):
+# core_menu_show's bsr to menu_root, then menu_count, each a return address
 CORE_CALLS = {'core_menu_show': 4, 'core_menu_shown': 0}
 
 

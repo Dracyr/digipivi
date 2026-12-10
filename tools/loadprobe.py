@@ -21,7 +21,7 @@ from emu.session import run_script
 from unicorn import UC_HOOK_BLOCK
 import glob
 
-MODS = ('core-5.4-pv1-os1.44', 'dulcarnon', 'pvperform', 'pvpunch', 'seq-events')   # link order (build-release.sh)
+MODS = ('core-5.4-os1.44', 'bactmacro', 'dulcarnon', 'pvperform', 'pvpunch', 'seq-events')   # the prerelease image's link order
 
 
 def ranges(out, run):

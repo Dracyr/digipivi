@@ -9,14 +9,17 @@ mset=$1 ok=1
 logto() { if [[ -n ${VERBOSE:-} ]]; then tee "$1"; else cat > "$1"; fi; }
 b() { TARGET=dn1 scripts/build-mod.sh "$@"; }
 ver=$(python3 -c 'import json; print(json.load(open("mods/dulcarnon/mod.json"))["version"])')
-case $mset in                           # pv, shop: scripts/build-release.sh's images
-  pv)      scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok=; built=pv-$ver ;;
+case $mset in                           # pv, release: scripts/build-release.sh's images
+  pv)      built=prerelease; scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok= ;;
+  release) built=release; scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok= ;;
+  fork)    built=pvperform; { SYX=0 CORE=5.4-pv1 b dulcarnon && SYX=0 CORE=5.4-pv1 b pvpunch &&
+             CORE=5.4-pv1 b pvperform out/dulcarnon-$ver.elemod out/pvpunch-$ver.elemod; } 2>&1 |
+             logto out/emu-build.log || ok= ;;
   punch)   built=pvpunch; b pvpunch 2>&1 | logto out/emu-build.log || ok= ;;
   perform) built=pvperform; b pvperform 2>&1 | logto out/emu-build.log || ok= ;;
   remote)  built=pvremote; b pvremote 2>&1 | logto out/emu-build.log || ok= ;;
   macro)   built=bactmacro; b bactmacro 2>&1 | logto out/emu-build.log || ok= ;;
-  shop)    built=shop; scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok= ;;
-  *)       echo "EMU_SET: pv, punch, perform, remote, macro or shop" >&2; exit 2 ;;
+  *)       echo "EMU_SET: pv, release, fork, punch, perform, remote or macro" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }
 syx=out/dn144-emu-$mset.syx              # the set's image (a build names it after its last mod)

@@ -24,7 +24,7 @@ jobs:
       - name: Run Dagger PR pipeline
         run: dagger call --progress=plain pr --src=.
 
-      # main: the mods' .elemod files, SHA256SUMS and notes (scripts/dist.sh), to try before a
+      # main: the prerelease's .elemod files, SHA256SUMS and notes (make prerelease), to try before a
       # release. Cached from the step above; never a .syx.
       - name: Export mods
         if: github.event_name == 'push'

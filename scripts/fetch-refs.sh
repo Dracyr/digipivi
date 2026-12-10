@@ -47,7 +47,9 @@ core() {  # commit version sha256 [mod id version]: core-dn1, or another mod fro
   }
   echo "$3  $f" | sha256sum -c -
 }
-# core-dn1 5.4-pv1: upstream 5.4 (ec10b58) + core_menu_show/core_menu_shown, the fork's branch
-# pv/core-menu-show (a mod opens the Mod Menu: docs/findings/menukey.md); seq-events is upstream's
+# core-dn1 5.4 and seq-events: what releases build on. 5.4-pv1: upstream 5.4 + core_menu_show and
+# core_menu_shown, the fork's branch pv/core-menu-show (dulcarnon's FUNC+TRIG: docs/findings/menukey.md),
+# for EMU_SET=fork only
+core ec10b5853e4516351f2c459454742120d1f949bc 5.4 47293322d418ecdbbe2b41d9f74ee50cad100264fea52adf838058a79d70a1c6
 core a6197b1c9c13bd6c2d741d9c6777590c12aede3b 5.4-pv1 79b6b941eaf1b48d1b26b0cd02cccb6a602a398240ff61abb86b0b40740dd4af
 core ec10b5853e4516351f2c459454742120d1f949bc 5.4 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68 seq-events 0.1
