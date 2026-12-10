@@ -3,7 +3,7 @@
 Everything here stays on the Mac: nothing is flashed. You need an Apple
 silicon Mac (M1 or later) and the stock Digitone OS file.
 
-**Note (2026-10-15):** section 4 covers pveuclid and pvturing only; pvpunch and pvperform:
+**Note (2026-10-15):** section 4 covers dulcarnon only; pvpunch and pvperform:
 docs/findings/punch.md, perform.md.
 
 ## 1. The files
@@ -11,40 +11,37 @@ docs/findings/punch.md, perform.md.
 | file | what | where from |
 |---|---|---|
 | `Digitone_and_Digitone_Keys_OS1.44.syx` | stock OS 1.44 (sha256 `d4f200d0…9c659`) | elektron.se, Digitone support downloads |
-| `dn144-pv-0.12.syx` | **the easy way**: stock 1.44 + core-dn1 5.4-pv1 + seq-events + the five mods 0.12, already built (`make release`) | sent with this guide |
-| `pvbase-0.12.elemod`, `pveuclid-0.12.elemod`, `pvturing-0.12.elemod`, `pvpunch-0.12.elemod`, `pvperform-0.12.elemod` | the mods, for OS 1.44 (need core-dn1 5.4-pv1 and seq-events; the other four each need pvbase, not each other) | sent with this guide (or built: section 6) |
-| `core-dn1-5.4-pv1-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 5.4-pv1 (our fork of elekloader's 5.4: two calls more, so pvbase can open the Mod Menu) and seq-events 0.1 for OS 1.44 (`out/core-5.4-pv1-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader ec10b58) | sent with this guide |
+| `dn144-pv-0.13.syx` | **the easy way**: stock 1.44 + core-dn1 5.4-pv1 + seq-events + the three mods 0.13, already built (`make release`) | sent with this guide |
+| `dulcarnon-0.13.elemod`, `pvpunch-0.13.elemod`, `pvperform-0.13.elemod` | the mods, for OS 1.44 (need core-dn1 5.4-pv1 and seq-events; each works alone) | sent with this guide (or built: section 6) |
+| `core-dn1-5.4-pv1-os1.44.elemod`, `seq-events-0.1-os1.44.elemod` | core-dn1 5.4-pv1 (our fork of elekloader's 5.4: two calls more, so dulcarnon can open the Mod Menu) and seq-events 0.1 for OS 1.44 (`out/core-5.4-pv1-os1.44.elemod`, renamed; `out/seq-events-0.1-os1.44.elemod`, elekloader ec10b58) | sent with this guide |
 
 The mods:
 
-- **pvbase**: what the others share. On its own it changes nothing (and
-  adds no Mod Menu entry).
-- **pveuclid** (EUCLID SEQ in the Mod Menu): a live Euclidean rhythm per synth track.
-- **pvturing** (TURING MACHINE): a live shift register per track and a
-  melody from it in the track's key.
+- **dulcarnon** (EUCLID SEQ and TURING MACHINE in the Mod Menu): a live
+  Euclidean rhythm, and a shift register with a melody in the track's key,
+  per synth track.
 - **pvpunch** (PUNCH FX): 16 performance effects on the trig keys.
 - **pvperform** (PERFORM): 8 macros and 16 scenes over the synth tracks'
   sound parameters and the FX.
 
 **Why the core matters.** The mods are built for **core-dn1 5.4-pv1**, our
 fork of elekloader's core-dn1 5.4 (project data, the Mod Menu's grid, the
-firmware's locations as exports; and two calls more, so pvbase can open the
+firmware's locations as exports; and two calls more, so dulcarnon can open the
 Mod Menu with FUNC+TRIG) and **seq-events** (the step fire as events).
 elekloader 0.4.0 (the current release, Mac app and web) has core-dn1 2.0a
-built in, and the mods do not link on it, nor on a plain 5.4. Use the
-prebuilt `dn144-pv-0.12.syx` (recommended: go to section 2), or elekloader
+built in, and the mods do not link on it. On a plain 5.4 they run, but a held
+track key opens the Mod Menu instead. Use the
+prebuilt `dn144-pv-0.13.syx` (recommended: go to section 2), or elekloader
 with core 5.4-pv1 and seq-events installed from file (section 3).
 
 Check the files against these sha256 before using them (`shasum -a 256
 <file>` on the Mac):
 
 ```
-1e457aae5cca27e8f745f244bcca3a55ae35b174b0a8c6fdb51760668cd81607  pvbase-0.12.elemod
-f4bb369a3cca5d685a01eea8ef154d0006cb931b6ffbd439ffe0b9d6958cc382  pvturing-0.12.elemod
-1edfa3b249d23997705daa0314a3c001aedb6e5910d1c1dd2f9e399e38b277a2  pveuclid-0.12.elemod
-e5e24dc1eb88b4f03cb0704b73987e305d9bf0a7f1231791c1e92a8d29e80be0  pvpunch-0.12.elemod
-e05fcab72bb478e358d7dabd07177ceb579318d712f89bc8ed4da05e0be77fe1  pvperform-0.12.elemod
-ac1fb705b7d5ff75be9b2b93908a58cea7ed83efa6042062cb74340e5bd35097  dn144-pv-0.12.syx
+5e0736f0241e8e9b2250fd32091a944f900006a62d213f6252b528886d29fe39  dulcarnon-0.13.elemod
+319cea530998469517fe88b8863c534682514650e734c6ef3f371f981e82f07c  pvpunch-0.13.elemod
+49091f8ed99576b9d2cc6dfd98c424b7766250a0fae98396eac3fe639486dc1b  pvperform-0.13.elemod
+63ee65ba7f3357bd2e88eabe4b6e9b2ff7f8fa742ac807dbc1421c62dac41aeb  dn144-pv-0.13.syx
 79b6b941eaf1b48d1b26b0cd02cccb6a602a398240ff61abb86b0b40740dd4af  core-dn1-5.4-pv1-os1.44.elemod (out/core-5.4-pv1-os1.44.elemod, renamed)
 bc94d500a81df894a99583d9271300d2e6eaf6103a817e7d9950d2aad7c53b68  seq-events-0.1-os1.44.elemod
 ```
@@ -77,8 +74,8 @@ detents loses some in the firmware's own encoder handling.
 3. **+ Install from file…** -> `core-dn1-5.4-pv1-os1.44.elemod`. It is listed as
    a second **core**. **Untick the built-in core 2.0a and tick core 5.4-pv1**: a
    build links exactly one core. Then `seq-events-0.1-os1.44.elemod`; tick it.
-4. **+ Install from file…** -> each of the five `*-0.12.elemod`; tick pvbase
-   and any of the others.
+4. **+ Install from file…** -> each of the three `*-0.13.elemod`; tick any
+   of them.
 5. Build, and save the `.syx`. Then section 2, step 3.
 
 [D, not tried in the app] elekloader 0.4.0 lists an installed core like any
@@ -111,9 +108,7 @@ keys (placing trigs in grid recording) work with the page open.
 | SYN1 | SPLIT n (LAYER n in BOOL) | DENS | LEN | CLUS | ROT | INV | LOGIC | SRC | - |
 | SYN2 | SHIFT REG | PTCH (OFF/ABS/WALK/ABS+/WALK+) | LEN | PROB | SPRD (ladder) | WIN | RNGE (octaves) | SEED | DIR (ladder) |
 
-EUCLID and SPLIT come with pveuclid, SHIFT REG with pvturing;
-the keys stay put when only one is installed (the others are then the
-stock pages' keys). A turned knob shows its full name and value in the
+A turned knob shows its full name and value in the
 title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
 
 - **EUCLID**: **DENS** shows the hits in a loop (`16/64`) and moves one
@@ -131,7 +126,7 @@ title bar for ~4 s, as a stock parameter does (`Density Split 2=10/32`).
   LEN (SPLT): steps over an even share and its length (`+8(24)`), the next
   length every 3 detents; CLUS: the slider with the main clustering hollow
   and the split's solid; ROT, INV, LOGIC (BOOL, layers 2-4), SRC (BOOL:
-  EUC, SR with pvturing, TRK = the track's own trigs). `-` = does not apply
+  EUC, SR, TRK = the track's own trigs). `-` = does not apply
   in this MODE (the knob does nothing).
 - **Freeze**: hold FUNC while turning EUCL off: FREEZE TO TRIGS? **YES**
   writes the loop (and its melody) into the track's trigs; EUCL and PTCH
@@ -183,7 +178,7 @@ generated trigs like stored ones.
 
 In digiemu, **Check firmware…** -> the custom `.syx`, compared with the stock
 1.44 you set up. With nothing switched on, the mods should look and sound
-like stock (verified for pvbase alone, note for note). A read of address
+like stock (verified for 0.11's pvbase alone, note for note). A read of address
 0x12a in the run stage is stock 1.44's own and is not counted against the
 build.
 
@@ -194,7 +189,7 @@ stock OS files:
 
 ```bash
 scripts/fetch-refs.sh   # elekloader, digiemu, stock OS files, core 4.0, seq-events
-make release            # out/dn144-pv-0.12.syx and the five .elemod files, sha256 printed
+make release            # out/dn144-pv-0.13.syx and the .elemod files, sha256 printed
 make test               # host tests (no firmware needed)
 make emu                # the emulator suite on the release image
 ```
