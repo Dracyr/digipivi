@@ -49,3 +49,6 @@ pvperform:frame_row     fw
 pvperform:param_name    fw
 pvperform:dest_name     fw
 pvperform:rec_end       fw                      # the engine's setter (RECORD puts the sounds back)
+bactmacro:macro_write_val  fw   # the engine's parameter setter
+bactmacro:routings_write    fw   # the modulation object's slot setter
+bactmacro:macro_key        fw   # track select, the modulation setup's open

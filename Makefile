@@ -16,13 +16,10 @@ test:
 	python3 tools/test_remote.py
 	python3 tools/test_awaits.py
 
-# the release image: core + dulcarnon + pvpunch + pvperform -> out/dn144-pv-<version>.syx
-release:
+# every mod, out/dn144-pv-<version>.syx (core 5.4-pv1 + dulcarnon + pvpunch + pvperform),
+# out/dn144-shop.syx (core 5.4 + dulcarnon + bactmacro) and out/shop/ to publish
+release shop:
 	scripts/build-release.sh
-
-# the shop release: out/shop/ to publish, out/dn144-shop.syx to flash
-shop:
-	scripts/build-shop.sh
 
 # the emulator suite on the release image: goldens (tests/golden), model checks, cost ceilings, ~3 min
 emu:

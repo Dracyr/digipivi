@@ -95,7 +95,7 @@ as SysEx, for digiemu to play the emulated unit from the real one (MIRROR, or RE
 unit ignores its own keys until MIDI+BANK), `src/remote/remote.c`; digiemu's side is the
 `panel-remote` branch of ref/digiemumac. docs/findings/remote.md.
 
-The shop release (`make shop`): the release's own `dulcarnon` file on
+The shop release (`make release` builds it too): the same `dulcarnon` file on
 elekloader's core-dn1 5.4, so without the Mod Menu's key (a held track key
 opens it), beside `mods/bactmacro` (BACT MACROS: BC and AT of tracks 1-4 as 8
 macros); `EMU_SET=shop` tests it.
@@ -127,8 +127,9 @@ python3 tools/euclid_ref.py   # the generator's tests (no firmware needed)
 make smoke                    # Phase 0: core + hello-marker, booted in digiemu vs stock
 make test                     # every host test (generators, parts, live engine, pitch, punch, perform), built
                               # with $CC (default cc); ColdFire size checks with the cross compiler
-make release  # the release image: core + dulcarnon + pvpunch + pvperform -> out/dn144-pv-0.12.syx
-              # (and the .elemod files, sha256 printed); one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
+make release  # every mod once, two images: core 5.4-pv1 + dulcarnon + pvpunch + pvperform -> out/dn144-pv-0.12.syx,
+              # core 5.4 + dulcarnon + bactmacro -> out/dn144-shop.syx; out/shop/ to publish; sha256 printed
+              # one mod: TARGET=dn1 scripts/build-mod.sh NAME [deps]
 make emu      # the emulator suite on the release image: goldens + model checks + cost ceilings + ABI
               # (tests/cost-s1.ceil), ~4 min (~2.5 booted)
 EMU_SET=punch make emu        # one set: pv (all; default), punch (pvpunch alone), perform (pvperform alone),

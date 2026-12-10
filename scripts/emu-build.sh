@@ -9,13 +9,13 @@ mset=$1 ok=1
 logto() { if [[ -n ${VERBOSE:-} ]]; then tee "$1"; else cat > "$1"; fi; }
 b() { TARGET=dn1 scripts/build-mod.sh "$@"; }
 ver=$(python3 -c 'import json; print(json.load(open("mods/dulcarnon/mod.json"))["version"])')
-case $mset in                           # pv: the release image (scripts/build-release.sh)
+case $mset in                           # pv, shop: scripts/build-release.sh's images
   pv)      scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok=; built=pv-$ver ;;
   punch)   built=pvpunch; b pvpunch 2>&1 | logto out/emu-build.log || ok= ;;
   perform) built=pvperform; b pvperform 2>&1 | logto out/emu-build.log || ok= ;;
   remote)  built=pvremote; b pvremote 2>&1 | logto out/emu-build.log || ok= ;;
   macro)   built=bactmacro; b bactmacro 2>&1 | logto out/emu-build.log || ok= ;;
-  shop)    built=shop; scripts/build-shop.sh 2>&1 | logto out/emu-build.log || ok= ;;
+  shop)    built=shop; scripts/build-release.sh 2>&1 | logto out/emu-build.log || ok= ;;
   *)       echo "EMU_SET: pv, punch, perform, remote, macro or shop" >&2; exit 2 ;;
 esac
 [[ -n $ok ]] || { tail out/emu-build.log; exit 1; }

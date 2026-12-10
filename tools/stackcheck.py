@@ -17,7 +17,7 @@ named; the interrupt's entries call none.
 import glob, json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MODS = ('dulcarnon', 'pvpunch', 'pvperform')
+MODS = ('dulcarnon', 'pvpunch', 'pvperform', 'bactmacro')
 CORE_TABLES = ('ev_', 'core_')                 # core's: events, core_menu, core_projdata, ...
 RET = 4                                        # jsr/bsr: the return address
 LIBGCC = ('__ashldi3', '__lshrdi3', '__ashrdi3')   # core-dn1 exports the firmware's

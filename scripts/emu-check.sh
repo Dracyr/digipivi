@@ -9,7 +9,7 @@
 #        scripts/emu-check.sh --stories SET          the set's golden stories
 # SET (EMU_SET): pv the release image (dulcarnon, pvpunch, pvperform), punch pvpunch alone,
 # perform pvperform alone, remote pvremote alone, macro bactmacro alone, shop the shop release
-# (scripts/build-shop.sh).
+# (scripts/build-release.sh).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [[ -z ${NIX_CC:-} ]]; then            # outside devenv's cc-wrapper, nix's Apple SDK hides host cc

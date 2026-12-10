@@ -19,7 +19,7 @@ quiet() {
   text=$("$@" 2>&1) || { printf '%s\n' "$text" | tail -n 30 | cut -c1-300 >&2; return 1; }
   grep '^OK: links' <<<"$text" || true
 }
-CORE=${CORE:-5.4-pv1}            # the shop's: elekloader's 5.4 (scripts/build-shop.sh)
+CORE=${CORE:-5.4-pv1}            # 5.4: elekloader's, the shop's (scripts/build-release.sh)
 SEQ=$PWD/out/seq-events-0.1-os1.44.elemod
 root=$PWD el=$PWD/ref/elekloader
 case ${TARGET:-dt1} in
